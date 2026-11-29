@@ -5,3 +5,8 @@
 /*
   Cache-Control: no-cache, must-revalidate
   X-Content-Type-Options: nosniff
+
+# 脚本单独再声明一次：Cloudflare 对静态资源默认给 4 小时 max-age，
+# 不覆盖的话改完 boot.js 用户那边还会跑旧逻辑。
+/assets/*
+  Cache-Control: no-cache, must-revalidate
