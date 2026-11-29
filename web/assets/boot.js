@@ -99,7 +99,7 @@
       <div class="boot-state" id="bootState"></div>
 
       <div class="boot-note">
-        只发网页、不发数据：仓库里的 <code>data/</code> 从不入库，Cloudflare 上只有 html/css/js 三个文件。<br>
+        只发网页、不发数据：仓库里的 <code>data/</code> 从不入库，线上只有 html/css/js。
         <code>data.js</code> 是本地跑 <code>tools/更新台账.ps1</code> 生成的成品，选中它同样不会联网。<br>
         计算规则与 <code>tools/gen.js</code> 共用 <code>assets/engine.js</code>，线上线下一套逻辑。
       </div>
