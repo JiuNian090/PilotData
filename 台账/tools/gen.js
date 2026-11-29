@@ -381,6 +381,56 @@ for(const r of base){
   people.push(p);
 }
 
+/* ---------- 教员资格（旁挂，不占技术等级） ---------- */
+const DATE_LIKE = /^\d{4}[\/\-.]\d{1,2}[\/\-.]\d{1,2}$/;
+const ZD = table('重点带飞名单');
+const tMap = new Map();
+ZD.forEach(r=>{
+  const id = String(r['员工号']||'').trim();
+  const nm = String(r['姓名']||'').trim();
+  if(!nm) return;
+  const key = id || ('name:'+nm);
+  if(!tMap.has(key)) tMap.set(key, {id, name:nm, level:'', students:[]});
+  const rec = tMap.get(key);
+  const lv = String(r['教员等级']||'').trim();
+  if(lv) rec.level = lv;
+  ['固定带飞对象1','固定带飞对象2','固定带飞对象3'].forEach(k=>{
+    const s = String(r[k]||'').trim();
+    if(s && !DATE_LIKE.test(s) && !rec.students.includes(s)) rec.students.push(s);
+  });
+});
+
+// 已在册人员挂上教员身份
+people.forEach(p=>{
+  const rec = tMap.get(p.id) || tMap.get('name:'+p.name);
+  const byGrade = /教员/.test(p.gradeRaw);
+  if(rec || byGrade){
+    p.isTeacher = true;
+    p.teacher = {
+      level: (rec && rec.level) || p.gradeRaw,
+      students: rec ? rec.students : [],
+      source: rec ? (byGrade ? '技术等级 + 带飞名单' : '带飞名单') : '技术等级'
+    };
+  }
+});
+
+// 带飞名单里有、主档没有的人：单独成一条，标红待建档
+tMap.forEach(rec=>{
+  const hit = people.some(x=> (rec.id && x.id===rec.id) || x.name===rec.name);
+  if(hit) return;
+  const st = stageOf('教员');
+  const p = {
+    id: rec.id, name: rec.name, gradeRaw: '（主档无此人）', stage: st.key, stageLabel: st.label,
+    kind: st.kind, order: st.order, unit: '', birth: null, age: null, ageEst: false, ageBroken: false,
+    enLevel: '', enExp: null, enLeft: null, stageSince: null, sinceSrc: '',
+    totalH: null, totalLdg: null, quals: {}, items: [], notes: ['带飞名单里有，人员基础信息里没有，需补档'],
+    status: {key:'missing', label:'未建档', tag:'t-red'}, alerts: [], isTeacher: true,
+    teacher: { level: rec.level, students: rec.students, source: '仅带飞名单', orphan: true }
+  };
+  p.alerts.push({lv:'red', name:'主档缺人', due:null, days:null, action:'在人员基础信息补录该教员，否则统计口径永远是缺的'});
+  people.push(p);
+});
+
 /* 稳定性：按阶段序排 */
 people.sort((a,b)=>a.order-b.order || (b.age||0)-(a.age||0));
 
@@ -415,6 +465,8 @@ const gaps=[
    why:'主表 77 人无经历数，只有当前在阶段表里的二十几个人有数，其余人靠 深圳基地总经历（112 人里只有 45 人有值）'},
   {name:'阶段工作表的阶段归属',miss:staleRows,total:tableRows,
    why:'报检表中仍挂着已晋级到下一阶段的人（如 A1 报检表里三人已升 A2），旧行不清，报检队列就永远是空的'},
+  {name:'教员聘任日 / 等级有效期',miss:people.filter(x=>x.isTeacher&&!x.teacher.validFrom).length,total:people.filter(x=>x.isTeacher).length,
+   why:'教员等级 36 个月、期满前 90 天更新（3.4.6），本场教员每半年复训（6.9.11）；现在一整列日期都没有，续聘和更新只能靠人记'},
   {name:'人员运行资质梳理表',miss:0,total:0,
    why:'表结构齐全（换季/应急/危险品/复训/安保/教员/机长年度/体检/CRM/近期经历）但一条数据没有'}
 ];

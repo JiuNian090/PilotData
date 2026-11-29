@@ -248,6 +248,11 @@
       </div>
     </section>
 
+    <section class="view" id="v-ins">
+      <div class="pipebar" id="ins-sum"></div>
+      <div class="card" style="margin-top:12px"><table id="ins"></table></div>
+    </section>
+
     <section class="view" id="v-roster">
       <div class="card">
         <div class="filters">
@@ -343,6 +348,7 @@ const VIEWS = [
   {k:"fo",       t:"副驾驶晋升", s:"A1 → A2 → B → C → D，内控线、起落缺口与报检"},
   {k:"upg",      t:"拟升级机长", s:"D 类 → 升级训练 → E 类左座 → 巡航机长 → 待首聘"},
   {k:"cap",      t:"机长晋升",   s:"A 类 → C → D → E → F，含转类期限与经历门槛"},
+  {k:"ins",      t:"教员",       s:"教员等级、固定带飞对象与资格期限"},
   {k:"roster",   t:"全员台账",   s:"筛选任意人员，点开看条件清单与原始字段"},
   {k:"audit",    t:"数据体检",   s:"缺哪些字段，影响哪些判断"}
 ];
@@ -361,6 +367,7 @@ function navCount(k){
   if(k==="fo")   return {v:D.people.filter(p=>["CP_A1","CP_A2","CP_B","CP_C","CP_D"].includes(p.stage)).length};
   if(k==="upg")  return {v:D.people.filter(p=>["CP_D","CP_E","CAP_Z"].includes(p.stage)).length};
   if(k==="cap")  return {v:D.people.filter(p=>["CAP_A","CAP_C","CAP_D","CAP_E","CAP_F"].includes(p.stage)).length};
+  if(k==="ins")  return {v:D.people.filter(p=>p.isTeacher).length, hot:D.people.some(p=>p.isTeacher&&p.status.key==="missing")};
   if(k==="roster")return {v:D.meta.total};
   if(k==="audit") return {v:D.gaps.length};
   return null;
@@ -690,6 +697,49 @@ function renderPipe(){
   $("#stageTotal").textContent = D.people.length;
 })();
 
+/* ---------- 教员 ---------- */
+(function(){
+  const list = D.people.filter(p=>p.isTeacher).slice().sort((a,b)=>{
+    const la=(a.teacher.level||""), lb=(b.teacher.level||"");
+    if(la!==lb) return la.localeCompare(lb,"zh");
+    return a.name.localeCompare(b.name,"zh");
+  });
+  const sum=$("#ins-sum");
+  const chips=[
+    {n:"教员总数", v:list.length, s:"含机长兼教员"},
+    {n:"型别教员（B 类）", v:list.filter(p=>/B类教员/.test(p.teacher.level||"")).length, s:"可实施型别训练"},
+    {n:"A 类教员（L1/L2）", v:list.filter(p=>/A类教员/.test(p.teacher.level||"")).length, s:"带飞与检查"},
+    {n:"主档缺人", v:list.filter(p=>p.status.key==="missing").length, s:"带飞名单有、主档无", hot:true},
+    {n:"固定带飞对象", v:list.reduce((a,p)=>a+(p.teacher.students||[]).length,0), s:"师徒关系数"}
+  ];
+  chips.forEach(c=>sum.appendChild(el("div","pchip"+(c.hot&&c.v>0?" hot":""),
+    '<div class="n">'+c.n+'</div><div class="v">'+c.v+'</div><div class="s">'+c.s+'</div>')));
+
+  const t=$("#ins");
+  t.innerHTML='<thead><tr><th>姓名</th><th>技术等级</th><th>教员等级</th><th>固定带飞对象</th><th>带飞人数</th><th>资格期限</th><th>状态</th></tr></thead>';
+  const tb=el("tbody");
+  if(!list.length) tb.appendChild(el("tr","",'<td colspan="7" class="empty">暂无</td>'));
+  list.forEach(p=>{
+    const stu=(p.teacher.students||[]);
+    const stuTxt = stu.length? stu.join("、"): '<span class="src">未指定</span>';
+    const stTag = p.status.key==="missing"
+      ? '<span class="tag t-red">未建档</span>'
+      : '<span class="tag t-slate">在册</span>';
+    const tr=el("tr","click",
+      "<td><b>"+p.name+"</b>"+(p.teacher.orphan?' <span class="tag t-red" style="padding:0 5px">缺档</span>':"")+"</td>"+
+      "<td>"+(p.gradeRaw||"—")+"</td>"+
+      "<td>"+(p.teacher.level||"—")+(p.teacher.source?'<div class="src">'+p.teacher.source+"</div>":"")+"</td>"+
+      "<td class=\"src\">"+stuTxt+"</td>"+
+      '<td class="num-cell">'+stu.length+"</td>"+
+      '<td><span class="tag t-slate">待回填</span><div class="src">教员等级 36 个月，期满前 90 天更新</div></td>'+
+      "<td>"+stTag+"</td>");
+    tr.onclick=()=>openPerson(p.id||p.name);
+    tb.appendChild(tr);
+  });
+  t.appendChild(tb);
+  labelCells();
+})();
+
 /* ---------- 全员台账 ---------- */
 function renderRoster(){
   const st=$("#f-stage").value, un=$("#f-unit").value, sta=$("#f-status").value, q=$("#f-q").value.trim();
@@ -712,7 +762,7 @@ function renderRoster(){
     const na=nearestAlert(p);
     const en = p.enLevel ? `ICAO${p.enLevel}${p.enExp?`<div class="src">${p.enExp}</div>`:""}` : `<span class="src">未填</span>`;
     const tr=el("tr","click",`
-      <td><b>${p.name}</b>${na&&na.lv==="red"?` <span class="tag t-red" style="padding:0 5px">!</span>`:""}</td>
+      <td><b>${p.name}</b>${p.isTeacher?' <span class="tag t-brand" style="padding:0 5px">教员</span>':""}${na&&na.lv==="red"?` <span class="tag t-red" style="padding:0 5px">!</span>`:""}</td>
       <td class="src">${p.id||"—"}</td>
       <td>${p.unit||"—"}</td>
       <td>${p.stageLabel}</td>
@@ -858,6 +908,17 @@ function openPerson(idOrName){
           <div><div class="k">聘任日期</div><div class="v">${p.toC.appoint||"—"}</div></div>
           <div><div class="k">A 类机长经历</div><div class="v">${p.toC.capH??"—"} h / ${p.toC.capLdg??"—"} 个</div></div>
           <div><div class="k">检查结论</div><div class="v">${p.toC.result||"未开展"}</div></div>
+        </div>
+      </div>`:""}
+
+      ${p.teacher?`
+      <div class="block">
+        <h4>教员资格</h4>
+        <div class="kv">
+          <div><div class="k">教员等级</div><div class="v">${p.teacher.level||"—"}</div></div>
+          <div><div class="k">来源</div><div class="v">${p.teacher.source}</div></div>
+          <div><div class="k">固定带飞对象</div><div class="v">${(p.teacher.students||[]).length? p.teacher.students.join("、"):"未指定"}</div></div>
+          <div><div class="k">教员等级有效期</div><div class="v" style="color:var(--muted)">待回填（36 个月）</div></div>
         </div>
       </div>`:""}
 
