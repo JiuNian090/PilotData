@@ -84,9 +84,9 @@
   document.title = "载入数据 · 飞行员资质台账";
   document.body.innerHTML = `
     <div class="boot-wrap"><div class="boot-card">
-      <div class="boot-kicker">SZXPILOTDATA</div>
+      <div class="boot-kicker">PILOT QUAL · LEDGER</div>
       <div class="boot-h1">飞行员资质台账</div>
-      <div class="boot-sub">这个页面还没有数据。下面两种载入方式都在你的浏览器里完成，文件不会上传到任何服务器。</div>
+      <div class="boot-sub">把资质表载入浏览器，就能看到阶段、缺口和到期预警。解析与计算都在本机完成，文件不会上传。</div>
 
       <div class="boot-drop" id="bootDrop">
         <b>把多表工作簿拖到这里，或点击选择</b>

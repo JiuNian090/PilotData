@@ -6,7 +6,7 @@
 
 | 子目录 | 放什么 | 谁生成 | 进 Git |
 |---|---|---|---|
-| `raw/` | 原始输入表：`人员资质总表.xlsx`、`数据补录表.xlsx`、导出的 `深圳飞行分部.xlsx` | 人工 / 金山文档导出 | 否 |
+| `raw/` | 原始输入表：`人员资质总表.xlsx`、`数据补录表.xlsx`、从云端导出的 `资质总表.xlsx` | 人工 / 云端导出 | 否 |
 | `work/` | 中间产物：`dump.json`、`schema.json`、云端分页 `cloud/*.json`、本地模式解包的 `unz/` | `tools/更新台账.ps1` | 否 |
 | `build/` | 前端唯一读取的成品 `data.js`（`window.DATA = {...}`） | `tools/gen.js` | 否 |
 

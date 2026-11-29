@@ -1,67 +1,100 @@
-# 飞行员资质台账
+# 飞行员资质台账 · Pilot Qualification Ledger
 
-一个**离线可用**的单页看板：把《人员资质总表》里的原始字段，算成阶段、缺口和到期预警，用一张网页给中队看。
+一个**离线可用**的单页看板：把飞行员资质表里的原始字段，按全生命周期阶段推算成「当前阶段 → 下一阶段的条件清单 → 缺口 → 到期预警」，给中队和训练管理看。
 
-- 前端：`web/index.html`（无框架、无构建，双击即可打开）
-- 数据：`data/build/data.js`（由脚本生成，**不入库**）
-- 代码：`tools/` 下的 Node / PowerShell 脚本
-- 数据与网页彻底分离：`data/` 整个目录被 `.gitignore` 忽略，克隆仓库不会带上任何人员信息
+不做数据录入，也不改云端表格：**只把已有字段算成缺口和剩余天数**，算不出来的诚实标成「数据缺口」。
 
 ---
+
+## 它管什么
+
+### 全生命周期阶段链
+
+```
+学员 ─▶ A1 类副驾驶 ─▶ A2 类副驾驶 ─▶ B 类副驾驶 ─▶ C 类副驾驶 ─▶ D 类副驾驶 ─▶ E 类副驾驶
+                                     └─▶ 巡航机长(Z) ─▶ A 类机长 ─▶ C 类机长 ─▶ D 类机长 ─▶ E 类机长 ─▶ F 类机长
+                                                                                              └─▶ 教员
+```
+
+每条边都带三样东西：
+
+| 维度 | 含义 | 例子 |
+| --- | --- | --- |
+| 进入条件 | 数值项（小时数、起落数、月数、检查项） | 本机型机长经历 ≥ 100 h |
+| 内控线 | 内部把控的提前量，早于法定线 | 二检后 180 天内转 C 类 |
+| 法定红线 | 规章/手册的硬期限，过了就必须处理 | 二检后 210 天内未转 C 类，退出该岗位 |
+
+### 四个监控面
+
+- **概览**：在册人数、红/橙/黄三级预警、阶段分布、待办提醒台
+- **晋升监控**：副驾驶阶段晋升、拟升级机长、机长等级晋升、教员资格链
+- **人员台账**：全员检索 + 单人档案（晋级条件清单、关键期限、运行资质、预警与建议动作）
+- **数据体检**：把「缺字段导致算不出来」的项单列，补数据后判定自动出现
+
+### 口径约定
+
+- 只认表内字段：没有出生日期就不猜年龄，明确标成缺口
+- 年龄、剩余天数按「表内最后修改时间」推算，不是当天
+- 未补录 ≠ 不合格。缺字段一律显示「数据缺口 / 待回填」，不做否定判断
+- 页面上的「晋级」按钮只写浏览器本地存储，属于演示，不回写任何表格
+
+## 设计约束
+
+这几条决定了代码为什么长这样，改之前先读：
+
+1. **无后端、无框架、无构建**：双击 `web/index.html` 就能用，断网也能看。
+2. **数据与代码彻底分离**：`data/` 整目录被 `.gitignore` 忽略，克隆仓库拿不到任何人员信息。
+3. **规则只有一份**：`web/assets/engine.js` 同时被 Node 脚本和浏览器引用，线上线下不会算出两个答案。
+4. **能在浏览器里算，就不上传**：导入的表格在本机解析、本机计算，结果只存 `localStorage`。
 
 ## 目录结构
 
 ```
-SZXPilotData/
-├─ web/                       前端（可提交、可公开）
+.
+├─ web/                       前端（可公开）
 │  ├─ index.html              页面骨架
 │  └─ assets/
 │     ├─ app.css              全部样式
-│     ├─ app.js               全部视图逻辑
-│     ├─ engine.js            规则引擎（阶段/缺口/预警），Node 与浏览器共用
+│     ├─ app.js               视图与交互
+│     ├─ engine.js            规则引擎：阶段 / 缺口 / 预警（Node 与浏览器共用）
 │     ├─ xlsx.js              浏览器内解 xlsx（拆 zip + DecompressionStream）
 │     └─ boot.js              数据来源引导：data.js / 浏览器缓存 / 现场导入
-├─ tools/                     生成数据的代码（可提交）
-│  ├─ 更新台账.ps1            一键更新：拉云端 → 合并 → 算 → 出 data.js
-│  ├─ pull-cloud.ps1          从金山文档多维表格拉全部分页
+├─ tools/                     数据管道与构建脚本
+│  ├─ 更新台账.ps1            一键更新：拉取 → 合并 → 计算 → 出 data.js
+│  ├─ pull-cloud.ps1          从云端多维表格拉全部分页
 │  ├─ build-dump.js           合并分页 → dump.json
 │  ├─ parse.js                本地 xlsx → 解包解析
-│  ├─ gen.js                  算阶段/缺口/预警 → data.js
-│  ├─ make-master.js          生成《人员资质总表.xlsx》
-│  ├─ make-collect.js         生成《数据补录表.xlsx》
-│  └─ hooks/pre-commit        提交前拦截 data/ 与表格文件
-├─ data/                      ❗全部忽略，不进 Git
+│  ├─ gen.js                  调引擎 → data.js
+│  ├─ make-master.js          生成汇总表 xlsx
+│  ├─ make-collect.js         生成补录表 xlsx
+│  └─ hooks/pre-commit        提交前拦截数据文件
+├─ data/                      ❗全部忽略，不进 Git（只留 README.md 说明用途）
 │  ├─ raw/                    原始 xlsx
 │  ├─ work/                   中间产物（dump.json、云端分页、解包目录）
-│  ├─ build/data.js           前端读取的成品
-│  └─ README.md               目录说明（唯一保留在 Git 里的文件）
-├─ docs/                      文档（可提交）
-│  ├─ 台账使用说明.md         各视图的口径与字段说明
-│  ├─ 《飞行技术管理手册》…pdf  判定依据（内部资料，只放本地、已忽略）
-│  └─ 原型/index.html         早期原型（仅留档）
-└─ README.md
+│  └─ build/data.js           前端读取的成品
+├─ docs/                      说明文档
+└─ .github/workflows/         CI：发现数据文件进入仓库即失败
 ```
 
-## 数据怎么流到页面
+## 数据怎么到页面
 
-两条路，用的都是同一套规则（`web/assets/engine.js`）。
+两条路，用同一套规则。
 
-**路线一：本机生成（默认）**
+**路线一 · 本机生成**
 
 ```
-金山文档多维表格 ──pull-cloud.ps1──▶ data/work/cloud/*.json ──build-dump.js──▶ data/work/dump.json
+云端多维表格 ──pull-cloud.ps1──▶ data/work/cloud/*.json ──build-dump.js──▶ data/work/dump.json
 本地 xlsx ──parse.js──▶ data/work/unz/ + dump.json
-                                          └──gen.js──▶ data/build/data.js ──▶ web/index.html
+                                        └──gen.js──▶ data/build/data.js ──▶ web/index.html
 ```
 
-**路线二：在浏览器里现算（线上用这条）**
+**路线二 · 浏览器现算**
 
 ```
-云端导出的多表工作簿 ──拖进页面──▶ assets/xlsx.js 解开 ──▶ engine.js 计算 ──▶ localStorage ──▶ 看板
+多表工作簿 ──拖进页面──▶ assets/xlsx.js 解开 ──▶ engine.js 计算 ──▶ localStorage ──▶ 看板
 ```
 
-第二条路全程在本机浏览器里完成，**不上传任何文件**：页面没有后端，也没有任何接口调用。
-算完的结果只存在这台电脑的这个浏览器里（localStorage），换机器或清缓存就要重新导入一次。
+第二条路全程在本机完成，页面没有后端、也没有任何接口调用。结果只存在当前浏览器，换机器或清缓存需重新导入。
 
 ## 日常使用
 
@@ -70,70 +103,65 @@ SZXPilotData/
 **更新数据**（在仓库根目录）：
 
 ```powershell
-# 从云端多维表格拉取（默认）
+# 从云端多维表格拉取
 powershell -ExecutionPolicy Bypass -File .\tools\更新台账.ps1
 
 # 用本地导出的 xlsx
 powershell -ExecutionPolicy Bypass -File .\tools\更新台账.ps1 -Local -Xlsx "D:\导出.xlsx"
 ```
 
-跑完后刷新页面即可，页脚会显示新的更新时间与更新人。
+跑完刷新页面，页脚会显示新的更新时间与更新人。
 
-## 发布到 GitHub 之前
+## 只发布网页，不发布数据
 
-数据安全靠三层，任何一层单独都够用：
+发布目标：`web/` 一个目录。静态托管（Cloudflare Pages / Vercel / 任意对象存储）都适用。
 
-1. **`.gitignore`**：`data/**` 整目录忽略，外加 `*.xlsx / *.xls / *.csv / *.dbt / ~$*` 兜底——文件改名也进不来。
-2. **提交前钩子**：`tools/hooks/pre-commit` 会扫描暂存区，发现 `data/` 或表格文件就中止提交。
-3. **人工自查**（每次 push 前 10 秒）：
-
-```powershell
-git ls-files | Select-String -Pattern '^data/|\.(xlsx|xls|csv|dbt|pdf|doc|docx)$' |
-  Select-String -NotMatch '^data[\\/]README\.md$'
-# 输出为空 = 干净（data/README.md 是唯一允许留在库里的 data 文件）
-```
-
-启用钩子（一次性，每个克隆都要做一遍）：
-
-```powershell
-git config core.hooksPath tools/hooks
-```
-
-> 钩子只管“本机提交”。如果哪天换了电脑或用了图形客户端，请把上面的 `git ls-files` 自查当作最后一道闸。
-
-## 发布到 Cloudflare Pages（只发网页，不发数据）
-
-**只发布 `web/` 这一个目录**，其余一概不传。`data/` 里是 123 人的姓名、等级、到期日，属于内部资料。
-
-Cloudflare 控制台里这样填：
-
-| 项目 | 填什么 |
+| 设置项 | 值 |
 | --- | --- |
 | Framework preset | None |
 | Build command | 留空 |
 | Build output directory | `web` |
 
-用命令行也行：
+命令行也可以：
 
 ```powershell
-npx wrangler pages deploy web --project-name szxpilotdata
+npx wrangler pages deploy web --project-name pilot-qual-ledger
 ```
 
-发布后的行为：
+线上行为：
 
-1. 打开网址先看到**引导页**（因为线上没有 `data.js`）。
-2. 把云端导出的多表工作簿拖进去 → 浏览器本地解析、本地计算 → 直接进看板。
-3. 也可以选本机跑出来的 `data.js`，同样只在本地读。
-4. 之后刷新仍可用（结果缓存在这台机器的浏览器里）；配置页的「换一份数据」可以清掉重来。
+1. 打开先看到**引导页**（线上没有 `data.js`）。
+2. 拖入多表工作簿 → 本机解析计算 → 直接进看板。
+3. 也可以选本机生成的 `data.js`。
+4. 之后刷新仍可用（缓存在浏览器）；配置页「换一份数据」可清掉重来。
 
-> 线上打开时浏览器控制台会有一条 `../data/build/data.js` 的 404，这是**预期**的：那个文件本来就不该发布，页面对它做了容错。
->
-> 只发 `web/` 的话，访客拿到的是空壳页面，任何人的数据都不会经过服务器。
+> 线上控制台会出现一条 `../data/build/data.js` 的 404，属预期：该文件本就不该发布，页面对它做了容错。
 
-## 一些约定
+## 数据安全：三道闸
 
-- 页面数据来源按优先级：`data/build/data.js` → 浏览器缓存 → 引导页现场导入。**不要手改** `data.js`，它每次更新都会被覆盖。
-- 判定规则写在 `web/assets/engine.js`（Node 和浏览器共用这一份），改动后跑一遍更新脚本或重新导入表格，页面会自动跟着变。
-- 页面上的“晋级 / 确认晋级”只是本页演示，写在浏览器 localStorage 里，不写回表格。
-- `docs/台账使用说明.md` 里是各视图的口径说明，改字段前先对一遍。
-- 手册 PDF 等内部文档不进仓库（`*.pdf / *.doc / *.docx` 已忽略），本机放 `docs/` 自行留存。
+1. **`.gitignore`**：`data/**` 整目录忽略，外加 `*.xlsx / *.xls / *.csv / *.dbt / *.pdf / *.docx` 兜底——改名也进不来。
+2. **pre-commit 钩子**：扫描暂存区，发现 `data/` 或表格文件即中止提交。
+3. **CI 守卫**：`.github/workflows/guard-data.yml` 在 GitHub 侧再拦一次，推上去带了数据文件就标红。
+
+启用钩子（每个克隆一次）：
+
+```powershell
+git config core.hooksPath tools/hooks
+```
+
+自查（每次 push 前 10 秒）：
+
+```powershell
+git ls-files | Select-String -Pattern '^data/|\.(xlsx|xls|csv|dbt|pdf|doc|docx)$' |
+  Select-String -NotMatch '^data[\\/]README\.md$'
+# 输出为空 = 干净
+```
+
+> 钩子只管本机提交；网页端直接上传会绕过它，所以还有 CI 那一道。
+
+## 约定
+
+- 页面数据来源按优先级：`data/build/data.js` → 浏览器缓存 → 引导页现场导入。**不要手改** `data.js`，每次更新都会被覆盖。
+- 判定规则只在 `web/assets/engine.js` 一处，改完跑更新脚本或重新导入表格，页面自动跟着变。
+- 页面上的「晋级 / 确认晋级」只写 `localStorage`，不写回表格。
+- 涉及具体判定依据的字段改动，先跟训练管理口径对一遍再改代码。

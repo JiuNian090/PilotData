@@ -29,7 +29,7 @@ if (-not $Local) {
   Write-Host "2/3 合并记录"
   node (Join-Path $tools "build-dump.js")
 } else {
-  if ([string]::IsNullOrWhiteSpace($Xlsx)) { $Xlsx = Join-Path $raw "深圳飞行分部.xlsx" }
+  if ([string]::IsNullOrWhiteSpace($Xlsx)) { $Xlsx = Join-Path $raw "资质总表.xlsx" }
   if (-not (Test-Path -LiteralPath $Xlsx)) { throw "找不到数据文件：$Xlsx" }
   Write-Host "1/3 解包 $Xlsx"
   if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }

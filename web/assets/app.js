@@ -533,7 +533,7 @@ function exportView(){
   });
   const title = ((document.querySelector("#viewTitle")||{}).textContent||"台账").trim();
   const d = new Date(), p = n => String(n).padStart(2,"0");
-  downloadText("飞行分部-"+title+"-"+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+".csv", lines.join("\r\n"));
+  downloadText("飞行员资质台账-"+title+"-"+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+".csv", lines.join("\r\n"));
   showToast("已导出 "+rows.length+" 行");
 }
 
