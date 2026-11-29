@@ -44,6 +44,22 @@ function addMonthStr(dateStr,m){
   d.setMonth(d.getMonth()+m); if(d.getDate()<day) d.setDate(0);
   return d.toISOString().slice(0,10);
 }
+function toDateTime(v){
+  if(v===null||v===undefined||v==='') return null;
+  if(typeof v==='string'){
+    const m=v.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/);
+    if(m){ const z=x=>String(x).padStart(2,'0');
+      return m[1]+'-'+z(m[2])+'-'+z(m[3])+' '+(m[4]?z(m[4])+':'+m[5]:'00:00'); }
+  }
+  const n=Number(v);
+  if(isFinite(n) && n>20000){
+    const days=Math.floor(n), mins=Math.round((n-days)*1440);
+    const dt=new Date(Date.UTC(1899,11,30)+days*86400000);
+    const z=x=>String(x).padStart(2,'0');
+    return dt.getUTCFullYear()+'-'+z(dt.getUTCMonth()+1)+'-'+z(dt.getUTCDate())+' '+z(Math.floor(mins/60))+':'+z(mins%60);
+  }
+  return null;
+}
 function fmtToday(){ return TODAY.toISOString().slice(0,10); }
 function addDays(dateStr,n){ if(!dateStr) return null; const d=new Date(dateStr+'T00:00:00'); return new Date(d.getTime()+n*86400000).toISOString().slice(0,10); }
 function ageFrom(birth, ref){ if(!birth) return null; const b=new Date(birth+'T00:00:00'); const r=ref?new Date(ref+'T00:00:00'):TODAY;
@@ -127,6 +143,8 @@ for(const r of base){
   const ageEst = false;
   const ageBroken = !birth && ageRaw !== '' && !(Number(ageRaw) > 15 && Number(ageRaw) < 70);
   const enLevel=String(r['英语等级']||'').replace('ICAO','').trim();
+  const modBy = String(r['填表人']||r['修改人']||r['最后修改人']||'').trim();
+  const modAt = toDateTime(r['填表时间']||r['修改时间']||r['更新时间']||'');
   const enExp=toDate(r['英语到期日期']);
 
   // 阶段生效日
@@ -147,6 +165,7 @@ for(const r of base){
 
   const p={ id, name:String(r['姓名']).trim(), gradeRaw, stage:st.key, stageLabel:st.label, kind:st.kind,
     order:st.order, unit:String(r['所属班组']||'').trim(), birth, age, ageEst, ageBroken,
+    modifiedBy:modBy, modifiedAt:modAt,
     enLevel, enExp, enLeft:daysTo(enExp), stageSince, sinceSrc,
     totalH: num(r['总经历时间']) ?? (zj?num(zj['总经历数时间']):null),
     totalLdg: num(r['总起落']) ?? (zj?num(zj['总起落数']):null),
@@ -512,9 +531,16 @@ const gaps=[
 const out={
   meta:(function(){
     const now=new Date(); const z=x=>String(x).padStart(2,"0");
-    const updatedAt=now.getFullYear()+"-"+z(now.getMonth()+1)+"-"+z(now.getDate())+" "+z(now.getHours())+":"+z(now.getMinutes());
-    return { today:TODAY.toISOString().slice(0,10), total:people.length, builtAt:now.toISOString(),
-             updatedAt, updatedBy: process.env.USERNAME || "脚本" };
+    const builtAt=now.getFullYear()+"-"+z(now.getMonth()+1)+"-"+z(now.getDate())+" "+z(now.getHours())+":"+z(now.getMinutes());
+    const stamped=people.filter(x=>x.modifiedAt).sort((a,b)=> a.modifiedAt<b.modifiedAt?1:-1);
+    const latest=stamped[0];
+    const contributors=new Set(stamped.map(x=>x.modifiedBy).filter(Boolean));
+    return { today:TODAY.toISOString().slice(0,10), total:people.length, builtAt,
+      updatedAt: latest? latest.modifiedAt : builtAt,
+      updatedBy: latest? (latest.modifiedBy||"未记录") : "脚本",
+      updatedCount: contributors.size,
+      updatedPeople: stamped.length,
+      source:"填表人" };
   })(),
   people, alertsAll, stageCount, gaps, staleList,
   sheets:Object.keys(data).length
