@@ -266,6 +266,7 @@ footer{margin-top:40px; color:var(--muted); font-size:11.5px; line-height:1.9;
   #nav{flex-direction:row; overflow-x:auto; padding:2px 6px; gap:4px; width:100%;
     -ms-overflow-style:none; scrollbar-width:none}
   #nav::-webkit-scrollbar{display:none}
+  .ngroup{display:none}
   .navi{flex-direction:column; align-items:center; gap:2px; font-size:10px; padding:6px 8px;
     white-space:nowrap; min-width:56px; line-height:1.25; border-radius:10px}
   .navi .ic{width:18px; height:18px}
@@ -651,13 +652,13 @@ const ICON = {
 
 /* ---------- 导航与路由 ---------- */
 const VIEWS = [
-  {k:"overview", t:"概览",      icon:"grid",   s:"预警与总体分布"},
-  {k:"fo",       t:"副驾驶晋升", icon:"users",  s:"A1 → A2 → B → C → D，内控线、起落缺口与报检"},
-  {k:"upg",      t:"拟升级机长", icon:"rocket", s:"D 类 → 升级训练 → E 类左座 → 巡航机长 → 待首聘"},
-  {k:"cap",      t:"机长晋升",   icon:"shield", s:"A 类 → C → D → E → F，含转类期限与经历门槛"},
-  {k:"ins",      t:"教员",       icon:"cap",    s:"教员等级、固定带飞对象与资格期限"},
-  {k:"roster",   t:"全员台账",   icon:"list",   s:"筛选任意人员，点开看条件清单与原始字段"},
-  {k:"audit",    t:"数据体检",   icon:"pulse",  s:"缺哪些字段，影响哪些判断"}
+  {k:"overview", g:"总览",     t:"概览",       icon:"grid",   s:"预警与总体分布"},
+  {k:"fo",       g:"晋升监控", t:"副驾驶晋升", icon:"users",  s:"A1 → A2 → B → C → D，内控线、起落缺口与报检"},
+  {k:"upg",      g:"晋升监控", t:"拟升级机长", icon:"rocket", s:"D 类 → 升级训练 → E 类左座 → 巡航机长 → 待首聘"},
+  {k:"cap",      g:"晋升监控", t:"机长晋升",   icon:"shield", s:"A 类 → C → D → E → F，含转类期限与经历门槛"},
+  {k:"ins",      g:"晋升监控", t:"教员资格",   icon:"cap",    s:"资格链、带飞对象与资格期限"},
+  {k:"roster",   g:"人员",     t:"全员台账",   icon:"list",   s:"筛选任意人员，点开看条件清单与原始字段"},
+  {k:"audit",    g:"数据",     t:"数据体检",   icon:"pulse",  s:"缺哪些字段，影响哪些判断"}
 ];
 function labelCells(){
   document.querySelectorAll("table").forEach(tb=>{
@@ -681,7 +682,12 @@ function navCount(k){
 }
 function buildNav(){
   const nav=document.querySelector("#nav");
+  let lastG = null;
   VIEWS.forEach(v=>{
+    if(v.g && v.g !== lastG){
+      nav.appendChild(el("div","ngroup", v.g));
+      lastG = v.g;
+    }
     const c=navCount(v.k);
     const btn=el("button","navi", '<span class="ic">'+(ICON[v.icon]||ICON.grid)+'</span><span class="tx">'+v.t+'</span>'+
       (c? '<span class="b'+(c.hot&&c.v>0?" hot":"")+'">'+c.v+'</span>':""));
