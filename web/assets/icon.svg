@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="飞行员资质台账">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.45" y2="0.55">
+      <stop offset="0" stop-color="#0954a0"/>
+      <stop offset="1" stop-color="#3a92e2"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <g fill="none" stroke="#fff" stroke-width="44" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M102 200 L256 105 L410 200"/>
+    <path d="M130 289 L256 200 L382 289"/>
+    <path d="M158 378 L256 295 L354 378"/>
+  </g>
+</svg>

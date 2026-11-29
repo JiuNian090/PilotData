@@ -139,6 +139,20 @@ powershell -ExecutionPolicy Bypass -File .\tools\更新台账.ps1 -Local -Xlsx "
 
 跑完刷新页面，页脚会显示新的更新时间与更新人。
 
+## 装成应用（PWA）
+
+页面带 `manifest.webmanifest` 和一个只缓存骨架的 Service Worker（`web/sw.js`），装到桌面/手机后是一个独立窗口的应用：
+
+| 平台 | 怎么装 |
+| --- | --- |
+| Chrome / Edge 桌面 | 地址栏右侧「安装」图标，或菜单 → 应用 → 安装此网站 |
+| Android Chrome | 菜单 → 添加到主屏幕 |
+| iPhone / iPad Safari | 分享 → 添加到主屏幕（用的是 `apple-touch-icon.png`） |
+
+装好后**不会连着服务器**：数据仍然要自己拖进去，存在各自浏览器的 localStorage 里。Service Worker 只缓存 html/css/js/图标，`data/build/data.js` 明确排除在外。离线打开会显示上次导入的数据。
+
+图标在 `web/assets/`：`icon.svg`（矢量源）、`icon-192.png`、`icon-512.png`、`icon-maskable-512.png`（安卓自适应，内容在 80% 安全区）、`apple-touch-icon.png`（180）、`favicon-32.png`（32，两道人字纹，避免小尺寸糊掉）。改图标重画后，记得把 `manifest.webmanifest` 里的引用和 `sw.js` 的 `CACHE` 版本号一起改。
+
 ## 只发布网页，不发布数据
 
 发布目标：`web/` 一个目录。静态托管（Cloudflare Pages / Vercel / 任意对象存储）都适用。

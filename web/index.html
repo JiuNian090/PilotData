@@ -4,7 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>飞行员资质台账 · 全生命周期资质管理</title>
-<link rel="stylesheet" href="./assets/app.css?v=20261129b">
+<meta name="theme-color" content="#0b5cab">
+<meta name="description" content="飞行员全生命周期资质与晋升台账：阶段、缺口、到期预警一次算清，数据只在本机。">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="./assets/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="资质台账">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="./assets/app.css?v=20261129e">
 </head>
 <body>
 <div class="app">
@@ -124,10 +132,18 @@
 
 <!-- 数据可有可无：本地开发放在 ../data/build/data.js；线上不发布，缺少时由 boot.js 引导现场导入 -->
 <script src="../data/build/data.js" onerror="window.__DATA_MISSING__=true"></script>
-<script src="./assets/engine.js?v=20261129b"></script>
-<script src="./assets/xlsx.js?v=20261129b"></script>
-<script src="./assets/boot.js?v=20261129b"></script>
-<script src="./assets/app.js?v=20261129b"></script>
+<script src="./assets/engine.js?v=20261129e"></script>
+<script src="./assets/xlsx.js?v=20261129e"></script>
+<script src="./assets/boot.js?v=20261129e"></script>
+<script src="./assets/app.js?v=20261129e"></script>
+<script>
+// 装成应用（PWA）：只在 http(s) 下注册，file:// 双击打开也不会报错
+if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+  addEventListener("load", function () {
+    navigator.serviceWorker.register("./sw.js").catch(function () {});
+  });
+}
+</script>
 </body>
 </html>
 
