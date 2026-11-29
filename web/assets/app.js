@@ -231,6 +231,13 @@ if($("#updatedBy")) $("#updatedBy").textContent = _updBy;
 if($("#updatedCount")) $("#updatedCount").textContent = _updCnt;
 if($("#updatedAt2")) $("#updatedAt2").textContent = _updAt;
 if($("#total2")) $("#total2").textContent = D.meta.total;
+(function(){
+  const n = $("#srcPill"); if(!n) return;
+  const s = window.SZBoot && window.SZBoot.src ? window.SZBoot.src() : null;
+  n.textContent = (s && s.kind==="xlsx") ? "导入的 Excel"
+    : (s && s.kind==="datajs") ? "导入的 data.js"
+    : "本机 data.js";
+})();
 
 /* ---------- 工具 ---------- */
 function ratioOf(p){
@@ -277,7 +284,7 @@ const VIEWS = [
   {k:"ins",      g:"晋升监控", t:"教员资格",   icon:"cap",    s:"资格链、带飞对象与资格期限"},
   {k:"roster",   g:"人员",     t:"全员台账",   icon:"list",   s:"筛选任意人员，点开看条件清单与原始字段"},
   {k:"audit",    g:"数据",     t:"数据体检",   icon:"pulse",  s:"缺哪些字段，影响哪些判断"},
-  {k:"config",   g:"数据",     t:"配置",       icon:"gear",   s:"绑定数据源、导入表格、调整字段映射"}
+  {k:"config",   g:"数据",     t:"配置",       icon:"gear",   s:"导入数据、调整字段映射、查看更新时间"}
 ];
 function labelCells(){
   document.querySelectorAll("table").forEach(tb=>{
@@ -537,7 +544,7 @@ function exportView(){
   showToast("已导出 "+rows.length+" 行");
 }
 
-/* ---------- 配置：数据源绑定、表格导入、字段映射 ---------- */
+/* ---------- 配置：数据来源说明、表格导入、字段映射 ---------- */
 const CFG_KEY="szw5_config_v1", IMP_KEY="szw5_import_v1";
 const FIELDS=[
   ["id","员工号"],["name","姓名"],["unit","班组"],["grade","技术等级"],["birth","出生日期"],
@@ -574,6 +581,13 @@ function impSummary(imp){
     '</div>';
 }
 
+function cfgSrcLabel(){
+  const s = window.SZBoot && window.SZBoot.src ? window.SZBoot.src() : null;
+  if(s && s.kind==="xlsx") return "导入的 Excel";
+  if(s && s.kind==="datajs") return "导入的 data.js";
+  return "本地 data.js";
+}
+
 function renderConfig(){
   const box=$("#cfgwrap"); if(!box) return;
   const c=cfgLoad(), m=D.meta||{}, imp=impLoad();
@@ -581,28 +595,20 @@ function renderConfig(){
   const mp=c.map||{};
   box.innerHTML=
   `<div class="cfg">
-    <div class="cfgh"><h3>数据源</h3><span class="hint">网页只认这里绑定的来源</span></div>
+    <div class="cfgh"><h3>数据源</h3><span class="hint">数据只在本机，网页不联网</span></div>
     <div class="cfgb">
       <div class="srcgrid">
-        <div class="it"><span>当前来源</span><b>${c.url?"在线表格":"本地生成文件"}</b></div>
+        <div class="it"><span>数据来源</span><b>${cfgSrcLabel()}</b></div>
         <div class="it"><span>在册人数</span><b>${m.total||D.people.length} 人</b></div>
         <div class="it"><span>数据更新</span><b>${m.updatedAt||"—"}</b></div>
         <div class="it"><span>更新人</span><b>${m.updatedBy||"—"}</b></div>
         <div class="it"><span>维护人</span><b>${m.updatedCount||0} 人</b></div>
         <div class="it"><span>超 90 天未更新</span><b style="color:${stale?'var(--amber)':'inherit'}">${stale} 人</b></div>
       </div>
-      <div class="cfgrow"><label>在线表格链接</label>
-        <input id="cfgUrl" type="url" placeholder="粘贴在线表格链接（只存本机浏览器）" value="${c.url||""}"></div>
-      <div class="cfgrow"><label>表格类型</label>
-        <select id="cfgType">
-          <option value="kdocs"${c.type==="kdocs"?" selected":""}>金山文档 · 多维表格</option>
-          <option value="sheet"${c.type==="sheet"?" selected":""}>金山文档 · 表格</option>
-          <option value="local"${c.type==="local"?" selected":""}>本地文件</option>
-        </select></div>
-      <div class="cfgbtns">
-        <button class="btn primary" id="cfgSave">保存绑定</button>
-        <button class="btn" id="cfgClear">解除</button>
-        <span class="srcstate ${c.url?"ok":""}">${c.url?"已绑定":"未绑定，读本地生成文件"}</span>
+      <div class="srcnote">
+        浏览器不能直连金山文档：分享链接是网页、还挡跨域，网页这边也不保存链接。
+        云端拉取只在本机脚本里做 —— 链接写进 <code>data/local.json</code>，再运行 <code>tools/更新台账.ps1</code>。
+        想在浏览器里看一份新表，用下面的「换一份数据」把导出的工作簿拖进来。
       </div>
     </div>
   </div>
@@ -636,7 +642,7 @@ function renderConfig(){
     <div class="cfgh"><h3>更新数据</h3><span class="hint">两条路：本机跑脚本，或者把表格直接拖进来</span></div>
     <div class="cfgb">
       <ol class="cfgsteps">
-        <li>本机生成：把汇总表放进 <code>data\raw</code>，在仓库根目录运行 <code>tools\更新台账.ps1</code></li>
+        <li>本机生成：把汇总表放进 <code>data/raw</code>，在仓库根目录运行 <code>tools/更新台账.ps1</code></li>
         <li>想临时看一份新表：点「换一份数据」，把云端导出的多表工作簿拖进来，全程在本机浏览器里算</li>
         <li>刷新这一页，页脚的数据更新时间和更新人会跟着变</li>
       </ol>
@@ -651,14 +657,6 @@ function renderConfig(){
   </div>`;
 
   /* 事件 */
-  $("#cfgSave").onclick=()=>{
-    const o=cfgLoad();
-    o.url=$("#cfgUrl").value.trim(); o.type=$("#cfgType").value; o.savedAt=fmtNow();
-    cfgStore(o); renderConfig();
-  };
-  $("#cfgClear").onclick=()=>{
-    const o=cfgLoad(); delete o.url; delete o.type; cfgStore(o); renderConfig();
-  };
   $("#mapSave").onclick=()=>{
     const o=cfgLoad(); o.map={};
     [].forEach.call(box.querySelectorAll(".cfgitem input"), i=>{ o.map[i.dataset.k]=i.value.trim(); });
