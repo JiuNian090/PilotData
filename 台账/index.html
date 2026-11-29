@@ -427,6 +427,12 @@ footer{margin-top:40px; color:var(--muted); font-size:11.5px; line-height:1.9;
             <option value="grow">培养中</option>
             <option value="unknown">数据不足</option>
           </select>
+          <select id="f-update">
+            <option value="">更新情况</option>
+            <option value="stale">超 90 天未更新</option>
+            <option value="never">从未更新</option>
+            <option value="recent">30 天内更新过</option>
+          </select>
           <input type="search" id="f-q" placeholder="搜姓名 / 员工号">
           <span class="sp"></span>
           <span class="count" id="fcount"></span>
@@ -1172,11 +1178,15 @@ function teacherNext(p){
 /* ---------- 全员台账 ---------- */
 function renderRoster(){
   const st=$("#f-stage").value, un=$("#f-unit").value, sta=$("#f-status").value, q=$("#f-q").value.trim();
+  const upd=$("#f-update").value;
   let list=D.people.slice();
   if(st) list=list.filter(p=>p.stage===st);
   if(un) list=list.filter(p=>p.unit===un);
   if(sta) list=list.filter(p=>p.status.key===sta);
   if(q) list=list.filter(p=>p.name.includes(q)||String(p.id||"").includes(q));
+  if(upd==="stale") list=list.filter(p=>p.staleDays!==null && p.staleDays>90);
+  else if(upd==="never") list=list.filter(p=>!p.modifiedAt);
+  else if(upd==="recent") list=list.filter(p=>p.staleDays!==null && p.staleDays<=30);
   // 阶段高的在前：教员 → F 类机长 → … → 学员
   const ORD = {red:0, amber:1, yellow:2};
   const rank = x => {
@@ -1217,7 +1227,12 @@ function renderRoster(){
       <td>${pct===null?"—":`<span class="bar ${pct>=100?"full":pct>=85?"warn":""}"><i style="width:${Math.min(100,pct)}%"></i></span><span class="bar-txt">${pct}%</span>`}</td>
       <td><span class="tag ${p.status.tag}">${p.status.label}</span></td>
       <td class="src">${na? na.name+'<div><span class="tag '+lvTag(na.lv)+'" style="padding:0 6px">'+(na.days===null?"—":dayTxt(na.days))+'</span>'+(na.due?' <span class="src">'+na.due+'</span>':"")+'</div>' : "—"}</td>
-      <td class="src">${p.modifiedBy? p.modifiedBy+'<div class="src">'+(p.modifiedAt||"").slice(0,10)+'</div>' : '—'}</td>`);
+      <td class="src">${(function(){
+        if(!p.modifiedAt) return '<span class="tag t-red">从未更新</span>';
+        const d=p.staleDays;
+        const cls = d>90?'t-amber':(d<=30?'t-green':'t-slate');
+        return p.modifiedBy+'<div><span class="tag '+cls+'" style="padding:0 6px">'+(d===0?'今天':(d===null?'—':d+' 天前'))+'</span></div>';
+      })()}</td>`);
     tr.onclick=()=>openPerson(p.id||p.name);
     tb.appendChild(tr);
   });
@@ -1233,7 +1248,7 @@ function renderRoster(){
   [...new Set(D.people.map(p=>p.unit).filter(Boolean))].sort().forEach(u=>{
     const o=el("option",null,u); o.value=u; $("#f-unit").appendChild(o);
   });
-  ["#f-stage","#f-unit","#f-status","#f-q"].forEach(s=>$(s).addEventListener("input",renderRoster));
+  ["#f-stage","#f-unit","#f-status","#f-update","#f-q"].forEach(s=>$(s).addEventListener("input",renderRoster));
 })();
 renderRoster();
 

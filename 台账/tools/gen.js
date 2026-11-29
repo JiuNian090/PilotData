@@ -166,6 +166,7 @@ for(const r of base){
   const p={ id, name:String(r['姓名']).trim(), gradeRaw, stage:st.key, stageLabel:st.label, kind:st.kind,
     order:st.order, unit:String(r['所属班组']||'').trim(), birth, age, ageEst, ageBroken,
     modifiedBy:modBy, modifiedAt:modAt,
+    staleDays: modAt ? -daysTo(modAt.slice(0,10)) : null,
     enLevel, enExp, enLeft:daysTo(enExp), stageSince, sinceSrc,
     totalH: num(r['总经历时间']) ?? (zj?num(zj['总经历数时间']):null),
     totalLdg: num(r['总起落']) ?? (zj?num(zj['总起落数']):null),
