@@ -1,10 +1,6 @@
 "use strict";
-if(!window.DATA){
-  document.body.innerHTML = '<div style="max-width:560px;margin:14vh auto;padding:26px 28px;border:1px solid #e5ebf2;border-radius:14px;background:#fff;font:14px/1.8 \'PingFang SC\',\'Microsoft YaHei\',sans-serif;color:#0f1f2e;box-shadow:0 18px 40px -28px rgba(9,26,42,.5)">'+
-    '<div style="font-size:17px;font-weight:700;margin-bottom:8px">没有读到数据文件</div>'+
-    '<div style="color:#5b6f82"><b>data\build\data.js</b> 缺失或内容损坏，页面无法渲染。请在仓库根目录运行 <b>tools\更新台账.ps1</b> 重新生成，再刷新此页。</div></div>';
-  throw new Error("data.js missing or broken");
-}
+// 数据由 boot.js 负责准备：window.DATA（data.js）或浏览器缓存，都没有时它已渲染引导页
+if(!window.DATA || !window.DATA.people){ throw new Error("no data yet — boot.js shows the import screen"); }
 const D = window.DATA;
 const $ = s => document.querySelector(s);
 const el = (t, cls, html) => { const e=document.createElement(t); if(cls) e.className=cls; if(html!=null) e.innerHTML=html; return e; };
@@ -560,102 +556,9 @@ function cfgLoad(){ try{ return JSON.parse(localStorage.getItem(CFG_KEY)||"{}");
 function cfgStore(o){ try{ localStorage.setItem(CFG_KEY, JSON.stringify(o)); }catch(e){} }
 function impLoad(){ try{ return JSON.parse(localStorage.getItem(IMP_KEY)||"null"); }catch(e){ return null; } }
 
-/* --- 极简 xlsx 读取：拆 zip + 解压 + 解析工作表 --- */
-async function inflateRaw(u8){
-  const ds=new DecompressionStream("deflate-raw");
-  const st=new Blob([u8]).stream().pipeThrough(ds);
-  return new Uint8Array(await new Response(st).arrayBuffer());
-}
-async function unzip(u8){
-  const dv=new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
-  let eocd=-1;
-  for(let i=u8.length-22; i>=0 && i>u8.length-66000; i--){
-    if(dv.getUint32(i,true)===0x06054b50){ eocd=i; break; }
-  }
-  if(eocd<0) throw new Error("不是有效的 xlsx");
-  const cnt=dv.getUint16(eocd+10,true), off=dv.getUint32(eocd+16,true);
-  const out={}; let p=off;
-  const dec=new TextDecoder();
-  for(let i=0;i<cnt;i++){
-    if(dv.getUint32(p,true)!==0x02014b50) break;
-    const method=dv.getUint16(p+10,true), csize=dv.getUint32(p+20,true);
-    const nlen=dv.getUint16(p+28,true), elen=dv.getUint16(p+30,true), clen=dv.getUint16(p+32,true);
-    const lho=dv.getUint32(p+42,true);
-    const name=dec.decode(u8.subarray(p+46,p+46+nlen));
-    const lnlen=dv.getUint16(lho+26,true), lelen=dv.getUint16(lho+28,true);
-    const start=lho+30+lnlen+lelen;
-    const raw=u8.subarray(start,start+csize);
-    out[name]= method===0 ? raw : await inflateRaw(raw);
-    p+=46+nlen+elen+clen;
-  }
-  return out;
-}
-function unescapeXml(s){ return String(s).replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"')
-  .replace(/&apos;/g,"'").replace(/&#(\d+);/g,(m,d)=>String.fromCharCode(+d)).replace(/&amp;/g,"&"); }
-function parseSharedXml(xml){
-  const out=[]; const re=/<si>([\s\S]*?)<\/si>/g; let m;
-  while((m=re.exec(xml))){
-    const parts=[]; const t=/<t[^>]*>([\s\S]*?)<\/t>/g; let q;
-    while((q=t.exec(m[1]))) parts.push(unescapeXml(q[1]));
-    out.push(parts.join(""));
-  }
-  return out;
-}
-function parseSheetXml(xml, shared){
-  const rows=[]; const rowRe=/<row[^>]*>([\s\S]*?)<\/row>/g; let rm;
-  while((rm=rowRe.exec(xml))){
-    const arr=[];
-    const cellRe=/<c([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g; let cm;
-    while((cm=cellRe.exec(rm[1]))){
-      const attrs=cm[1], body=cm[2]||"";
-      const refM=/r="([A-Z]+)\d+"/.exec(attrs);
-      let ci=0;
-      if(refM){ for(const ch of refM[1]) ci=ci*26+(ch.charCodeAt(0)-64); ci--; }
-      const tM=/t="([^"]+)"/.exec(attrs); const t=tM?tM[1]:"";
-      let v="";
-      if(t==="inlineStr"){ const im=/<t[^>]*>([\s\S]*?)<\/t>/.exec(body); v=im?unescapeXml(im[1]):""; }
-      else {
-        const vm=/<v[^>]*>([\s\S]*?)<\/v>/.exec(body); v=vm?vm[1]:"";
-        if(t==="s") v=shared[+v]||""; else v=unescapeXml(v);
-      }
-      arr[ci]=v;
-    }
-    rows.push(arr);
-  }
-  return rows;
-}
-async function readWorkbook(file){
-  const u8=new Uint8Array(await file.arrayBuffer());
-  const files=await unzip(u8);
-  const dec=new TextDecoder();
-  let shared=[];
-  if(files["xl/sharedStrings.xml"]) shared=parseSharedXml(dec.decode(files["xl/sharedStrings.xml"]));
-  return Object.keys(files).filter(k=>/^xl\/worksheets\/sheet\d+\.xml$/.test(k)).sort()
-    .map(k=>({file:k, rows:parseSheetXml(dec.decode(files[k]), shared)}));
-}
-function parseCsv(text){
-  const out=[]; let row=[], cell="", q=false;
-  for(let i=0;i<text.length;i++){
-    const ch=text[i];
-    if(q){ if(ch==='"'){ if(text[i+1]==='"'){ cell+='"'; i++; } else q=false; } else cell+=ch; }
-    else if(ch==='"') q=true;
-    else if(ch===","){ row.push(cell); cell=""; }
-    else if(ch==="\n"){ row.push(cell); out.push(row); row=[]; cell=""; }
-    else if(ch!=="\r") cell+=ch;
-  }
-  if(cell||row.length){ row.push(cell); out.push(row); }
-  return out;
-}
-function pickTable(rows){
-  let best=null, bestHit=-1;
-  for(const r of rows){
-    let hit=0;
-    for(const c of r) if(String(c).trim()==="员工号") hit++;
-    for(const c of r) if(String(c).trim()==="姓名") hit++;
-    if(hit>bestHit){ bestHit=hit; best=r; }
-  }
-  return best||[];
-}
+
+/* xlsx / csv 解析在 assets/xlsx.js，这里直接用 window.SZXlsx */
+const XLSX = window.SZXlsx;
 
 /* --- 导入结果摘要 --- */
 function impSummary(imp){
@@ -730,18 +633,20 @@ function renderConfig(){
   </div>
 
   <div class="cfg">
-    <div class="cfgh"><h3>更新数据</h3><span class="hint">网页不会自己改云端，生成这一步在电脑上跑</span></div>
+    <div class="cfgh"><h3>更新数据</h3><span class="hint">两条路：本机跑脚本，或者把表格直接拖进来</span></div>
     <div class="cfgb">
       <ol class="cfgsteps">
-        <li>把汇总好的表格放进 <code>data\raw</code> 目录</li>
-        <li>在仓库根目录运行 <code>tools\更新台账.ps1</code></li>
+        <li>本机生成：把汇总表放进 <code>data\raw</code>，在仓库根目录运行 <code>tools\更新台账.ps1</code></li>
+        <li>想临时看一份新表：点「换一份数据」，把云端导出的多表工作簿拖进来，全程在本机浏览器里算</li>
         <li>刷新这一页，页脚的数据更新时间和更新人会跟着变</li>
       </ol>
       <div class="cfgbtns">
         <button class="btn primary" id="cmdCopy">复制更新命令</button>
+        <button class="btn" id="reloadData">换一份数据</button>
         <button class="btn" id="ovClear">清空本地演示</button>
         <span class="srcstate" id="cmdState"></span>
       </div>
+      <div class="srcstate" id="dataSrc" style="margin-top:10px"></div>
     </div>
   </div>`;
 
@@ -772,6 +677,19 @@ function renderConfig(){
     if(typeof resetOverrides==="function"){ resetOverrides(); }
     $("#cmdState").textContent="演示推进已清空";
   };
+  $("#reloadData").onclick=()=>{
+    if(window.SZBoot && window.SZBoot.clear){
+      window.SZBoot.clear();
+      location.reload();
+    } else {
+      $("#cmdState").textContent="这个版本不支持在这里换数据";
+    }
+  };
+  (function(){
+    const n=$("#dataSrc"); if(!n) return;
+    const s=window.SZBoot && window.SZBoot.src ? window.SZBoot.src() : null;
+    n.textContent = s ? ("当前数据："+s.name+"（"+s.at+"）") : "当前数据：data/build/data.js";
+  })();
 
   const drop=$("#cfgDrop"), file=$("#cfgFile");
   drop.onclick=()=>file.click();
@@ -808,12 +726,12 @@ async function importFile(f){
   if(box) box.innerHTML="正在解析 "+f.name+" …";
   try{
     let rows;
-    if(/\.csv$/i.test(f.name)) rows=parseCsv(await f.text());
+    if(/\.csv$/i.test(f.name)) rows=XLSX.parseCsv(await f.text());
     else {
-      const sheets=await readWorkbook(f);
+      const sheets=await XLSX.readWorkbook(f);
       let best=null, bestHit=0;
       for(const s of sheets){
-        const head=pickTable(s.rows);
+        const head=XLSX.pickTable(s.rows);
         const hit=head.filter(c=>String(c).trim()).length;
         if(hit>bestHit){ bestHit=hit; best=s; }
       }

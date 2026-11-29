@@ -17,7 +17,10 @@ SZXPilotData/
 │  ├─ index.html              页面骨架
 │  └─ assets/
 │     ├─ app.css              全部样式
-│     └─ app.js               全部逻辑（读 ../data/build/data.js）
+│     ├─ app.js               全部视图逻辑
+│     ├─ engine.js            规则引擎（阶段/缺口/预警），Node 与浏览器共用
+│     ├─ xlsx.js              浏览器内解 xlsx（拆 zip + DecompressionStream）
+│     └─ boot.js              数据来源引导：data.js / 浏览器缓存 / 现场导入
 ├─ tools/                     生成数据的代码（可提交）
 │  ├─ 更新台账.ps1            一键更新：拉云端 → 合并 → 算 → 出 data.js
 │  ├─ pull-cloud.ps1          从金山文档多维表格拉全部分页
@@ -41,11 +44,24 @@ SZXPilotData/
 
 ## 数据怎么流到页面
 
+两条路，用的都是同一套规则（`web/assets/engine.js`）。
+
+**路线一：本机生成（默认）**
+
 ```
 金山文档多维表格 ──pull-cloud.ps1──▶ data/work/cloud/*.json ──build-dump.js──▶ data/work/dump.json
 本地 xlsx ──parse.js──▶ data/work/unz/ + dump.json
                                           └──gen.js──▶ data/build/data.js ──▶ web/index.html
 ```
+
+**路线二：在浏览器里现算（线上用这条）**
+
+```
+云端导出的多表工作簿 ──拖进页面──▶ assets/xlsx.js 解开 ──▶ engine.js 计算 ──▶ localStorage ──▶ 看板
+```
+
+第二条路全程在本机浏览器里完成，**不上传任何文件**：页面没有后端，也没有任何接口调用。
+算完的结果只存在这台电脑的这个浏览器里（localStorage），换机器或清缓存就要重新导入一次。
 
 ## 日常使用
 
@@ -84,10 +100,39 @@ git config core.hooksPath tools/hooks
 
 > 钩子只管“本机提交”。如果哪天换了电脑或用了图形客户端，请把上面的 `git ls-files` 自查当作最后一道闸。
 
+## 发布到 Cloudflare Pages（只发网页，不发数据）
+
+**只发布 `web/` 这一个目录**，其余一概不传。`data/` 里是 123 人的姓名、等级、到期日，属于内部资料。
+
+Cloudflare 控制台里这样填：
+
+| 项目 | 填什么 |
+| --- | --- |
+| Framework preset | None |
+| Build command | 留空 |
+| Build output directory | `web` |
+
+用命令行也行：
+
+```powershell
+npx wrangler pages deploy web --project-name szxpilotdata
+```
+
+发布后的行为：
+
+1. 打开网址先看到**引导页**（因为线上没有 `data.js`）。
+2. 把云端导出的多表工作簿拖进去 → 浏览器本地解析、本地计算 → 直接进看板。
+3. 也可以选本机跑出来的 `data.js`，同样只在本地读。
+4. 之后刷新仍可用（结果缓存在这台机器的浏览器里）；配置页的「换一份数据」可以清掉重来。
+
+> 线上打开时浏览器控制台会有一条 `../data/build/data.js` 的 404，这是**预期**的：那个文件本来就不该发布，页面对它做了容错。
+>
+> 只发 `web/` 的话，访客拿到的是空壳页面，任何人的数据都不会经过服务器。
+
 ## 一些约定
 
-- 页面只读 `data/build/data.js`；**不要手改**这个文件，它每次更新都会被覆盖。
-- 判定规则写在 `tools/gen.js`，改动后跑一遍更新脚本，页面会自动跟着变。
+- 页面数据来源按优先级：`data/build/data.js` → 浏览器缓存 → 引导页现场导入。**不要手改** `data.js`，它每次更新都会被覆盖。
+- 判定规则写在 `web/assets/engine.js`（Node 和浏览器共用这一份），改动后跑一遍更新脚本或重新导入表格，页面会自动跟着变。
 - 页面上的“晋级 / 确认晋级”只是本页演示，写在浏览器 localStorage 里，不写回表格。
 - `docs/台账使用说明.md` 里是各视图的口径说明，改字段前先对一遍。
 - 手册 PDF 等内部文档不进仓库（`*.pdf / *.doc / *.docx` 已忽略），本机放 `docs/` 自行留存。

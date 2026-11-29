@@ -122,7 +122,11 @@
 
 <div id="modal" role="dialog" aria-modal="true" aria-label="人员详情"><div class="sheet" id="sheet"></div></div>
 
-<script src="../data/build/data.js"></script>
+<!-- 数据可有可无：本地开发放在 ../data/build/data.js；线上不发布，缺少时由 boot.js 引导现场导入 -->
+<script src="../data/build/data.js" onerror="window.__DATA_MISSING__=true"></script>
+<script src="./assets/engine.js"></script>
+<script src="./assets/xlsx.js"></script>
+<script src="./assets/boot.js"></script>
 <script src="./assets/app.js"></script>
 </body>
 </html>

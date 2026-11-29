@@ -1,0 +1,172 @@
+/* 启动引导：决定看板的数据从哪来。
+   三种来源，优先级从高到低：
+     1. window.DATA —— 页面同级 ../data/build/data.js 存在时（本地开发用）
+     2. localStorage 缓存 —— 上一次在浏览器里导入的表格或 data.js 算出来的结果
+     3. 都没有 —— 渲染引导页，让用户拖一份表格进来就地计算
+   所有解析与计算都在浏览器内完成，不发起任何网络请求。 */
+(function (root) {
+  "use strict";
+
+  const DATA_KEY = "szw5_data_v1";
+  const SRC_KEY = "szw5_data_src_v1";
+  const REQUIRED = "人员基础信息";
+
+  function readCache() {
+    try {
+      const s = localStorage.getItem(DATA_KEY);
+      return s ? JSON.parse(s) : null;
+    } catch (e) { return null; }
+  }
+  function writeCache(data, src) {
+    localStorage.setItem(DATA_KEY, JSON.stringify(data));
+    if (src) localStorage.setItem(SRC_KEY, JSON.stringify(src));
+  }
+  function readSrc() {
+    try { return JSON.parse(localStorage.getItem(SRC_KEY) || "null"); } catch (e) { return null; }
+  }
+  function clearCache() {
+    try { localStorage.removeItem(DATA_KEY); localStorage.removeItem(SRC_KEY); } catch (e) {}
+  }
+
+  // 无论当前有没有数据，都要暴露这个口子：配置页的「换一份数据」靠它清缓存
+  root.SZBoot = {
+    DATA_KEY: DATA_KEY,
+    clear: clearCache,
+    src: readSrc,
+    hasData: () => !!readCache()
+  };
+
+  /* ---------- 1/2. 已有数据 ---------- */
+  if (root.DATA) {
+    // data.js 是真源，顺手把缓存对齐，之后断网/移走 data.js 也能用
+    try { writeCache(root.DATA, { kind: "data.js", name: "data/build/data.js", at: new Date().toISOString().slice(0, 16).replace("T", " ") }); } catch (e) {}
+    return;
+  }
+  const cached = readCache();
+  if (cached && cached.people) {
+    root.DATA = cached;
+    return;
+  }
+
+  /* ---------- 3. 引导页 ---------- */
+  const css = `
+  .boot-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:32px 20px;
+    background:radial-gradient(1200px 600px at 20% -10%,#e8f2fb,transparent),#f4f7fa;
+    font:14px/1.7 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:#0f1f2e}
+  .boot-card{width:100%;max-width:660px;background:#fff;border:1px solid #e5ebf2;border-radius:18px;
+    box-shadow:0 30px 70px -50px rgba(9,26,42,.55);padding:30px 32px 26px}
+  .boot-kicker{font-size:12px;letter-spacing:.14em;color:#0b5cab;font-weight:700;text-transform:uppercase}
+  .boot-h1{font-size:22px;font-weight:800;margin:6px 0 4px;letter-spacing:-.01em}
+  .boot-sub{color:#5b6f82;font-size:13.5px}
+  .boot-drop{margin:20px 0 14px;border:1.5px dashed #b9cde2;border-radius:14px;background:#fbfdff;
+    padding:26px 18px;text-align:center;cursor:pointer;transition:.15s}
+  .boot-drop:hover,.boot-drop.over{border-color:#0b5cab;background:#f2f8ff}
+  .boot-drop b{display:block;font-size:15px;margin-bottom:4px}
+  .boot-drop span{color:#5b6f82;font-size:12.5px}
+  .boot-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .boot-btn{border:1px solid #d5e2ef;background:#fff;color:#0b5cab;font:inherit;font-size:13px;font-weight:600;
+    padding:8px 14px;border-radius:9px;cursor:pointer}
+  .boot-btn:hover{background:#f2f8ff;border-color:#9cc0e2}
+  .boot-btn.primary{background:#0b5cab;border-color:#0b5cab;color:#fff}
+  .boot-btn.primary:hover{background:#0a529b}
+  .boot-state{margin-top:12px;font-size:12.5px;color:#5b6f82;min-height:20px}
+  .boot-state.err{color:#c0392b}
+  .boot-state.ok{color:#1b7a49}
+  .boot-note{margin-top:18px;padding-top:14px;border-top:1px solid #eef2f7;color:#7b8ea1;font-size:12px;line-height:1.8}
+  .boot-note code{background:#f2f6fa;border-radius:4px;padding:1px 5px;font-size:11.5px}
+  .boot-pick{display:none}
+  `;
+
+  const style = document.createElement("style");
+  style.textContent = css;
+  document.head.appendChild(style);
+
+  document.title = "载入数据 · 飞行员资质台账";
+  document.body.innerHTML = `
+    <div class="boot-wrap"><div class="boot-card">
+      <div class="boot-kicker">SZXPILOTDATA</div>
+      <div class="boot-h1">飞行员资质台账</div>
+      <div class="boot-sub">这个页面还没有数据。下面两种载入方式都在你的浏览器里完成，文件不会上传到任何服务器。</div>
+
+      <div class="boot-drop" id="bootDrop">
+        <b>把多表工作簿拖到这里，或点击选择</b>
+        <span>.xlsx（云端导出的整套表）· 解析后立即算出阶段、缺口和预警</span>
+      </div>
+      <div class="boot-row">
+        <button class="boot-btn primary" id="bootPickXlsx">选择 Excel</button>
+        <button class="boot-btn" id="bootPickJs">选择 data.js</button>
+      </div>
+      <div class="boot-state" id="bootState"></div>
+
+      <div class="boot-note">
+        只发网页、不发数据：仓库里的 <code>data/</code> 从不入库，Cloudflare 上只有 html/css/js 三个文件。<br>
+        <code>data.js</code> 是本地跑 <code>tools/更新台账.ps1</code> 生成的成品，选中它同样不会联网。<br>
+        计算规则与 <code>tools/gen.js</code> 共用 <code>assets/engine.js</code>，线上线下一套逻辑。
+      </div>
+
+      <input type="file" class="boot-pick" id="bootFileXlsx" accept=".xlsx,.csv">
+      <input type="file" class="boot-pick" id="bootFileJs" accept=".js,.json,.txt">
+    </div></div>`;
+
+  const $ = (s) => document.querySelector(s);
+  const state = (msg, cls) => { const n = $("#bootState"); n.textContent = msg || ""; n.className = "boot-state" + (cls ? " " + cls : ""); };
+
+  async function applyXlsx(file) {
+    state("正在解析 " + file.name + " …");
+    try {
+      if (/\.csv$/i.test(file.name)) {
+        state("CSV 只有一张表，算不出阶段和内控线。请选择 .xlsx 多表工作簿，或先在本机跑一遍 tools/更新台账.ps1。", "err");
+        return;
+      }
+      const sheets = await root.SZXlsx.readSheets(file);
+      if (!sheets.data[REQUIRED]) {
+        state("这份表里没找到「" + REQUIRED + "」工作表。需要云端导出的整套多表工作簿，单张总表算不出内控线。", "err");
+        return;
+      }
+      state("解析完成，共 " + sheets.list.length + " 张表，正在计算 …");
+      const data = root.SZEngine.computeEngine(sheets.data);
+      if (!data.people || !data.people.length) {
+        state("表里有「" + REQUIRED + "」但没解析出人员，检查一下表头是否在第一行。", "err");
+        return;
+      }
+      writeCache(data, { kind: "xlsx", name: file.name, at: new Date().toISOString().slice(0, 16).replace("T", " ") });
+      state("已算出 " + data.people.length + " 人、" + data.alertsAll.length + " 条预警，正在打开看板 …", "ok");
+      setTimeout(() => location.reload(), 320);
+    } catch (e) {
+      state("解析失败：" + (e && e.message ? e.message : e), "err");
+    }
+  }
+
+  async function applyDataJs(file) {
+    state("正在读取 " + file.name + " …");
+    try {
+      const text = await file.text();
+      const body = text.trim().replace(/^window\.DATA\s*=\s*/, "").replace(/;\s*$/, "");
+      const data = JSON.parse(body);
+      if (!data.people || !data.people.length) throw new Error("这个文件里没有 people 数据");
+      writeCache(data, { kind: "data.js", name: file.name, at: new Date().toISOString().slice(0, 16).replace("T", " ") });
+      state("已载入 " + data.people.length + " 人，正在打开看板 …", "ok");
+      setTimeout(() => location.reload(), 300);
+    } catch (e) {
+      state("读取失败：" + (e && e.message ? e.message : e) + "（应当是本机生成的 data.js）", "err");
+    }
+  }
+
+  const drop = $("#bootDrop");
+  const fx = $("#bootFileXlsx");
+  const fj = $("#bootFileJs");
+
+  drop.onclick = () => fx.click();
+  drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+  drop.ondragleave = () => drop.classList.remove("over");
+  drop.ondrop = (e) => {
+    e.preventDefault(); drop.classList.remove("over");
+    const f = e.dataTransfer.files[0];
+    if (!f) return;
+    if (/\.js$/i.test(f.name)) applyDataJs(f); else applyXlsx(f);
+  };
+  $("#bootPickXlsx").onclick = () => fx.click();
+  $("#bootPickJs").onclick = () => fj.click();
+  fx.onchange = () => { if (fx.files[0]) applyXlsx(fx.files[0]); };
+  fj.onchange = () => { if (fj.files[0]) applyDataJs(fj.files[0]); };
+})(typeof globalThis !== "undefined" ? globalThis : this);
