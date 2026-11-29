@@ -123,7 +123,7 @@ const A1c  = table('A1类副驾驶');
 const A2c  = table('A2类副驾驶');
 const Bc   = table('B类副驾驶');
 const Cc   = table('C类副驾驶');
-const ZJ   = table('深圳基地总经历');
+const ZJ   = table('深圳基地总经历') || table('基地总经历');   // 云端表名可改，两个名字都认
 
 function byId(arr){ const m=new Map(); arr.forEach(r=>{ const id=String(r['员工号']||'').trim(); if(id) m.set(id,r); }); return m; }
 const M = {
@@ -525,7 +525,7 @@ const gaps=[
   {name:'各级生效日期（A1/A2/B/C/D）',miss:base.filter(r=>!['A1日期','A2日期','B类日期','C类日期','D类日期'].some(k=>toDate(r[k]))).length,total:base.length,
    why:'主表几乎全空，生效日只存在于当前阶段的监控表里；人一换阶段，上一段的起算日就没了，算不出 24 个月和 210 日'},
   {name:'总经历 / 总起落',miss:base.filter(r=>num(r['总经历时间'])===null).length,total:base.length,
-   why:'主表 77 人无经历数，只有当前在阶段表里的二十几个人有数，其余人靠 深圳基地总经历（112 人里只有 45 人有值）'},
+   why:'主表 77 人无经历数，只有当前在阶段表里的二十几个人有数，其余人靠基地总经历表（112 人里只有 45 人有值）'},
   {name:'阶段工作表的阶段归属',miss:staleRows,total:tableRows,
    why:'报检表中仍挂着已晋级到下一阶段的人（如 A1 报检表里三人已升 A2），旧行不清，报检队列就永远是空的'},
   {name:'教员聘任日 / 等级有效期',miss:people.filter(x=>x.isTeacher&&!x.teacher.validFrom).length,total:people.filter(x=>x.isTeacher).length,
