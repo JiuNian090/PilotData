@@ -556,7 +556,8 @@ const out={
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = { computeEngine: computeEngine };
-} else {
-  root.SZEngine = { computeEngine: computeEngine };
+}
+if (typeof window !== "undefined") {
+  window.SZEngine = { computeEngine: computeEngine };
 }
 })(typeof globalThis !== "undefined" ? globalThis : this);

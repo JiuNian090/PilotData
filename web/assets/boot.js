@@ -10,6 +10,7 @@
   const DATA_KEY = "szw5_data_v1";
   const SRC_KEY = "szw5_data_src_v1";
   const REQUIRED = "人员基础信息";
+  const BUILD = "2026-11-29 19:30";
 
   function readCache() {
     try {
@@ -75,11 +76,20 @@
   .boot-note{margin-top:18px;padding-top:14px;border-top:1px solid #eef2f7;color:#7b8ea1;font-size:12px;line-height:1.8}
   .boot-note code{background:#f2f6fa;border-radius:4px;padding:1px 5px;font-size:11.5px}
   .boot-pick{display:none}
+  .boot-warn{margin:14px 0 0; padding:10px 12px; border-radius:9px; background:#fdeceb; border:1px solid #f3c9c5;
+    color:#a32b23; font-size:12.5px; line-height:1.7}
   `;
 
   const style = document.createElement("style");
   style.textContent = css;
   document.head.appendChild(style);
+
+  const _miss = [];
+  if (!root.SZEngine) _miss.push("assets/engine.js");
+  if (!root.SZXlsx) _miss.push("assets/xlsx.js");
+  const _warn = _miss.length
+    ? '<div class="boot-warn">页面没加载到 ' + _miss.join("、") + '，导入会失败。先刷新一次；如果还是这样，说明部署里缺了这几个文件。</div>'
+    : "";
 
   document.title = "载入数据 · 飞行员资质台账";
   document.body.innerHTML = `
@@ -87,6 +97,7 @@
       <div class="boot-kicker">PILOT QUAL · LEDGER</div>
       <div class="boot-h1">飞行员资质台账</div>
       <div class="boot-sub">把资质表载入浏览器，就能看到阶段、缺口和到期预警。解析与计算都在本机完成，文件不会上传。</div>
+      ${_warn}
 
       <div class="boot-drop" id="bootDrop">
         <b>把多表工作簿拖到这里，或点击选择</b>
@@ -101,7 +112,8 @@
       <div class="boot-note">
         只发网页、不发数据：仓库里的 <code>data/</code> 从不入库，线上只有 html/css/js。
         <code>data.js</code> 是本地跑 <code>tools/更新台账.ps1</code> 生成的成品，选中它同样不会联网。<br>
-        计算规则与 <code>tools/gen.js</code> 共用 <code>assets/engine.js</code>，线上线下一套逻辑。
+        计算规则与 <code>tools/gen.js</code> 共用 <code>assets/engine.js</code>，线上线下一套逻辑。<br>
+        <span style="opacity:.65">build ${BUILD}</span>
       </div>
 
       <input type="file" class="boot-pick" id="bootFileXlsx" accept=".xlsx,.csv">
@@ -114,6 +126,13 @@
   async function applyXlsx(file) {
     state("正在解析 " + file.name + " …");
     try {
+      const miss = [];
+      if (!root.SZXlsx) miss.push("assets/xlsx.js");
+      if (!root.SZEngine) miss.push("assets/engine.js");
+      if (miss.length) {
+        state("页面没加载到计算脚本（" + miss.join("、") + "）。先刷新一次；如果仍然这样，说明部署里少了 web/assets 目录，或者路径大小写不对。", "err");
+        return;
+      }
       if (/\.csv$/i.test(file.name)) {
         state("CSV 只有一张表，算不出阶段和内控线。请选择 .xlsx 多表工作簿，或先在本机跑一遍 tools/更新台账.ps1。", "err");
         return;
