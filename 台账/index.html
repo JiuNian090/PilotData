@@ -308,6 +308,17 @@ footer{margin-top:40px; color:var(--muted); font-size:11.5px; line-height:1.9;
   .block h4{font-size:12.5px}
 }
 
+
+  .advbtn{font:inherit; font-size:11.5px; padding:3px 11px; border-radius:999px; border:1px solid var(--line);
+    background:#f6f9fc; color:var(--muted); cursor:not-allowed; white-space:nowrap}
+  .advbtn.on{background:linear-gradient(135deg,var(--brand2),var(--brand)); border-color:transparent; color:#fff;
+    cursor:pointer; box-shadow:0 4px 12px -6px rgba(11,92,171,.9)}
+  .advbtn.on:hover{filter:brightness(1.06)}
+  .demobar{display:none; margin:10px 0 0; padding:9px 14px; border-radius:10px; font-size:12.5px;
+    background:#fff8e6; border:1px solid #f3e2b8; color:#8a6400; align-items:center; gap:12px; flex-wrap:wrap}
+  .demobar.on{display:flex}
+  .demobar button{font:inherit; font-size:12px; padding:3px 10px; border-radius:999px; border:1px solid #e3cf9c;
+    background:#fff; color:#8a6400; cursor:pointer}
 </style>
 </head>
 <body>
@@ -336,6 +347,7 @@ footer{margin-top:40px; color:var(--muted); font-size:11.5px; line-height:1.9;
     </header>
 
     <section class="view on" id="v-overview">
+      <div class="demobar" id="demobar"></div>
       <div class="kpis" id="kpis"></div>
       <div class="quick" id="quick"></div>
       <div class="sechead" style="margin-top:26px"><h2>预警台</h2><span class="hint">按剩余天数排序，红色为 30 天内或已逾期</span></div>
@@ -434,6 +446,141 @@ const STAGE_LABEL = {
   CAP_D:"D 类机长", CAP_E:"E 类机长", CAP_F:"F 类机长", INS:"教员", UNK:"未填等级"
 };
 const byId = new Map(D.people.map(p=>[p.id || p.name, p]));
+
+/* ---------- 本地晋级演示（只改本页显示，不写云端） ---------- */
+const OV_KEY = "szw5_stage_overrides_v1";
+function loadOv(){ try{ return JSON.parse(localStorage.getItem(OV_KEY)||"{}"); }catch(e){ return {}; } }
+function saveOv(o){ try{ localStorage.setItem(OV_KEY, JSON.stringify(o)); }catch(e){} }
+const OV = loadOv();
+
+const STAGE_LABEL_MAP = {
+  CP_A1:"A1 类副驾驶", CP_A2:"A2 类副驾驶", CP_B:"B 类副驾驶", CP_C:"C 类副驾驶",
+  CP_D:"D 类副驾驶", CP_E:"E 类副驾驶", CAP_Z:"巡航机长（Z）", CAP_A:"A 类机长",
+  CAP_C:"C 类机长", CAP_D:"D 类机长", CAP_E:"E 类机长", CAP_F:"F 类机长（高阶）"
+};
+const AUTO_STAGES = { CP_A1:true };
+
+/* 每个阶段的下一级门槛（用人员自身字段估算，进入新阶段后本阶段计数从 0 起） */
+function reqOf(stage, p){
+  const I = (n, cur, need, u) => ({n, cur, need, u});
+  switch(stage){
+    case "CP_A1": return {next:"CP_A2", auto:true, items:[
+      I("本阶段起落", p.stageLdg, 4, "个"), I("人工飞行", p.stageMan, 24, "分钟"), I("本阶段经历", p.stageH, 25, "h")]};
+    case "CP_A2": return {next:"CP_B", items:[
+      I("本机型经历", p.totalH, 300, "h"), I("本阶段起落", p.stageLdg, 30, "个")]};
+    case "CP_B": return {next:"CP_C", items:[
+      I("本机型经历", p.totalH, 600, "h"), I("本阶段起落", p.stageLdg, 100, "个")]};
+    case "CP_C": return {next:"CP_D", items:[
+      I("本机型经历", p.totalH, 1500, "h"), I("本阶段起落", p.stageLdg, 200, "个")]};
+    case "CP_D": return {next:"CP_E", items:[]};
+    case "CP_E": return {next:"CAP_Z", items:[]};
+    case "CAP_Z": return {next:"CAP_A", items:[
+      I("左座 25 小时", p.capH, 25, "h"), I("左座 4 起落", p.capLdg, 4, "个")]};
+    case "CAP_A": return {next:"CAP_C", items:[
+      I("本机型机长经历", p.capH ?? p.stageH, 100, "h")]};
+    case "CAP_C": return {next:"CAP_D", items:[
+      I("本机型机长经历", p.capH ?? p.stageH, 500, "h")]};
+    case "CAP_D": return {next:"CAP_E", items:[
+      I("本机型机长经历", p.capH ?? p.stageH, 1000, "h"), I("本机型机长起落", p.capLdg ?? p.stageLdg, 500, "个")]};
+    case "CAP_E": return {next:"CAP_F", items:[
+      I("授权操纵起落", p.capLdg ?? p.stageLdg, 250, "个")]};
+    default: return {next:null, items:[]};
+  }
+}
+
+/* 进度：未晋级的人按表内 items 现算，晋级过的人按新阶段门槛重算 */
+const NEXT_KEY = {
+  CP_A1:"CP_A2", CP_A2:"CP_B", CP_B:"CP_C", CP_C:"CP_D", CP_D:"CP_E", CP_E:"CAP_Z",
+  CAP_Z:"CAP_A", CAP_A:"CAP_C", CAP_C:"CAP_D", CAP_D:"CAP_E", CAP_E:"CAP_F"
+};
+const MIN_NUM = { CAP_C:2, CAP_D:2, CAP_E:2, CAP_F:2 };
+function numRatio(items){
+  const nums = (items||[]).filter(i=>typeof i.need==="number" && i.need>0 && i.cur!==null && i.cur!==undefined && !i.final);
+  if(!nums.length) return null;
+  return Math.min(...nums.map(i=>Math.min(1, Number(i.cur)/i.need)));
+}
+function progressOf(p){
+  if(OV[p.id]){
+    const r = reqOf(p.stage, p);
+    const ratio = numRatio(r.items);
+    return {next:r.next, auto:!!r.auto, ratio, blocked:false, items:r.items, isNew:true};
+  }
+  const items = p.items || [];
+  const nonFinal = items.filter(i=>!i.final);
+  const nums = nonFinal.filter(i=>typeof i.need==="number" && i.need>0 && i.cur!==null && i.cur!==undefined);
+  const ratio = nums.length >= (MIN_NUM[p.stage]||2)
+    ? Math.min(...nums.map(i=>Math.min(1, Number(i.cur)/i.need))) : null;
+  const blocked = nonFinal.some(i=>i.met===false);
+  return {next:NEXT_KEY[p.stage]||null, auto:AUTO_STAGES[p.stage]===true, ratio, blocked, items, isNew:false};
+}
+
+function pbarHTML(pr){
+  const ratio = pr && pr.ratio;
+  if(ratio===null||ratio===undefined) return '<span class="src">—</span>';
+  const pct = Math.round(ratio*100);
+  const cls = pct>=100 ? "full" : (pct>=70 ? "warn" : "");
+  let extra = "";
+  if(pr.auto) extra += ' <span class="tag t-brand" style="padding:0 6px">自动</span>';
+  if(pct>=100 && pr.blocked) extra += ' <span class="tag t-amber" style="padding:0 6px">差检查/课程</span>';
+  return '<span class="bar '+cls+'"><i style="width:'+Math.min(100,pct)+'%"></i></span>'+
+         '<span class="bar-txt">'+pct+'%</span>'+extra;
+}
+
+function advanceBtnHTML(p){
+  const pr = progressOf(p);
+  if(!pr.next) return '<span class="src">—</span>';
+  const full = pr.ratio!==null && pr.ratio>=1;
+  if(!full) return '<button class="advbtn" disabled>未达标</button>';
+  if(pr.blocked) return '<button class="advbtn" disabled title="还有未完成的检查或课程">差一项</button>';
+  const label = pr.auto ? "晋级" : "确认晋级";
+  return '<button class="advbtn on" onclick="event.stopPropagation();advancePerson(\''+ (p.id||p.name) +'\')">'+label+'</button>';
+}
+
+function advancePerson(key){
+  const p = byId.get(key) || D.people.find(x=>x.name===key);
+  if(!p) return;
+  const pr = progressOf(p);
+  if(!pr.next){ alert("已经是最高阶段"); return; }
+  const nextLabel = STAGE_LABEL_MAP[pr.next] || pr.next;
+  const auto = pr.auto;
+  const seg = auto
+    ? "A1 类副驾驶完成本阶段起落、人工飞行与课程后自动晋级为 A2，确认推进？"
+    : "该阶段晋级需检查合格并审批。确认已通过检查、可以进入「"+nextLabel+"」？\n\n注意：这里只改本页演示状态，不会写回云端。";
+  if(!confirm(p.name+"："+seg)) return;
+  const ov = loadOv();
+  ov[p.id] = {stage: pr.next, since: new Date().toISOString().slice(0,10)};
+  saveOv(ov);
+  location.reload();
+}
+
+function resetOverrides(){
+  if(!Object.keys(loadOv()).length){ alert("当前没有演示数据"); return; }
+  if(!confirm("清除全部本地晋级演示，恢复到云端实际等级？")) return;
+  localStorage.removeItem(OV_KEY);
+  location.reload();
+}
+
+/* 套用覆盖：晋级后本阶段计数归零，起算日改为今天 */
+(function applyOv(){
+  Object.keys(OV).forEach(id=>{
+    const p = byId.get(id);
+    if(!p) return;
+    const o = OV[id];
+    p.stage = o.stage;
+    p.stageLabel = STAGE_LABEL_MAP[o.stage] || o.stage;
+    p.stageSince = o.since;
+    p.sinceSrc = "本地演示";
+    p.stageH = 0; p.stageLdg = 0; p.stageMan = 0;
+    p.capH = 0; p.capLdg = 0;
+    p.advanced = true;
+    p.order = STAGE_ORDER_ORDER(o.stage);
+    const CTL = { CP_A1:120, CP_A2:450, CP_B:540, CP_C:540, CP_D:null, CP_E:null };
+    p.pipe = { stage:o.stage, ctl:CTL[o.stage]??null, ctlName:(CTL[o.stage]?"分部内控线":"按升级通道节奏"),
+      used:0, ctlLeft:(CTL[o.stage]??null), gap:0, need:null, avg:null, eta:null, report:null };
+  });
+  function STAGE_ORDER_ORDER(s){ return ["STU","CP_A1","CP_A2","CP_B","CP_C","CP_D","CP_E","CAP_Z","CAP_A","CAP_C","CAP_D","CAP_E","CAP_F","INS","UNK"].indexOf(s); }
+})();
+
 
 $("#today").textContent = D.meta.today;
 $("#total").textContent = D.meta.total;
@@ -556,6 +703,18 @@ if(window.addEventListener) window.addEventListener("hashchange", route);
     '<div class="note">'+k.note+'</div></div>')));
 })();
 
+/* ---------- 演示模式提示 ---------- */
+(function(){
+  const bar = document.querySelector("#demobar");
+  if(!bar) return;
+  const ids = Object.keys(loadOv());
+  if(!ids.length){ bar.classList.remove("on"); return; }
+  const names = ids.map(id=>{ const x=byId.get(id); return x? x.name : id; }).slice(0,6).join("、");
+  bar.classList.add("on");
+  bar.innerHTML = '<span>演示模式：本地已推进 '+ids.length+' 人（'+names+(ids.length>6?" 等":"")+'），只改这一页的显示，没有写回云端。</span>'+
+    '<button onclick="resetOverrides()">还原到云端等级</button>';
+})();
+
 /* ---------- 概览快捷入口 ---------- */
 (function(){
   const bar=$("#quick");
@@ -630,14 +789,14 @@ if(window.addEventListener) window.addEventListener("hashchange", route);
     '<div class="n">'+c.n+'</div><div class="v">'+c.v+'</div><div class="s">'+c.s+'</div>')));
 
   const t=$("#upg");
-  t.innerHTML='<thead><tr><th>姓名</th><th>当前等级</th><th>总经历 / 总起落</th><th>升级次数</th><th>上次升级检查</th><th>不通过原因</th><th>已补 / 还需补</th><th>模拟机 · 本场</th><th>左座建经历</th><th>下一步</th></tr></thead>';
+  t.innerHTML='<thead><tr><th>姓名</th><th>当前等级</th><th>总经历 / 总起落</th><th>升级次数</th><th>上次升级检查</th><th>不通过原因</th><th>已补 / 还需补</th><th>模拟机 · 本场</th><th>左座建经历</th><th>下一步</th><th>晋级进度</th><th>操作</th></tr></thead>';
   const tb=el("tbody");
   const list=pool.slice().sort((a,b)=>{
     const ta=a.upg?(a.upg.times??0):-1, tbb=b.upg?(b.upg.times??0):-1;
     if(ta!==tbb) return tbb-ta;
     return STAGE_ORDER.indexOf(a.stage)-STAGE_ORDER.indexOf(b.stage);
   });
-  if(!list.length) tb.appendChild(el("tr","",'<td colspan="10" class="empty">暂无</td>'));
+  if(!list.length) tb.appendChild(el("tr","",'<td colspan="12" class="empty">暂无</td>'));
   list.forEach(p=>{
     const u=p.upg, s=p.seat;
     const total = u ? (u.totalH??"—")+" h / "+(u.totalLdg??"—")+" 个"
@@ -676,7 +835,9 @@ if(window.addEventListener) window.addEventListener("hashchange", route);
       "<td>"+supp+"</td>"+
       '<td class="src">'+(sim||"—")+"</td>"+
       "<td>"+seatTxt+"</td>"+
-      '<td><span class="tag '+stepCls+'">'+step+"</span></td>");
+      '<td><span class="tag '+stepCls+'">'+step+"</span></td>"+
+      "<td>"+pbarHTML(progressOf(p))+"</td>"+
+      "<td>"+advanceBtnHTML(p)+"</td>");
     tr.onclick=()=>openPerson(p.id||p.name);
     tb.appendChild(tr);
   });
@@ -699,10 +860,11 @@ function renderCap(){
     .sort((a,b)=>STAGE_ORDER.indexOf(a.stage)-STAGE_ORDER.indexOf(b.stage) || a.name.localeCompare(b.name,"zh"));
 
   const t=$("#cap");
-  t.innerHTML='<thead><tr><th>姓名</th><th>当前等级</th><th>等级日期</th><th>下一级</th><th>关键门槛</th><th>关键期限</th><th>总经历（参考）</th><th>状态</th></tr></thead>';
+  t.innerHTML='<thead><tr><th>姓名</th><th>当前等级</th><th>等级日期</th><th>下一级</th><th>关键门槛</th><th>关键期限</th><th>总经历（参考）</th><th>状态</th><th>晋级进度</th><th>操作</th></tr></thead>';
   const tb=el("tbody");
-  if(!list.length) tb.appendChild(el("tr","",'<td colspan="8" class="empty">该分类下暂无人员</td>'));
+  if(!list.length) tb.appendChild(el("tr","",'<td colspan="10" class="empty">该分类下暂无人员</td>'));
   list.forEach(p=>{
+    const pr = progressOf(p);
     let gate='<span class="tag t-slate">待回填</span>';
     let deadline="—";
     if(p.stage==="CAP_A" && p.toC){
@@ -730,7 +892,9 @@ function renderCap(){
       "<td>"+gate+'<div class="src">'+(CAP_NEED[p.stage]||"—")+"</div></td>"+
       "<td>"+deadline+"</td>"+
       '<td class="num-cell">'+(p.totalH? p.totalH+" h":"—")+"</td>"+
-      "<td>"+stCell+"</td>");
+      "<td>"+stCell+"</td>"+
+      "<td>"+pbarHTML(pr)+"</td>"+
+      "<td>"+advanceBtnHTML(p)+"</td>");
     tr.onclick=()=>openPerson(p.id||p.name);
     tb.appendChild(tr);
   });
@@ -788,6 +952,7 @@ function renderPipe(){
   t.innerHTML=`<thead><tr>
     <th>姓名</th><th>阶段</th><th>进入日</th><th>已用天数</th><th>内控线</th>
     <th>起落缺口</th><th>近三月均</th><th>预计达标</th><th>报检状态</th><th>带飞教员</th>
+    <th>晋级进度</th><th>操作</th>
   </tr></thead>`;
   const tb=el("tbody");
   list.forEach(p=>{
@@ -817,11 +982,13 @@ function renderPipe(){
       <td class="num-cell">${q.avg??"—"}</td>
       <td class="src">${q.eta||"—"}</td>
       <td>${repTxt}</td>
-      <td class="src">${q.report&&q.report.teacher?q.report.teacher:"—"}</td>`);
+      <td class="src">${q.report&&q.report.teacher?q.report.teacher:"—"}</td>
+      <td>${pbarHTML(progressOf(p))}</td>
+      <td>${advanceBtnHTML(p)}</td>`);
     tr.onclick=()=>openPerson(p.id||p.name);
     tb.appendChild(tr);
   });
-  if(!list.length) tb.appendChild(el("tr","",`<td colspan="10" class="empty">暂无</td>`));
+  if(!list.length) tb.appendChild(el("tr","",`<td colspan="12" class="empty">暂无</td>`));
   t.appendChild(tb);
   $("#pipe-count").textContent = `显示 ${list.length} / ${all.length} 人`;
   labelCells();
