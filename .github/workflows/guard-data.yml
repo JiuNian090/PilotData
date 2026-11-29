@@ -1,0 +1,30 @@
+name: guard-data
+
+# 仓库里只能有代码，不能有人员数据。
+# 本地的 pre-commit 钩子只拦「本机 git commit」；网页端直接上传、或者 git add -f 都会绕过它。
+# 这个 workflow 在 GitHub 侧再拦一道：只要推上来的提交里带了数据文件，就标红。
+on:
+  push:
+  pull_request:
+
+jobs:
+  no-data-in-repo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 检查是否有人把数据文件提交进来
+        run: |
+          set -euo pipefail
+          hits=$(git ls-files \
+            | grep -E '^data/|\.(xlsx|xls|csv|dbt|pdf|doc|docx)$' \
+            | grep -v '^data/README\.md$' || true)
+          if [ -n "$hits" ]; then
+            echo "::error::检测到数据文件已进入仓库，请立刻移除："
+            echo "$hits"
+            echo ""
+            echo "处理办法：git rm --cached <文件>，再 git commit --amend 或新提交；"
+            echo "如果已经推到远端，还需要改写历史（git filter-branch / git filter-repo）。"
+            exit 1
+          fi
+          echo "OK：仓库里没有人员数据文件。"
