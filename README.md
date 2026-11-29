@@ -68,7 +68,8 @@
 │  ├─ make-master.js          生成汇总表 xlsx
 │  ├─ make-collect.js         生成补录表 xlsx
 │  └─ hooks/pre-commit        提交前拦截数据文件
-├─ data/                      ❗全部忽略，不进 Git（只留 README.md 说明用途）
+├─ data/                      ❗全部忽略，不进 Git（只留 README.md 与配置示例）
+│  ├─ local.json              本地配置：云端表链接（自己建，永不入库）
 │  ├─ raw/                    原始 xlsx
 │  ├─ work/                   中间产物（dump.json、云端分页、解包目录）
 │  └─ build/data.js           前端读取的成品
@@ -100,11 +101,22 @@
 
 **看台账**：双击 `web/index.html`（Chrome / Edge）。
 
+**首次配置**（每个人一次）：把 `data/local.example.json` 复制成 `data/local.json`，填上云端表链接：
+
+```json
+{ "cloudUrl": "https://www.kdocs.cn/l/你的表ID" }
+```
+
+`data/local.json` 被 `.gitignore` 忽略，不会进 Git。链接等同于数据访问凭据，不要写进 README、代码或群里。
+
 **更新数据**（在仓库根目录）：
 
 ```powershell
-# 从云端多维表格拉取
+# 从云端多维表格拉取（链接来自 data/local.json）
 powershell -ExecutionPolicy Bypass -File .\tools\更新台账.ps1
+
+# 临时换一张表
+powershell -ExecutionPolicy Bypass -File .\tools\更新台账.ps1 -Url "https://..."
 
 # 用本地导出的 xlsx
 powershell -ExecutionPolicy Bypass -File .\tools\更新台账.ps1 -Local -Xlsx "D:\导出.xlsx"
@@ -153,7 +165,7 @@ git config core.hooksPath tools/hooks
 
 ```powershell
 git ls-files | Select-String -Pattern '^data/|\.(xlsx|xls|csv|dbt|pdf|doc|docx)$' |
-  Select-String -NotMatch '^data[\\/]README\.md$'
+  Select-String -NotMatch '^data[\\/](README\.md|local\.example\.json)$'
 # 输出为空 = 干净
 ```
 

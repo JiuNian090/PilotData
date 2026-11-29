@@ -6,6 +6,7 @@
 
 | 子目录 | 放什么 | 谁生成 | 进 Git |
 |---|---|---|---|
+| `local.json` | 本地配置：云端表链接 `{"cloudUrl": "..."}` | 手工复制 `local.example.json` 后填 | 否 |
 | `raw/` | 原始输入表：`人员资质总表.xlsx`、`数据补录表.xlsx`、从云端导出的 `资质总表.xlsx` | 人工 / 云端导出 | 否 |
 | `work/` | 中间产物：`dump.json`、`schema.json`、云端分页 `cloud/*.json`、本地模式解包的 `unz/` | `tools/更新台账.ps1` | 否 |
 | `build/` | 前端唯一读取的成品 `data.js`（`window.DATA = {...}`） | `tools/gen.js` | 否 |
@@ -21,9 +22,9 @@ data/work/dump.json ──gen.js──▶ data/build/data.js ──▶ web/index
 
 ## 换电脑 / 新克隆仓库
 
-`git clone` 之后 `data/` 是空的（只剩本文件），页面会显示“数据文件缺失”的提示。此时：
+`git clone` 之后 `data/` 是空的（只剩本文件与 `local.example.json`），页面会显示引导页。此时：
 
-1. 把 `人员资质总表.xlsx` 之类放到 `data/raw/`；
+1. 把 `local.example.json` 复制成 `local.json`，填上云端表链接（链接不写在代码里）；
 2. 在仓库根目录执行 `powershell -ExecutionPolicy Bypass -File .\tools\更新台账.ps1`（联网拉云端）或 `-Local -Xlsx <路径>`；
 3. 打开 `web/index.html`。
 

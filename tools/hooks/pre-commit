@@ -5,7 +5,7 @@
 
 blocked=$(git diff --cached --name-only --diff-filter=ACMR \
   | grep -E '(^|/)data/|\.(xlsx|xls|csv|dbt)$|(^|/)~\$' \
-  | grep -v '^data/README\.md$')
+  | grep -vE '^data/(README\.md|local\.example\.json)$')
 
 if [ -n "$blocked" ]; then
   echo "" >&2

@@ -1,11 +1,13 @@
 param(
-  [string]$Url = "https://www.kdocs.cn/l/PLACEHOLDER",
+  [string]$Url = "",
   [string]$WorkDir = ""
 )
 # 从云端多维表格拉取全部数据表的记录，落成 raw 分页文件
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path   # <repo>\tools
 $proj = Split-Path -Parent $root                          # <repo>
+. (Join-Path $root "local-config.ps1")
+$Url = Resolve-CloudUrl -RepoRoot $proj -Given $Url
 if ([string]::IsNullOrWhiteSpace($WorkDir)) { $WorkDir = Join-Path $proj "data\work" }
 $exe = Join-Path $env:LOCALAPPDATA "dbsheet-cli\dbsheet-cli.exe"
 if (-not (Test-Path -LiteralPath $exe)) {

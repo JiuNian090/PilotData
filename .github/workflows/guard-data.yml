@@ -18,7 +18,7 @@ jobs:
           set -euo pipefail
           hits=$(git ls-files \
             | grep -E '^data/|\.(xlsx|xls|csv|dbt|pdf|doc|docx)$' \
-            | grep -v '^data/README\.md$' || true)
+            | grep -vE '^data/(README\.md|local\.example\.json)$' || true)
           if [ -n "$hits" ]; then
             echo "::error::检测到数据文件已进入仓库，请立刻移除："
             echo "$hits"
