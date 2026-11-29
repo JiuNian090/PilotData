@@ -371,6 +371,11 @@ footer{margin-top:40px; color:var(--muted); font-size:11.5px; line-height:1.9;
   #mnav .navi{flex:1 1 0; min-width:0}
   #mnav .navi .tx{font-size:11px}
   #mnav .navi.on .tx{font-weight:700}
+  .card td.m-prog{display:block; padding:7px 0 8px}
+  .card td.m-prog::before{display:block; margin-bottom:5px; flex:none}
+  .card td.m-prog .bar{width:100%; height:8px; display:block; border-radius:4px}
+  .card td.m-prog .bar-txt{display:inline-block; margin:4px 0 0; font-size:11px}
+  .card td.m-prog .tag{vertical-align:middle}
   .card td.m-hide{display:none !important}
   .card td.m-hide::before{display:none !important}
 }
@@ -825,7 +830,8 @@ function cardTrim(){
     if(tds.length<4) return;
     const rank=td=>{
       const l=td.getAttribute("data-label")||"";
-      if(/操作|展开/.test(l)) return -1;
+      if(/晋级进度|完成度|进度条/.test(l)) return -1;
+      if(/操作|展开/.test(l)) return -0.5;
       if(/状态|预警等级/.test(l)) return 0;
       if(/期限|剩余|缺口|到期|超期|内控线/.test(l)) return 1;
       if(/完成度|下一阶段|进度|建经历|下一步|预计达标|已用天数/.test(l)) return 2;
@@ -838,7 +844,11 @@ function cardTrim(){
     cand.sort((a,b)=> a.r-b.r || a.i-b.i);
     const keep={};
     cand.slice(0,4).forEach(x=>{ keep[x.i]=1; });
-    body.forEach((td,i)=>{ td.classList.toggle("m-hide", !keep[i]); });
+    body.forEach((td,i)=>{
+      const on=!!keep[i];
+      td.classList.toggle("m-hide", !on);
+      td.classList.toggle("m-prog", on && /进度|完成度/.test(td.getAttribute("data-label")||""));
+    });
   });
 }
 
