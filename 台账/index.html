@@ -129,88 +129,155 @@
     .kv{grid-template-columns:repeat(2,1fr)}
     .gaprow{grid-template-columns:1fr}
   }
+
+  /* ---------- 应用外壳与导航 ---------- */
+  .app{display:grid; grid-template-columns:212px minmax(0,1fr); min-height:100vh; align-items:start}
+  .side{position:sticky; top:0; height:100vh; background:#0f2233; display:flex; flex-direction:column; padding:18px 0}
+  .brand{padding:0 18px 16px; color:#fff; font-weight:700; font-size:15px; line-height:1.35}
+  .brand span{display:block; font-size:11.5px; color:#7f94a8; font-weight:400; margin-top:3px; letter-spacing:.2px}
+  #nav{display:flex; flex-direction:column; gap:2px; padding:0 10px; overflow:auto}
+  .navi{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 12px;
+        border-radius:8px; color:#b9c9d8; font-size:13.5px; cursor:pointer; border:none; background:none;
+        text-align:left; width:100%; font-family:inherit}
+  .navi:hover{background:rgba(255,255,255,.06); color:#fff}
+  .navi.on{background:var(--brand); color:#fff}
+  .navi .b{font-size:11.5px; background:rgba(255,255,255,.14); padding:1px 7px; border-radius:999px; font-variant-numeric:tabular-nums}
+  .navi.on .b{background:rgba(255,255,255,.26)}
+  .navi .b.hot{background:var(--red); color:#fff}
+  .sidefoot{margin-top:auto; padding:12px 18px; font-size:11.5px; color:#6f8398; line-height:1.7}
+  .sidefoot b{color:#c8d6e4; font-weight:600}
+  .main{padding:0 28px 60px; max-width:1180px; min-width:0}
+  .topbar{position:sticky; top:0; z-index:10; background:rgba(242,245,248,.94); backdrop-filter:blur(6px);
+          padding:20px 0 12px; display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; align-items:flex-end}
+  .view{display:none}
+  .view.on{display:block}
+  .view > .sechead:first-child{margin-top:0}
+
+  @media (max-width:900px){
+    .app{grid-template-columns:1fr}
+    .side{position:fixed; left:0; right:0; bottom:0; top:auto; height:auto; z-index:40;
+          padding:4px 0 calc(4px + env(safe-area-inset-bottom)); background:#0f2233}
+    .brand,.sidefoot{display:none}
+    #nav{flex-direction:row; overflow-x:auto; padding:4px 6px; gap:4px; width:100%; -ms-overflow-style:none; scrollbar-width:none}
+    #nav::-webkit-scrollbar{display:none}
+    .navi{flex-direction:column; align-items:center; font-size:10.5px; padding:6px 8px; white-space:nowrap;
+          min-width:58px; gap:2px; line-height:1.3}
+    .navi .b{font-size:9.5px; padding:0 6px}
+    .main{padding:0 14px 96px; max-width:none}
+    .topbar{padding:14px 0 8px; align-items:flex-start}
+    .topbar .stamp{display:none}
+    h1{font-size:18px}
+  }
+
+  /* ---------- 手机：表格转卡片 ---------- */
+  @media (max-width:760px){
+    .card table thead{display:none}
+    .card table, .card tbody, .card tr, .card td{display:block; width:auto}
+    .card table{border-collapse:separate}
+    .card tbody tr{border:1px solid var(--line); border-radius:10px; margin:10px; padding:8px 12px; background:#fff}
+    .card tbody tr:last-child{margin-bottom:10px}
+    .card td{border:none; padding:3px 0; display:flex; justify-content:space-between; align-items:baseline; gap:10px; font-size:13px}
+    .card td::before{content:attr(data-label); color:var(--muted); font-size:12px; flex:0 0 82px; text-align:left}
+    .card td:first-child{font-size:15px; border-bottom:1px dashed #eef2f6; padding-bottom:6px; margin-bottom:4px; display:block}
+    .card td:first-child::before{display:none}
+    .card td.empty,.card td[colspan]{display:block; text-align:center}
+    .card td.empty::before,.card td[colspan]::before{display:none}
+    .kpis{grid-template-columns:repeat(2,1fr)}
+    .pipebar{grid-template-columns:repeat(2,1fr)}
+    .alertgrid{grid-template-columns:1fr}
+    .gaprow{grid-template-columns:1fr; gap:4px}
+    .kv{grid-template-columns:repeat(2,1fr)}
+    .sechead{margin-bottom:8px}
+    .sechead .hint{display:none}
+    #modal{padding:16px 10px}
+    .sheet .in{padding:14px 16px 20px}
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div class="brandline">
-      <h1>飞行员资质台账</h1>
-      <span class="sub">阶段缺口测算 / 资质到期预警 / 数据体检</span>
+<div class="app">
+  <aside class="side">
+    <div class="brand">飞行分部<span>飞行员技术管理台账</span></div>
+    <nav id="nav"></nav>
+    <div class="sidefoot">
+      <div>基准日 <b id="today"></b></div>
+      <div>在册 <b id="total"></b> 人</div>
+      <div style="margin-top:6px;opacity:.75">表内数据 + 规则推算</div>
     </div>
-    <div class="stamp">
-      <span class="pill">基准日 <b id="today"></b></span>
-      <span class="pill">在册 <b id="total"></b> 人</span>
-      <span class="pill">数据来源 <b>深圳飞行分部.xlsx（48 张表）</b></span>
-      <span class="pill" style="color:var(--amber); border-color:#f2dfb8; background:#fdf9ef">表内数据 + 规则推算</span>
-    </div>
-  </header>
+  </aside>
 
-  <section><div class="kpis" id="kpis"></div></section>
-
-  <section>
-    <div class="sechead"><h2>预警台</h2><span class="hint">按剩余天数排序，红色为 30 天内或已逾期</span></div>
-    <div class="alertgrid" id="alerts"></div>
-  </section>
-
-  <section>
-    <div class="sechead"><h2>副驾驶阶段晋升</h2><span class="hint">A1→A2→B→C→D，内控线、起落缺口与报检状态同屏</span></div>
-    <div class="pipebar" id="pipe-sum"></div>
-    <div class="card" style="margin-top:12px">
-      <div class="filters" id="pipe-filter"><span class="count" id="pipe-count"></span></div>
-      <table id="pipe"></table>
-    </div>
-  </section>
-
-  <section>
-    <div class="sechead"><h2>拟升级机长监控</h2><span class="hint">D 类副驾驶 → 升级训练 → E 类（左座）→ 巡航机长 → 待首聘，升级次数与补充经历单列</span></div>
-    <div class="pipebar" id="upg-sum"></div>
-    <div class="card" style="margin-top:12px"><table id="upg"></table></div>
-  </section>
-
-  <section>
-    <div class="sechead"><h2>机长晋升</h2><span class="hint">A 类 → C → D → E → F，点标签按等级切换</span></div>
-    <div class="pipebar" id="cap-sum"></div>
-    <div class="card" style="margin-top:12px">
-      <div class="filters" id="cap-filter"><span class="count" id="cap-count"></span></div>
-      <table id="cap"></table>
-    </div>
-  </section>
-
-  <section>
-    <div class="sechead"><h2>阶段分布</h2><span class="hint">按技术等级字段统计，共 <span id="stageTotal"></span> 人</span></div>
-    <div class="card"><div id="dist"></div></div>
-  </section>
-
-  <section>
-    <div class="sechead"><h2>全员台账</h2><span class="hint">点任意一行看条件清单、期限与表内原始字段</span></div>
-    <div class="card">
-      <div class="filters">
-        <select id="f-stage"><option value="">全部等级</option></select>
-        <select id="f-unit"><option value="">全部班组</option></select>
-        <select id="f-status">
-          <option value="">全部状态</option>
-          <option value="red">红色预警</option>
-          <option value="pool">拟升级监控</option>
-          <option value="ready">条件已满足</option>
-          <option value="grow">培养中</option>
-          <option value="unknown">数据不足</option>
-        </select>
-        <input type="search" id="f-q" placeholder="搜姓名 / 员工号">
-        <span class="sp"></span>
-        <span class="count" id="fcount"></span>
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1 id="viewTitle">概览</h1>
+        <div class="sub" id="viewSub">预警与总体分布</div>
       </div>
-      <table id="roster"></table>
-    </div>
-  </section>
+      <div class="stamp">
+        <span class="pill">基准日 <b id="today2"></b></span>
+        <span class="pill">在册 <b id="total2"></b> 人</span>
+        <span class="pill">数据源 <b>云端多维表格</b></span>
+      </div>
+    </header>
 
-  <section>
-    <div class="sechead"><h2>数据体检</h2><span class="hint">这些字段缺失，直接决定哪些判断算不出来</span></div>
-    <div class="card"><div class="gaplist" id="gaps"></div></div>
-  </section>
+    <section class="view on" id="v-overview">
+      <div class="kpis" id="kpis"></div>
+      <div class="sechead" style="margin-top:26px"><h2>预警台</h2><span class="hint">按剩余天数排序，红色为 30 天内或已逾期</span></div>
+      <div class="alertgrid" id="alerts"></div>
+      <div class="sechead" style="margin-top:26px"><h2>阶段分布</h2><span class="hint">按技术等级字段统计，共 <span id="stageTotal"></span> 人</span></div>
+      <div class="card"><div id="dist"></div></div>
+    </section>
 
-  <footer id="foot"></footer>
+    <section class="view" id="v-fo">
+      <div class="pipebar" id="pipe-sum"></div>
+      <div class="card" style="margin-top:12px">
+        <div class="filters" id="pipe-filter"><span class="count" id="pipe-count"></span></div>
+        <table id="pipe"></table>
+      </div>
+    </section>
+
+    <section class="view" id="v-upg">
+      <div class="pipebar" id="upg-sum"></div>
+      <div class="card" style="margin-top:12px"><table id="upg"></table></div>
+    </section>
+
+    <section class="view" id="v-cap">
+      <div class="pipebar" id="cap-sum"></div>
+      <div class="card" style="margin-top:12px">
+        <div class="filters" id="cap-filter"><span class="count" id="cap-count"></span></div>
+        <table id="cap"></table>
+      </div>
+    </section>
+
+    <section class="view" id="v-roster">
+      <div class="card">
+        <div class="filters">
+          <select id="f-stage"><option value="">全部等级</option></select>
+          <select id="f-unit"><option value="">全部班组</option></select>
+          <select id="f-status">
+            <option value="">全部状态</option>
+            <option value="red">红色预警</option>
+            <option value="pool">拟升级监控</option>
+            <option value="ready">条件已满足</option>
+            <option value="grow">培养中</option>
+            <option value="unknown">数据不足</option>
+          </select>
+          <input type="search" id="f-q" placeholder="搜姓名 / 员工号">
+          <span class="sp"></span>
+          <span class="count" id="fcount"></span>
+        </div>
+        <table id="roster"></table>
+      </div>
+    </section>
+
+    <section class="view" id="v-audit">
+      <div class="card"><div class="gaplist" id="gaps"></div></div>
+      <p class="note" style="margin-top:14px">这里的每一项，都是"算不出来"而不是"不合格"。补上字段，对应的判定会自动出现，不需要改代码。</p>
+    </section>
+
+    <footer id="foot"></footer>
+  </main>
 </div>
+
 
 <div id="modal"><div class="sheet" id="sheet"></div></div>
 
@@ -248,6 +315,8 @@ const byId = new Map(D.people.map(p=>[p.id || p.name, p]));
 
 $("#today").textContent = D.meta.today;
 $("#total").textContent = D.meta.total;
+if($("#today2")) $("#today2").textContent = D.meta.today;
+if($("#total2")) $("#total2").textContent = D.meta.total;
 
 /* ---------- 工具 ---------- */
 function ratioOf(p){
@@ -266,6 +335,65 @@ function metCell(i){
   if(i.met===true) return `<span class="tag t-green">满足</span>`;
   return `<span class="tag t-amber">未满足</span>`;
 }
+
+
+/* ---------- 导航与路由 ---------- */
+const VIEWS = [
+  {k:"overview", t:"概览",      s:"预警与总体分布"},
+  {k:"fo",       t:"副驾驶晋升", s:"A1 → A2 → B → C → D，内控线、起落缺口与报检"},
+  {k:"upg",      t:"拟升级机长", s:"D 类 → 升级训练 → E 类左座 → 巡航机长 → 待首聘"},
+  {k:"cap",      t:"机长晋升",   s:"A 类 → C → D → E → F，含转类期限与经历门槛"},
+  {k:"roster",   t:"全员台账",   s:"筛选任意人员，点开看条件清单与原始字段"},
+  {k:"audit",    t:"数据体检",   s:"缺哪些字段，影响哪些判断"}
+];
+function labelCells(){
+  document.querySelectorAll("table").forEach(tb=>{
+    const hs=[].slice.call(tb.querySelectorAll("thead th")).map(th=>th.textContent.replace(/\s+/g," ").trim());
+    tb.querySelectorAll("tbody tr").forEach(tr=>{
+      [].slice.call(tr.children).forEach((td,i)=>{
+        if(hs[i] && !td.getAttribute("data-label")) td.setAttribute("data-label", hs[i]);
+      });
+    });
+  });
+}
+function navCount(k){
+  if(k==="overview") return {v:D.alertsAll.filter(a=>a.lv==="red").length, hot:true};
+  if(k==="fo")   return {v:D.people.filter(p=>["CP_A1","CP_A2","CP_B","CP_C","CP_D"].includes(p.stage)).length};
+  if(k==="upg")  return {v:D.people.filter(p=>["CP_D","CP_E","CAP_Z"].includes(p.stage)).length};
+  if(k==="cap")  return {v:D.people.filter(p=>["CAP_A","CAP_C","CAP_D","CAP_E","CAP_F"].includes(p.stage)).length};
+  if(k==="roster")return {v:D.meta.total};
+  if(k==="audit") return {v:D.gaps.length};
+  return null;
+}
+function buildNav(){
+  const nav=document.querySelector("#nav");
+  VIEWS.forEach(v=>{
+    const c=navCount(v.k);
+    const btn=el("button","navi", v.t + (c? '<span class="b'+(c.hot&&c.v>0?" hot":"")+'">'+c.v+'</span>':""));
+    btn.onclick=()=>{ location.hash="#/"+v.k; };
+    btn.dataset.k=v.k;
+    nav.appendChild(btn);
+  });
+}
+function route(){
+  let k=(location.hash||"").replace(/^#\/?/,"");
+  if(!VIEWS.some(v=>v.k===k)) k="overview";
+  VIEWS.forEach(v=>{
+    const sec=document.querySelector("#v-"+v.k);
+    if(sec) sec.classList.toggle("on", v.k===k);
+    const btn=document.querySelector('#nav .navi[data-k="'+v.k+'"]');
+    if(btn) btn.classList.toggle("on", v.k===k);
+  });
+  const cur=VIEWS.filter(v=>v.k===k)[0];
+  document.querySelector("#viewTitle").textContent=cur.t;
+  document.querySelector("#viewSub").textContent=cur.s;
+  labelCells();
+  window.scrollTo({top:0});
+  document.title=cur.t+" · 飞行员资质台账";
+}
+buildNav();
+route();
+if(window.addEventListener) window.addEventListener("hashchange", route);
 
 /* ---------- KPI ---------- */
 (function(){
@@ -435,6 +563,7 @@ function renderCap(){
   });
   t.appendChild(tb);
   $("#cap-count").textContent = "显示 "+list.length+" / "+all.length+" 人";
+  labelCells();
 }
 (function(){
   const all = D.people.filter(p=>CAP_STAGES.includes(p.stage));
@@ -522,6 +651,7 @@ function renderPipe(){
   if(!list.length) tb.appendChild(el("tr","",`<td colspan="10" class="empty">暂无</td>`));
   t.appendChild(tb);
   $("#pipe-count").textContent = `显示 ${list.length} / ${all.length} 人`;
+  labelCells();
 }
 (function(){
   const stages=["CP_A1","CP_A2","CP_B","CP_C","CP_D"];
@@ -599,6 +729,7 @@ function renderRoster(){
   if(!list.length) tb.appendChild(el("tr","",`<td colspan="11" class="empty">无符合条件人员</td>`));
   t.appendChild(tb);
   $("#fcount").textContent=`显示 ${list.length} / ${D.people.length} 人`;
+  labelCells();
 }
 (function initFilters(){
   STAGE_ORDER.filter(k=>D.people.some(p=>p.stage===k)).forEach(k=>{
@@ -764,6 +895,8 @@ function openPerson(idOrName){
 function closeModal(){ $("#modal").classList.remove("on"); }
 $("#modal").addEventListener("click",e=>{ if(e.target.id==="modal") closeModal(); });
 document.addEventListener("keydown",e=>{ if(e.key==="Escape") closeModal(); });
+
+if (document.querySelector("#v-overview") && document.querySelector("#v-overview").classList.contains("on")) labelCells();
 
 /* ---------- 页脚 ---------- */
 $("#foot").innerHTML=`
