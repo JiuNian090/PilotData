@@ -319,6 +319,21 @@ footer{margin-top:40px; color:var(--muted); font-size:11.5px; line-height:1.9;
   .demobar.on{display:flex}
   .demobar button{font:inherit; font-size:12px; padding:3px 10px; border-radius:999px; border:1px solid #e3cf9c;
     background:#fff; color:#8a6400; cursor:pointer}
+
+  .chain{display:flex; align-items:stretch; gap:8px; overflow-x:auto; padding-bottom:4px}
+  .cnode{flex:1 1 0; min-width:208px; background:var(--card); border:1px solid var(--line);
+    border-radius:var(--r); padding:13px 15px; box-shadow:var(--sh1); display:flex; flex-direction:column; gap:8px}
+  .cnode .ch{display:flex; align-items:baseline; justify-content:space-between; gap:8px}
+  .cnode .cn{font-size:13.5px; font-weight:700}
+  .cnode .cb{font-size:11px; color:var(--muted); white-space:nowrap}
+  .cnode .cl{margin:0; padding-left:15px; font-size:12px; color:var(--ink2); line-height:1.75}
+  .cnode .cl li{margin-bottom:1px}
+  .cnode .cf{font-size:10.5px; color:var(--muted); margin-top:auto; padding-top:4px; border-top:1px dashed var(--line2)}
+  .carrow{display:flex; align-items:center; color:#c3d2e0; font-size:15px; flex:0 0 auto}
+  @media (max-width:900px){
+    .chain{flex-direction:column}
+    .carrow{align-self:center; transform:rotate(90deg)}
+  }
 </style>
 </head>
 <body>
@@ -379,7 +394,13 @@ footer{margin-top:40px; color:var(--muted); font-size:11.5px; line-height:1.9;
 
     <section class="view" id="v-ins">
       <div class="pipebar" id="ins-sum"></div>
-      <div class="card" style="margin-top:12px"><table id="ins"></table></div>
+      <div class="sechead"><h2>教员资格链</h2><span class="hint">A 类 → B 类 → 考试员 / 检查员 → 委任代表，靠聘任推进，不是技术等级</span></div>
+      <div class="chain" id="ins-chain"></div>
+      <div class="card" style="margin-top:14px; padding:12px 16px">
+        <div class="note" style="margin:0">资格期限这一栏现在全是「待回填」，因为人员基础信息里没有聘任日期、教员等级取得日期、最近一次更新检查日期这三列。补上之后，36 个月倒计时和 90 天更新提醒会自动出来。</div>
+      </div>
+      <div class="sechead"><h2>教员明细</h2><span class="hint">点任意一行看个人详情</span></div>
+      <div class="card"><table id="ins"></table></div>
     </section>
 
     <section class="view" id="v-roster">
@@ -1031,40 +1052,92 @@ function renderPipe(){
 })();
 
 /* ---------- 教员 ---------- */
+const TEACHER_CHAIN = [
+  {key:"A",  name:"A 类教员",             ref:"6.9.1–6.9.4",
+   conds:["完成转飞行教员训练","持相应型别教员等级签注","持有效体检合格证","飞行单位技术委员会推荐"]},
+  {key:"B",  name:"B 类教员",             ref:"6.9.5–6.9.7",
+   conds:["已聘 A 类教员并有教学实绩","型别教员名额（人机比 1.5:1 / 宽体 3:1）","聘期 3 年，期满综合考评续聘"]},
+  {key:"EX", name:"考试员 / 通信检查员",   ref:"6.10 / 6.11",
+   conds:["高阶机长资格（E / F 类）","近两年高阶机长通信经历","近两年无一类事件或事故征候","通过考试员培训（检查员按 20:1 比例）"]},
+  {key:"DR", name:"飞行检查委任代表",       ref:"6.12",
+   conds:["持教员资格","近五年有教员教学经历","近三年无个人原因征候或事故","局方或地区管理局培训合格"]}
+];
+function teacherNext(p){
+  const lv = (p.teacher && p.teacher.level) || "";
+  const cap = ["CAP_E","CAP_F"].includes(p.stage);
+  if(/A类/.test(lv)) return {t:"B 类教员", miss:["型别教员名额","聘期考评"]};
+  if(/B类/.test(lv)){
+    if(cap) return {t:"考试员 / 通信检查员", miss:["近两年经历","考试员培训"]};
+    if(p.stage==="INS") return {t:"待核实高阶机长", miss:["机长等级未记录"]};
+    return {t:"需先取得高阶机长", miss:["高阶机长（E/F）"]};
+  }
+  return {t:"—", miss:[]};
+}
 (function(){
   const list = D.people.filter(p=>p.isTeacher).slice().sort((a,b)=>{
     const la=(a.teacher.level||""), lb=(b.teacher.level||"");
     if(la!==lb) return la.localeCompare(lb,"zh");
     return a.name.localeCompare(b.name,"zh");
   });
+
+  /* 汇总卡 */
   const sum=$("#ins-sum");
+  const caps = D.people.filter(p=>["CAP_E","CAP_F"].includes(p.stage)&&p.isTeacher).length;
   const chips=[
     {n:"教员总数", v:list.length, s:"含机长兼教员"},
-    {n:"型别教员（B 类）", v:list.filter(p=>/B类教员/.test(p.teacher.level||"")).length, s:"可实施型别训练"},
-    {n:"A 类教员（L1/L2）", v:list.filter(p=>/A类教员/.test(p.teacher.level||"")).length, s:"带飞与检查"},
-    {n:"主档缺人", v:list.filter(p=>p.status.key==="missing").length, s:"带飞名单有、主档无", hot:true},
-    {n:"固定带飞对象", v:list.reduce((a,p)=>a+(p.teacher.students||[]).length,0), s:"师徒关系数"}
+    {n:"A 类教员", v:list.filter(p=>/A类/.test(p.teacher.level||"")).length, s:"待评聘 B 类"},
+    {n:"B 类教员", v:list.filter(p=>/B类/.test(p.teacher.level||"")).length, s:"可申报考试员 / 检查员"},
+    {n:"高阶机长兼教员", v:caps, s:"考试员前置条件已具备"},
+    {n:"主档缺人", v:list.filter(p=>p.status.key==="missing").length, s:"带飞名单有、主档无", hot:true}
   ];
   chips.forEach(c=>sum.appendChild(el("div","pchip"+(c.hot&&c.v>0?" hot":""),
     '<div class="n">'+c.n+'</div><div class="v">'+c.v+'</div><div class="s">'+c.s+'</div>')));
 
+  /* 资格链 */
+  const chain = $("#ins-chain");
+  if(chain){
+    const count = {
+      A: list.filter(p=>/A类/.test(p.teacher.level||"")).length,
+      B: list.filter(p=>/B类/.test(p.teacher.level||"")).length,
+      EX: 0, DR: 0
+    };
+    TEACHER_CHAIN.forEach((node,i)=>{
+      const n = count[node.key];
+      const box = el("div","cnode",
+        '<div class="ch">'+
+          '<span class="cn">'+node.name+'</span>'+
+          '<span class="cb">'+(n? n+" 人":"未登记")+'</span>'+
+        '</div>'+
+        '<ul class="cl">'+node.conds.map(c=>"<li>"+c+"</li>").join("")+'</ul>'+
+        '<div class="cf">依据 '+node.ref+'</div>');
+      chain.appendChild(box);
+      if(i<TEACHER_CHAIN.length-1) chain.appendChild(el("div","carrow","→"));
+    });
+  }
+
+  /* 明细表 */
   const t=$("#ins");
-  t.innerHTML='<thead><tr><th>姓名</th><th>技术等级</th><th>教员等级</th><th>固定带飞对象</th><th>带飞人数</th><th>资格期限</th><th>状态</th></tr></thead>';
+  t.innerHTML='<thead><tr><th>姓名</th><th>技术等级</th><th>教员等级</th><th>固定带飞对象</th><th>带飞人数</th><th>资格期限</th><th>下一步</th><th>状态</th></tr></thead>';
   const tb=el("tbody");
-  if(!list.length) tb.appendChild(el("tr","",'<td colspan="7" class="empty">暂无</td>'));
+  if(!list.length) tb.appendChild(el("tr","",'<td colspan="8" class="empty">暂无</td>'));
   list.forEach(p=>{
     const stu=(p.teacher.students||[]);
-    const stuTxt = stu.length? stu.join("、"): '<span class="src">未指定</span>';
+    const stuTxt = stu.length? stu.join("、") : '<span class="src">未指定</span>';
     const stTag = p.status.key==="missing"
       ? '<span class="tag t-red">未建档</span>'
       : '<span class="tag t-slate">在册</span>';
+    const nx = teacherNext(p);
+    const nxTxt = nx.t==="—" ? "—"
+      : '<span class="tag '+(nx.miss.length?"t-amber":"t-green")+'">'+nx.t+'</span>'+
+        '<div class="src">缺：'+nx.miss.join("、")+'</div>';
     const tr=el("tr","click",
       "<td><b>"+p.name+"</b>"+(p.teacher.orphan?' <span class="tag t-red" style="padding:0 5px">缺档</span>':"")+"</td>"+
       "<td>"+(p.gradeRaw||"—")+"</td>"+
       "<td>"+(p.teacher.level||"—")+(p.teacher.source?'<div class="src">'+p.teacher.source+"</div>":"")+"</td>"+
-      "<td class=\"src\">"+stuTxt+"</td>"+
+      '<td class="src">'+stuTxt+"</td>"+
       '<td class="num-cell">'+stu.length+"</td>"+
-      '<td><span class="tag t-slate">待回填</span><div class="src">教员等级 36 个月，期满前 90 天更新</div></td>'+
+      '<td><span class="tag t-slate">待回填</span><div class="src">等级 36 个月，期满前 90 天更新</div></td>'+
+      "<td>"+nxTxt+"</td>"+
       "<td>"+stTag+"</td>");
     tr.onclick=()=>openPerson(p.id||p.name);
     tb.appendChild(tr);
@@ -1300,3 +1373,4 @@ $("#foot").innerHTML=`
 </script>
 </body>
 </html>
+
