@@ -1,0 +1,947 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>飞行员资质台账（原型）</title>
+<style>
+  :root{
+    --bg:#f2f5f8; --card:#fff; --ink:#0f2233; --muted:#6b7c8f; --line:#e3e9ef;
+    --brand:#0a5ca8; --brand-soft:#e8f1fa;
+    --red:#c8372d; --red-soft:#fdeceb;
+    --amber:#c47f00; --amber-soft:#fdf3e0;
+    --yellow:#a98600; --yellow-soft:#fdf8e3;
+    --green:#1e7f4b; --green-soft:#e9f6ee;
+    --slate:#57697c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:"PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+    font-size:14px; line-height:1.6; -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1220px; margin:0 auto; padding:0 24px 72px}
+  header{padding:34px 0 20px}
+  .brandline{display:flex; align-items:baseline; gap:14px; flex-wrap:wrap}
+  h1{font-size:23px; margin:0; letter-spacing:.3px; font-weight:700}
+  .sub{color:var(--muted); font-size:13px}
+  .stamp{margin-top:10px; display:flex; gap:10px; flex-wrap:wrap; align-items:center}
+  .pill{display:inline-flex; align-items:center; gap:6px; padding:3px 10px; border-radius:999px; font-size:12px; border:1px solid var(--line); background:#fff; color:var(--slate)}
+  .pill b{color:var(--ink); font-weight:600}
+  .dot{width:7px; height:7px; border-radius:50%; display:inline-block}
+
+  section{margin-top:26px}
+  .sechead{display:flex; align-items:baseline; gap:12px; margin-bottom:12px}
+  .sechead h2{font-size:16px; margin:0; font-weight:700; letter-spacing:.2px}
+  .sechead .hint{color:var(--muted); font-size:12.5px}
+
+  .kpis{display:grid; grid-template-columns:repeat(5,1fr); gap:12px}
+  .kpi{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; position:relative; overflow:hidden}
+  .kpi .lab{font-size:12.5px; color:var(--muted)}
+  .kpi .num{font-size:27px; font-weight:700; line-height:1.25; margin-top:2px; font-variant-numeric:tabular-nums}
+  .kpi .note{font-size:12px; color:var(--muted)}
+  .kpi::after{content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--line)}
+  .kpi.k-red::after{background:var(--red)} .kpi.k-amber::after{background:var(--amber)}
+  .kpi.k-green::after{background:var(--green)} .kpi.k-brand::after{background:var(--brand)}
+  .kpi.k-slate::after{background:var(--slate)}
+
+  .alertgrid{display:grid; grid-template-columns:repeat(3,1fr); gap:12px}
+  .acol{background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden}
+  .acol .head{padding:11px 14px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; font-weight:600; font-size:13px}
+  .acol .head span.n{font-variant-numeric:tabular-nums; color:var(--muted); font-weight:500}
+  .acol .body{padding:6px 0; max-height:330px; overflow:auto}
+  .a-item{padding:9px 14px; border-bottom:1px dashed #eef2f6; cursor:pointer}
+  .a-item:last-child{border-bottom:none}
+  .a-item:hover{background:#fafcfe}
+  .a-item .l1{display:flex; justify-content:space-between; gap:10px; align-items:baseline}
+  .a-item .who{font-weight:600}
+  .a-item .days{font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap}
+  .a-item .l2{font-size:12.5px; color:var(--muted); margin-top:1px}
+  .a-item .act{font-size:12.5px; color:var(--brand); margin-top:2px}
+  .empty{padding:22px 14px; color:var(--muted); font-size:13px; text-align:center}
+  .c-red .head{background:var(--red-soft); color:var(--red)}
+  .c-amber .head{background:var(--amber-soft); color:var(--amber)}
+  .c-yellow .head{background:var(--yellow-soft); color:var(--yellow)}
+
+  .card{background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden}
+  table{width:100%; border-collapse:collapse}
+  th,td{padding:9px 12px; text-align:left; border-bottom:1px solid var(--line); font-size:13px; vertical-align:middle}
+  th{background:#f8fafc; color:var(--muted); font-weight:600; font-size:12.5px; white-space:nowrap}
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr.click{cursor:pointer}
+  tbody tr.click:hover{background:#fafcfe}
+  .num-cell{font-variant-numeric:tabular-nums}
+
+  .tag{display:inline-block; padding:2px 8px; border-radius:6px; font-size:12px; font-weight:600; white-space:nowrap}
+  .t-red{background:var(--red-soft); color:var(--red)}
+  .t-amber{background:var(--amber-soft); color:var(--amber)}
+  .t-yellow{background:var(--yellow-soft); color:var(--yellow)}
+  .t-green{background:var(--green-soft); color:var(--green)}
+  .t-brand{background:var(--brand-soft); color:var(--brand)}
+  .t-slate{background:#eef2f6; color:var(--slate)}
+
+  .bar{width:96px; height:6px; border-radius:3px; background:#eef2f6; overflow:hidden; display:inline-block; vertical-align:middle}
+  .bar > i{display:block; height:100%; background:var(--brand); border-radius:3px}
+  .bar.warn > i{background:var(--amber)} .bar.full > i{background:var(--green)}
+  .bar-txt{font-size:12px; color:var(--muted); margin-left:7px; font-variant-numeric:tabular-nums}
+
+  .dist{display:grid; grid-template-columns:1fr; gap:0}
+  .distrow{display:grid; grid-template-columns:170px 1fr 44px; gap:12px; align-items:center; padding:8px 16px; border-bottom:1px dashed #eef2f6}
+  .distrow:last-child{border-bottom:none}
+  .distrow .name{font-size:13px; color:var(--ink)}
+  .distbar{height:18px; border-radius:4px; background:#f1f5f9; position:relative; overflow:hidden}
+  .distbar i{position:absolute; left:0; top:0; bottom:0; background:linear-gradient(90deg,#2f80c9,#0a5ca8); border-radius:4px}
+  .distrow .cnt{text-align:right; font-variant-numeric:tabular-nums; color:var(--muted); font-size:12.5px}
+
+  .filters{display:flex; gap:8px; flex-wrap:wrap; padding:12px 16px; border-bottom:1px solid var(--line); background:#fbfdff; align-items:center}
+  select,input[type=search]{font:inherit; font-size:13px; padding:5px 9px; border:1px solid var(--line); border-radius:7px; background:#fff; color:var(--ink)}
+  .filters .sp{flex:1}
+  .count{font-size:12.5px; color:var(--muted)}
+
+  /* modal */
+  #modal{position:fixed; inset:0; background:rgba(15,34,51,.42); display:none; z-index:50; overflow:auto; padding:40px 16px}
+  #modal.on{display:block}
+  .sheet{max-width:880px; margin:0 auto; background:#fff; border-radius:14px; overflow:hidden; box-shadow:0 18px 60px rgba(12,30,48,.24)}
+  .sheet .top{padding:18px 22px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:flex-start; gap:16px}
+  .sheet .top h3{margin:0; font-size:18px}
+  .sheet .top .meta{color:var(--muted); font-size:12.5px; margin-top:4px}
+  .x{border:none; background:#eef2f6; color:var(--slate); width:30px; height:30px; border-radius:50%; cursor:pointer; font-size:15px; line-height:1}
+  .sheet .in{padding:18px 22px 26px}
+  .block{margin-top:18px}
+  .block h4{margin:0 0 8px; font-size:13.5px; letter-spacing:.2px}
+  .kv{display:grid; grid-template-columns:repeat(4,1fr); gap:10px 18px; font-size:13px}
+  .kv .k{color:var(--muted); font-size:12px}
+  .kv .v{font-weight:600; font-variant-numeric:tabular-nums}
+  .note{font-size:12.5px; color:var(--muted); margin-top:10px; line-height:1.7}
+  .chain{display:flex; gap:0; align-items:stretch; flex-wrap:wrap; margin-top:4px}
+  .chain .step{border:1px solid var(--line); border-radius:8px; padding:7px 11px; font-size:12.5px; background:#fbfdff}
+  .chain .step .d{color:var(--muted); font-size:11.5px}
+  .chain .arrow{display:flex; align-items:center; color:#b9c6d3; padding:0 8px; font-size:12px}
+  footer{margin-top:34px; color:var(--muted); font-size:12px; line-height:1.8; border-top:1px solid var(--line); padding-top:14px}
+  .src{font-size:12px; color:var(--muted)}
+  @media (max-width:1000px){
+    .kpis{grid-template-columns:repeat(2,1fr)}
+    .alertgrid{grid-template-columns:1fr}
+    .kv{grid-template-columns:repeat(2,1fr)}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brandline">
+      <h1>飞行员资质台账</h1>
+      <span class="sub">阶段自动流转 / 条件缺口测算 / 资质到期预警</span>
+    </div>
+    <div class="stamp">
+      <span class="pill">数据基准日 <b id="today"></b></span>
+      <span class="pill">在册 <b id="pcount"></b> 人</span>
+      <span class="pill">规则来源 <b>《飞行技术管理手册》R08-28</b></span>
+      <span class="pill" style="color:var(--amber); border-color:#f2dfb8; background:#fdf9ef">原型 · 样例数据</span>
+    </div>
+  </header>
+
+  <section>
+    <div class="kpis" id="kpis"></div>
+  </section>
+
+  <section>
+    <div class="sechead">
+      <h2>预警台</h2>
+      <span class="hint">按剩余天数自动分级，不依赖任何人记得去看</span>
+    </div>
+    <div class="alertgrid" id="alerts"></div>
+  </section>
+
+  <section>
+    <div class="sechead">
+      <h2>拟升级 / 待申报池</h2>
+      <span class="hint">缺口自动测算，进入与退出都由规则判定</span>
+    </div>
+    <div class="card"><table id="pool"></table></div>
+  </section>
+
+  <section>
+    <div class="sechead">
+      <h2>阶段分布</h2>
+      <span class="hint">副驾驶 A1→E，机长 巡航→A→C→D→E→F</span>
+    </div>
+    <div class="card"><div class="dist" id="dist"></div></div>
+  </section>
+
+  <section>
+    <div class="sechead">
+      <h2>全员台账</h2>
+      <span class="hint">点任意一行看单人条件清单与资质有效期</span>
+    </div>
+    <div class="card">
+      <div class="filters">
+        <select id="f-grade"><option value="">全部等级</option></select>
+        <select id="f-fleet"><option value="">全部机队</option></select>
+        <select id="f-status">
+          <option value="">全部状态</option>
+          <option value="pool">拟升级监控</option>
+          <option value="ready">可申报</option>
+          <option value="training">升级训练在途</option>
+          <option value="grow">培养中</option>
+          <option value="auto">可自动晋级</option>
+          <option value="risk">仅看风险</option>
+        </select>
+        <input type="search" id="f-q" placeholder="搜姓名 / 员工号">
+        <span class="sp"></span>
+        <span class="count" id="fcount"></span>
+      </div>
+      <table id="roster"></table>
+    </div>
+  </section>
+
+  <section>
+    <div class="sechead"><h2>这套台账的四个输入</h2></div>
+    <div class="card" style="padding:16px 18px">
+      <table style="border:none">
+        <tbody>
+          <tr><td style="width:150px; border:none; padding-left:0"><b>人员主档</b></td><td style="border:none">员工号、姓名、机队、机型（大型/重型）、出生日期、现技术等级与取得日、执照、ATPL、处分与终止升级记录</td></tr>
+          <tr><td style="border:none; padding-left:0"><b>经历快照</b></td><td style="border:none">本机型累计经历/起落、本阶段累计经历/起落/人工飞行分钟、机长经历。每月从飞行记录系统导出一次，覆盖写入，不手工填</td></tr>
+          <tr><td style="border:none; padding-left:0"><b>资质完成日</b></td><td style="border:none">熟练检查、年度航线检查、教员等级、ICAO 英语、体检合格证、执照、应急生存、危险品、区域通信与机场资格（记最近一次运行日）</td></tr>
+          <tr><td style="border:none; padding-left:0"><b>训练事件</b></td><td style="border:none">理论合格、模拟机合格、本场合格、一检/二检、终止升级记录。只追加，不改历史</td></tr>
+        </tbody>
+      </table>
+      <div class="note">
+        阶段、下一级条件缺口、预计达成月份、到期预警、拟升级进池与退池，全部由后三项按规则计算得出，不设"当前阶段"这种人工字段——这是它能自己往下走的原因。
+      </div>
+    </div>
+  </section>
+
+  <footer id="foot"></footer>
+</div>
+
+<div id="modal"><div class="sheet" id="sheet"></div></div>
+
+<script>
+"use strict";
+/* ==========================================================================
+   0. 全局参数（可调）
+   ========================================================================== */
+const CFG = {
+  // 到期预警分级（天）
+  red: 30, amber: 60, yellow: 90,
+  // 拟升级"接近"判定：最弱一项完成度，或预计达成月数
+  nearRatio: 0.85,
+  nearMonths: 4,
+  // 经历外推假设：重点培训对象月经历 60 小时（手册 3.4.4.5(1)c），起落约 20 个/月
+  monthHours: 60,
+  monthLdg: 20,
+  // 升级训练年龄上限（手册 3.4.4.5(2)a：年满 45 周岁不再安排升级训练）
+  upgradeAgeCap: 45,
+  // 首次进入升级训练前须持有 ICAO 四级（3.4.9.2(13)）
+  icaoMin: 4
+};
+
+const TODAY = new Date(); TODAY.setHours(0,0,0,0);
+
+/* ==========================================================================
+   1. 等级体系
+   ========================================================================== */
+const GRADE = {
+  CP_A1:{label:"A1 类副驾驶", short:"A1", kind:"FO", order:1},
+  CP_A2:{label:"A2 类副驾驶", short:"A2", kind:"FO", order:2},
+  CP_B :{label:"B 类副驾驶",  short:"B",  kind:"FO", order:3},
+  CP_C :{label:"C 类副驾驶",  short:"C",  kind:"FO", order:4},
+  CP_D :{label:"D 类副驾驶",  short:"D",  kind:"FO", order:5},
+  CP_E :{label:"E 类副驾驶（左座）", short:"E", kind:"FO", order:6},
+  CAP_Z:{label:"巡航机长（Z）", short:"Z", kind:"CAP", order:7},
+  CAP_A:{label:"A 类机长（首聘）", short:"A", kind:"CAP", order:8},
+  CAP_C:{label:"C 类机长", short:"C", kind:"CAP", order:9},
+  CAP_D:{label:"D 类机长", short:"D", kind:"CAP", order:10},
+  CAP_E:{label:"E 类机长", short:"E", kind:"CAP", order:11},
+  CAP_F:{label:"F 类机长（高阶）", short:"F", kind:"CAP", order:12}
+};
+
+/* ==========================================================================
+   2. 样例数据（真实使用时换成 CSV 导入，字段一一对应）
+   ========================================================================== */
+const RAW = [
+  { id:"CSN15231", name:"邓超", fleet:"B737-800", unit:"一分队", birth:"2000-05-19", grade:"CP_A1", gradeSince:"2026-10-08",
+    stageH:22, stageLdg:3, stageMan:20, typeH:22, typeLdg:3, capH:0, capLdg:0,
+    prof:"2026-10-08", line:null, inst:null, icao:{level:"4", from:"2026-01-12"}, med:"2026-09-02",
+    lic:"2024-02-20", eset:"2026-10-01", dgr:"2026-10-01",
+    courses:["A1","A2"], lvo:null, atpl:false, regions:[], airports:[],
+    terminations:0, punished:false, training:null },
+
+  { id:"CSN14708", name:"周文凯", fleet:"B737-800", unit:"一分队", birth:"1994-07-02", grade:"CP_A2", gradeSince:"2024-12-10",
+    stageH:258, stageLdg:27, stageMan:168, typeH:258, typeLdg:27, capH:0, capLdg:0,
+    prof:"2026-07-15", line:null, inst:null, icao:{level:"4", from:"2024-08-01"}, med:"2026-06-11",
+    lic:"2023-11-05", eset:"2026-04-20", dgr:"2026-05-18",
+    courses:["A1","A2"], lvo:"2025-03-12", atpl:false, regions:[], airports:[],
+    terminations:0, punished:false, training:null },
+
+  { id:"CSN14622", name:"徐鹏", fleet:"B737-800", unit:"一分队", birth:"1993-04-30", grade:"CP_A2", gradeSince:"2025-03-01",
+    stageH:285, stageLdg:28, stageMan:172, typeH:285, typeLdg:28, capH:0, capLdg:0,
+    prof:"2026-05-20", line:null, inst:null, icao:{level:"4", from:"2024-03-15"}, med:"2026-08-30",
+    lic:"2024-01-18", eset:"2026-02-10", dgr:"2026-03-04",
+    courses:["A1","A2"], lvo:"2025-06-01", atpl:false, regions:[], airports:[],
+    terminations:1, punished:false, training:null },
+
+  { id:"CSN15011", name:"黄志远", fleet:"A320neo", unit:"二分队", birth:"1986-11-20", grade:"CP_B", gradeSince:"2024-06-12",
+    stageH:585, stageLdg:98, stageMan:588, typeH:1180, typeLdg:186, capH:0, capLdg:0,
+    prof:"2026-11-02", line:null, inst:null, icao:{level:"5", from:"2025-02-20"}, med:"2026-07-08",
+    lic:"2023-05-30", eset:"2026-06-15", dgr:"2026-07-01",
+    courses:["A1","A2","B"], lvo:"2025-09-18", atpl:false, regions:[{n:"东南亚", last:"2026-10-11"}], airports:[],
+    terminations:0, punished:false, training:null },
+
+  { id:"CSN15300", name:"郑昊", fleet:"B787-9", unit:"三分队", birth:"1995-09-08", grade:"CP_B", gradeSince:"2025-11-20",
+    stageH:340, stageLdg:46, stageMan:320, typeH:340, typeLdg:46, capH:0, capLdg:0,
+    prof:"2026-11-10", line:null, inst:null, icao:{level:"4", from:"2023-12-20"}, med:"2026-03-18",
+    lic:"2024-08-08", eset:"2026-09-25", dgr:"2026-10-02",
+    courses:["A1","A2","B"], lvo:"2026-01-14", atpl:false, regions:[{n:"东南亚", last:"2026-08-02"}], airports:[],
+    terminations:0, punished:false, training:null },
+
+  { id:"CSN14901", name:"李承宇", fleet:"A320neo", unit:"二分队", birth:"1997-02-08", grade:"CP_B", gradeSince:"2025-06-20",
+    stageH:480, stageLdg:72, stageMan:430, typeH:480, typeLdg:72, capH:0, capLdg:0,
+    prof:"2026-09-30", line:null, inst:null, icao:{level:"4", from:"2025-04-06"}, med:"2026-12-22",
+    lic:"2024-06-14", eset:"2026-10-18", dgr:"2026-11-02",
+    courses:["A1","A2","B"], lvo:"2025-12-05", atpl:false, regions:[{n:"日韩", last:"2026-06-20"}], airports:[],
+    terminations:0, punished:false, training:null },
+
+  { id:"CSN14509", name:"陈立", fleet:"B737-800", unit:"一分队", birth:"1989-03-12", grade:"CP_C", gradeSince:"2023-05-18",
+    stageH:1420, stageLdg:196, stageMan:1150, typeH:1890, typeLdg:262, capH:0, capLdg:0,
+    prof:"2026-09-12", line:null, inst:null, icao:{level:"4", from:"2025-11-01"}, med:"2026-02-10",
+    lic:"2023-06-30", eset:"2026-08-15", dgr:"2026-03-01",
+    courses:["A1","A2","B","C"], lvo:"2026-05-20", atpl:true, regions:[{n:"东南亚", last:"2026-09-02"}], airports:[],
+    terminations:0, punished:false, training:null },
+
+  { id:"CSN14887", name:"韩雪", fleet:"B737-800", unit:"一分队", birth:"1992-12-25", grade:"CP_C", gradeSince:"2025-02-14",
+    stageH:760, stageLdg:118, stageMan:780, typeH:1240, typeLdg:190, capH:0, capLdg:0,
+    prof:"2026-08-06", line:null, inst:"2023-11-30", icao:{level:"5", from:"2024-09-12"}, med:"2026-09-01",
+    lic:"2024-03-11", eset:"2024-12-05", dgr:"2025-11-20",
+    courses:["A1","A2","B","C"], lvo:"2025-11-08", atpl:true, regions:[{n:"日韩", last:"2026-09-28"}], airports:[],
+    terminations:0, punished:false, training:null },
+
+  { id:"CSN14220", name:"刘彦", fleet:"B737-800", unit:"一分队", birth:"1991-01-25", grade:"CP_D", gradeSince:"2024-10-09",
+    stageH:680, stageLdg:96, stageMan:640, typeH:1720, typeLdg:248, capH:0, capLdg:0,
+    prof:"2026-10-25", line:null, inst:null, icao:{level:"5", from:"2024-11-30"}, med:"2026-10-09",
+    lic:"2023-09-22", eset:"2026-07-07", dgr:"2026-08-11",
+    courses:["A1","A2","B","C"], lvo:"2026-02-12", atpl:true,
+    regions:[{n:"东南亚", last:"2026-10-16"},{n:"日韩", last:"2026-07-20"}], airports:[],
+    terminations:0, punished:false,
+    training:{ name:"升级训练", step:"模拟机实践考试合格，待本场训练", since:"2026-10-15", days:60,
+               text:"升级本场训练须在模拟机考试合格后 60 天内完成" } },
+
+  { id:"CSN14017", name:"何俊", fleet:"B737-800", unit:"一分队", birth:"1979-02-17", grade:"CP_D", gradeSince:"2021-07-11",
+    stageH:920, stageLdg:132, stageMan:820, typeH:2650, typeLdg:392, capH:0, capLdg:0,
+    prof:"2026-06-30", line:null, inst:null, icao:{level:"4", from:"2023-10-15"}, med:"2026-11-18",
+    lic:"2022-12-01", eset:"2026-05-22", dgr:"2026-06-10",
+    courses:["A1","A2","B","C"], lvo:"2025-04-10", atpl:true,
+    regions:[{n:"东南亚", last:"2026-05-30"}], airports:[],
+    terminations:0, punished:false, training:null },
+
+  { id:"CSN15199", name:"冯磊", fleet:"B787-9", unit:"三分队", birth:"1987-07-07", grade:"CP_D", gradeSince:"2023-09-26",
+    stageH:1560, stageLdg:212, stageMan:1310, typeH:1560, typeLdg:212, capH:0, capLdg:0,
+    prof:"2026-10-02", line:null, inst:null, icao:{level:"5", from:"2024-04-18"}, med:"2026-08-14",
+    lic:"2023-03-27", eset:"2026-06-30", dgr:"2026-07-19",
+    courses:["A1","A2","B","C"], lvo:"2026-03-08", atpl:true,
+    regions:[{n:"北美", last:"2026-09-14"},{n:"欧洲", last:"2026-08-01"}], airports:[],
+    terminations:0, punished:false, training:null },
+
+  { id:"CSN14366", name:"孙浩然", fleet:"A320neo", unit:"二分队", birth:"1988-12-03", grade:"CP_E", gradeSince:"2026-10-01",
+    stageH:1610, stageLdg:214, stageMan:1340, typeH:2380, typeLdg:320, capH:0, capLdg:0,
+    prof:"2026-09-18", line:null, inst:null, icao:{level:"5", from:"2025-06-06"}, med:"2026-11-02",
+    lic:"2023-10-15", eset:"2026-08-02", dgr:"2026-09-01",
+    courses:["A1","A2","B","C"], lvo:"2026-01-20", atpl:true,
+    regions:[{n:"东南亚", last:"2026-10-02"},{n:"大洋洲", last:"2026-06-11"}], airports:[],
+    terminations:0, punished:false,
+    training:{ name:"建立机长运行经历", step:"本场检查合格，左座建 25 小时 / 4 起落", since:"2026-10-01", days:120,
+               text:"本场合格后 120 天内应建立不少于 100 小时航线经历" } },
+
+  { id:"CSN13880", name:"林嘉伟", fleet:"B787-9", unit:"三分队", birth:"1985-05-22", grade:"CAP_Z", gradeSince:"2026-10-28",
+    stageH:18, stageLdg:2, stageMan:16, typeH:2400, typeLdg:330, capH:18, capLdg:2,
+    prof:"2026-10-26", line:null, inst:null, icao:{level:"5", from:"2025-01-09"}, med:"2026-09-27",
+    lic:"2023-07-19", eset:"2026-09-10", dgr:"2026-10-05",
+    courses:["A1","A2","B","C"], lvo:"2025-08-20", atpl:true,
+    regions:[{n:"北美", last:"2026-10-30"},{n:"欧洲", last:"2026-09-18"}], airports:[],
+    terminations:0, punished:false, training:null },
+
+  { id:"CSN13755", name:"赵明", fleet:"B737-800", unit:"一分队", birth:"1990-08-14", grade:"CAP_A", gradeSince:"2026-01-15",
+    stageH:148, stageLdg:26, stageMan:120, typeH:2120, typeLdg:288, capH:148, capLdg:26,
+    prof:"2026-09-05", line:"2026-09-05", inst:null, icao:{level:"5", from:"2024-12-11"}, med:"2026-08-20",
+    lic:"2024-05-06", eset:"2026-07-12", dgr:"2026-08-03",
+    courses:["A1","A2","B","C"], lvo:"2025-10-01", atpl:true,
+    regions:[{n:"东南亚", last:"2026-09-20"},{n:"日韩", last:"2026-06-02"}], airports:[],
+    terminations:0, punished:false,
+    training:{ name:"转 C 类机长检查", step:"二级检查通过，待转 C 类航线技术检查", since:"2026-05-06", days:210,
+               text:"转 C 类检查应在二检通过后 210 个日历日内完成并通过，逾期降为 D 类副驾驶并视为终止一次升级训练" } },
+
+  { id:"CSN13102", name:"吴海涛", fleet:"B787-9", unit:"三分队", birth:"1982-04-11", grade:"CAP_C", gradeSince:"2023-08-20",
+    stageH:620, stageLdg:104, stageMan:520, typeH:3100, typeLdg:430, capH:620, capLdg:104,
+    prof:"2025-12-20", line:"2025-12-05", inst:"2024-02-10", icao:{level:"5", from:"2024-05-14"}, med:"2026-06-20",
+    lic:"2022-09-01", eset:"2026-04-11", dgr:"2026-05-06",
+    courses:["A1","A2","B","C"], lvo:"2025-07-15", atpl:true,
+    regions:[{n:"北美", last:"2026-09-30"},{n:"欧洲", last:"2026-08-12"}], airports:[],
+    terminations:0, punished:false, training:null },
+
+  { id:"CSN13440", name:"张浩", fleet:"B737-800", unit:"二分队", birth:"1984-06-28", grade:"CAP_C", gradeSince:"2024-03-12",
+    stageH:905, stageLdg:150, stageMan:700, typeH:2800, typeLdg:410, capH:905, capLdg:150,
+    prof:"2026-11-15", line:"2026-11-12", inst:null, icao:{level:"4", from:"2025-09-01"}, med:"2026-10-30",
+    lic:"2023-01-10", eset:"2026-10-22", dgr:"2026-11-01",
+    courses:["A1","A2","B","C"], lvo:"2026-04-02", atpl:true,
+    regions:[{n:"东南亚", last:"2026-10-25"}], airports:[{n:"昆明/丽江（特殊）", last:"2026-09-12"}],
+    terminations:0, punished:false, training:null },
+
+  { id:"CSN12788", name:"王振国", fleet:"B737-800", unit:"一分队", birth:"1979-09-30", grade:"CAP_D", gradeSince:"2022-11-15",
+    stageH:980, stageLdg:480, stageMan:760, typeH:4200, typeLdg:620, capH:980, capLdg:480,
+    prof:"2026-07-18", line:"2026-07-02", inst:null, icao:{level:"4", from:"2024-06-20"}, med:"2026-12-05",
+    lic:"2021-11-23", eset:"2026-09-16", dgr:"2026-10-09",
+    courses:["A1","A2","B","C"], lvo:"2025-05-14", atpl:true,
+    regions:[{n:"东南亚", last:"2026-08-15"}], airports:[],
+    terminations:0, punished:false, training:null },
+
+  { id:"CSN11890", name:"马晓东", fleet:"A330-300", unit:"三分队", birth:"1976-06-05", grade:"CAP_E", gradeSince:"2021-05-20",
+    stageH:1450, stageLdg:520, stageMan:1100, typeH:5200, typeLdg:760, capH:1450, capLdg:520,
+    prof:"2026-10-12", line:"2026-10-08", inst:"2023-12-01", icao:{level:"5", from:"2023-08-16"}, med:"2026-11-25",
+    lic:"2021-08-14", eset:"2026-06-18", dgr:"2026-07-22",
+    courses:["A1","A2","B","C"], lvo:"2025-09-02", atpl:true,
+    regions:[{n:"欧洲", last:"2026-10-20"},{n:"北美", last:"2026-09-06"}], airports:[{n:"高高原（拉萨/邦达）", last:"2026-10-28"}],
+    terminations:0, punished:false, training:null },
+
+  { id:"CSN12254", name:"唐劲松", fleet:"A320neo", unit:"二分队", birth:"1980-10-11", grade:"CAP_D", gradeSince:"2023-02-08",
+    stageH:1120, stageLdg:340, stageMan:880, typeH:3900, typeLdg:560, capH:1120, capLdg:340,
+    prof:"2026-10-05", line:"2026-09-28", inst:null, icao:{level:"4", from:"2025-03-14"}, med:"2026-12-18",
+    lic:"2023-04-02", eset:"2026-08-28", dgr:"2026-09-20",
+    courses:["A1","A2","B","C"], lvo:"2025-12-15", atpl:true,
+    regions:[{n:"东南亚", last:"2026-09-25"}],
+    airports:[{n:"高高原（迪庆/康定）", last:"2025-11-20"},{n:"大理（特殊）", last:"2026-09-02"}],
+    terminations:1, punished:false, training:null }
+];
+
+/* ==========================================================================
+   3. 时间与周期工具
+   ========================================================================== */
+const DAY = 86400000;
+function D(s){ return s ? new Date(s + "T00:00:00") : null; }
+function fmt(dt){ if(!dt) return "—"; const y=dt.getFullYear(), m=String(dt.getMonth()+1).padStart(2,"0"), d=String(dt.getDate()).padStart(2,"0"); return `${y}-${m}-${d}`; }
+function addMonths(dtStr, m){ const d = D(dtStr); if(!d) return null; const day=d.getDate(); d.setMonth(d.getMonth()+m); if(d.getDate()<day) d.setDate(0); return d; }
+function addDays(dtStr, n){ const d = D(dtStr); if(!d) return null; return new Date(d.getTime() + n*DAY); }
+function daysLeft(dt){ if(!dt) return null; const t = dt instanceof Date ? dt : D(dt); return Math.round((t - TODAY)/DAY); }
+function age(birth){ if(!birth) return null; const b=D(birth); let a = TODAY.getFullYear()-b.getFullYear(); const md = (TODAY.getMonth()-b.getMonth())||(TODAY.getDate()-b.getDate()); if(md<0) a--; return a; }
+function ageAt(birth, dt){ if(!birth) return null; const b=D(birth); let a = dt.getFullYear()-b.getFullYear(); const md=(dt.getMonth()-b.getMonth())||(dt.getDate()-b.getDate()); if(md<0) a--; return a; }
+
+/* 等级有效期：完成日 + 周期 */
+const QUAL_RULES = [
+  {key:"prof", name:"熟练检查",      period:12, from:"prof",  basis:"12 个日历月（按训练大纲）",   action:"安排模拟机复训/熟练检查"},
+  {key:"line", name:"机长年度航线检查", period:12, from:"line", basis:"12 个日历月（5.4.3.1）",     action:"指派考试员实施交叉检查", capOnly:true},
+  {key:"inst", name:"教员等级 / 资格", period:36, from:"inst", basis:"36 个日历月，期满前 90 天内更新（3.4.6）", action:"申请教员等级更新检查"},
+  {key:"med",  name:"体检合格证",    from:"med", basis:"Ⅰ 级：40 岁以下 12 个月 / 40 岁及以上 6 个月", action:"提请航卫体检"},
+  {key:"lic",  name:"驾驶员执照",    period:72, from:"lic",  basis:"执照有效期 6 年（7.1.1）",     action:"办理执照更新"},
+  {key:"eset", name:"应急生存复训",  period:24, from:"eset", basis:"24 个日历月",                 action:"报应急生存复训班"},
+  {key:"dgr",  name:"危险品训练",    period:24, from:"dgr",  basis:"24 个日历月",                 action:"报名危险品复训"}
+];
+function qualDue(p, rule){
+  if(rule.key === "med"){
+    const base = D(p.med); if(!base) return null;
+    const a = ageAt(p.birth, base);
+    return addMonths(p.med, a >= 40 ? 6 : 12);
+  }
+  if(rule.key === "icao" || rule.key === "inst"){ /* 见下 */ }
+  if(!p[rule.from]) return null;
+  return addMonths(p[rule.from], rule.period);
+}
+function icaoDue(p){
+  if(!p.icao || !p.icao.from) return null;
+  const lv = p.icao.level;
+  if(lv === "6") return null;
+  return addMonths(p.icao.from, lv === "5" ? 72 : 36);
+}
+
+/* ==========================================================================
+   4. 晋级条件（按手册 R08-28 摘录）
+   ========================================================================== */
+function isHeavy(p){ return ["B787-9","B777","A330-300","A350"].includes(p.fleet); }
+
+function conditionsFor(p){
+  const g = p.grade;
+  const items = []; let next = null, nextLabel = "", redline = null, gate = null;
+
+  const item = (name, cur, need, unit, met, opt={}) => items.push(Object.assign({name, cur, need, unit, met, num: typeof cur === "number" && typeof need === "number"}, opt));
+
+  switch(g){
+    case "CP_A1":
+      next="CP_A2"; nextLabel="A2 类副驾驶（自动晋级）";
+      item("本阶段起落", p.stageLdg, 4, "个", p.stageLdg>=4);
+      item("人工飞行时间", p.stageMan, 24, "分钟", p.stageMan>=24);
+      item("本阶段航线经历", p.stageH, 25, "小时", p.stageH>=25);
+      item("A1 阶段一体化课程考试", 0, 0, "", p.courses.includes("A1"), {num:false});
+      break;
+
+    case "CP_A2": {
+      next="CP_B"; nextLabel="B 类副驾驶（晋级检查）";
+      item("本机型飞行经历", p.stageH, 300, "小时", p.stageH>=300);
+      item("本阶段起落", p.stageLdg, 30, "个", p.stageLdg>=30);
+      item("人工飞行时间", p.stageMan, 180, "分钟", p.stageMan>=180);
+      item("A2 阶段一体化课程 + 国际航线理论", 0, 0, "", p.courses.includes("A2"), {num:false});
+      item("本机型 LVO 资格", 0, 0, "", !!p.lvo, {num:false});
+      const dl = addMonths(p.gradeSince, 24);
+      redline = {date:dl, text:"A2 取得后 24 个日历月内未通过转 B 类检查，退出副驾驶岗位、作停飞处理（3.4.4.3(5)e）"};
+      break;
+    }
+    case "CP_B":
+      next="CP_C"; nextLabel="C 类副驾驶（晋级检查）";
+      item("本机型飞行经历", p.stageH, 600, "小时", p.stageH>=600);
+      item("本阶段起落", p.stageLdg, 100, "个", p.stageLdg>=100);
+      item("人工飞行时间", p.stageMan, 600, "分钟", p.stageMan>=600);
+      item("B 阶段一体化课程", 0, 0, "", p.courses.includes("B"), {num:false});
+      item("模拟机 / 航线检查", 0, 0, "", false, {num:false, final:true});
+      break;
+
+    case "CP_C":
+      next="CP_D"; nextLabel="D 类副驾驶（晋级检查）";
+      item("本机型飞行经历", p.stageH, 1500, "小时", p.stageH>=1500);
+      item("本阶段起落", p.stageLdg, 200, "个", p.stageLdg>=200);
+      item("人工飞行时间", p.stageMan, 1200, "分钟", p.stageMan>=1200);
+      item("C 阶段一体化课程", 0, 0, "", p.courses.includes("C"), {num:false});
+      item("模拟机 / 本场 / 航线检查", 0, 0, "", false, {num:false, final:true});
+      break;
+
+    case "CP_D": {
+      next="CP_E"; nextLabel="E 类副驾驶（升级训练）";
+      const a = age(p.birth);
+      item("年龄 < 45 周岁（升级训练准入）", a, 45, "岁", a < 45, {num:false, cmp:true});
+      const lv = parseInt(p.icao.level,10);
+      item("ICAO 英语四级及以上", lv, 4, "级", lv>=4, {num:false, cmp:true});
+      const needRegion = isHeavy(p) ? 2 : 1;
+      const remote = p.regions.filter(r=>["北美","欧洲","大洋洲"].includes(r.n)).length;
+      item(isHeavy(p) ? "远程国际区域通信资格" : "国际区域通信资格", isHeavy(p)?remote:p.regions.length, needRegion, "个", (isHeavy(p)?remote:p.regions.length)>=needRegion);
+      item("累计被终止升级训练记录", p.terminations, 3, "次", p.terminations<3, {num:false, cmp:true});
+      item("不在处分影响期", 0, 0, "", !p.punished, {num:false});
+      item("技术委员会选拔推荐", 0, 0, "", false, {num:false, final:true});
+      if(a >= CFG.upgradeAgeCap) gate = "年满 45 周岁，不再安排升级训练（3.4.4.5(2)a）";
+      break;
+    }
+    case "CP_E":
+      next="CAP_Z"; nextLabel="巡航机长（Z）";
+      item("ATPL 航线运输驾驶员执照", 0, 0, "", p.atpl, {num:false});
+      item("升级本场检查合格", 0, 0, "", !!p.training, {num:false, final:true});
+      break;
+
+    case "CAP_Z": {
+      next="CAP_A"; nextLabel="A 类机长（首聘聘任）";
+      item("左座建 25 小时运行经历", p.capH, 25, "小时", p.capH>=25);
+      item("左座建 4 个起落", p.capLdg, 4, "个", p.capLdg>=4);
+      item("一级、二级航线飞行技术检查", 0, 0, "", false, {num:false, final:true});
+      item("总飞行师批准 + 机长考评聘任", 0, 0, "", false, {num:false, final:true});
+      break;
+    }
+    case "CAP_A": {
+      next="CAP_C"; nextLabel="C 类机长";
+      item("本机型机长经历 ≥ 100 小时", p.capH, 100, "小时", p.capH>=100);
+      item("应在 150 小时前完成转 C 类检查", p.capH, 150, "小时", p.capH<150, {num:true, warn:true});
+      item("转 C 类航线技术检查（≥2 航段）", 0, 0, "", false, {num:false, final:true});
+      const dl = addDays(p.training ? p.training.since : p.gradeSince, 210);
+      redline = {date:dl, text:"转 C 类检查应在二检通过后 210 个日历日内完成并通过，否则降为 D 类副驾驶并视为终止一次升级训练（3.4.4.8(4)e）"};
+      break;
+    }
+    case "CAP_C":
+      next="CAP_D"; nextLabel="D 类机长";
+      item("本机型机长经历 ≥ 500 小时", p.capH, 500, "小时", p.capH>=500);
+      item("担任本机型机长满 1 年", 0, 0, "", daysLeft(addMonths(p.gradeSince,12))<=0, {num:false});
+      item("D 类机长航线技术检查", 0, 0, "", false, {num:false, final:true});
+      break;
+
+    case "CAP_D": {
+      next="CAP_E"; nextLabel="E 类机长（可授权副驾驶操纵起降）";
+      const needH = isHeavy(p) ? 3000 : 1000, needL = isHeavy(p) ? 200 : 500;
+      item("本机型机长经历", p.capH, needH, "小时", p.capH>=needH);
+      item("本机型机长起落", p.capLdg, needL, "个", p.capLdg>=needL);
+      item("需具备 D 类机长资格并经检查", 0, 0, "", true, {num:false});
+      break;
+    }
+    case "CAP_E": {
+      next="CAP_F"; nextLabel="F 类机长（高阶 / 教员训练）";
+      const needM = isHeavy(p) ? 100 : 250;
+      item("本机型授权操纵起落", p.capLdg, needM, "个", p.capLdg>=needM);
+      item("E 类机长资格 + 高阶机长检查", 0, 0, "", false, {num:false, final:true});
+      break;
+    }
+    default:
+      nextLabel = "已至高阶"; break;
+  }
+
+  /* ratio：只用可比的数值型硬条件，检查类(final)不计入 */
+  const nums = items.filter(i=>i.num && i.need>0 && !i.final);
+  const ratio = nums.length ? Math.min(...nums.map(i=> Math.min(1, i.cur/i.need))) : (items.every(i=>i.met)?1:0);
+
+  /* 预计达成月份：取数值缺口里最慢的一项 */
+  let etaMonths = 0;
+  nums.forEach(i=>{
+    const gap = Math.max(0, i.need - i.cur);
+    if(!gap) return;
+    const rate = /小时/.test(i.unit) ? CFG.monthHours : (/个/.test(i.unit) ? CFG.monthLdg : 9999);
+    etaMonths = Math.max(etaMonths, Math.ceil(gap/rate));
+  });
+
+  const allMet = items.every(i=>i.met);
+  const preMet = items.filter(i=>!i.final).every(i=>i.met);
+  const pendingFinal = items.filter(i=>i.final && !i.met).length;
+
+  return {next, nextLabel, items, ratio, etaMonths: etaMonths || null, allMet, preMet, pendingFinal, redline, gate};
+}
+
+/* ==========================================================================
+   5. 状态判定
+   ========================================================================== */
+function analyze(p){
+  const c = conditionsFor(p);
+  const a = age(p.birth);
+  let status;
+
+  const redDays = c.redline ? daysLeft(c.redline.date) : null;
+  const redBroken = redDays !== null && redDays < 0;
+
+  if(p.training){
+    const tl = daysLeft(new Date(D(p.training.since).getTime() + p.training.days*DAY));
+    status = {key:"training", label:"升级训练在途", tag:"t-brand"};
+    p.trainingLeft = tl;
+    p.trainingDue = new Date(D(p.training.since).getTime() + p.training.days*DAY);
+  } else if(redBroken){
+    status = {key:"red", label:"红线已逾期", tag:"t-red"};
+  } else if(redDays !== null && redDays <= CFG.red){
+    status = {key:"red", label:"红线临期", tag:"t-red"};
+  } else if(c.gate){
+    status = {key:"gated", label:"受年龄限制", tag:"t-slate"};
+  } else if(c.allMet && c.next === "CP_A2"){
+    status = {key:"auto", label:"可自动晋级", tag:"t-green"};
+  } else if(c.allMet){
+    status = {key:"ready", label:"可申报", tag:"t-green"};
+  } else if(c.preMet){
+    // 前置条件全部满足，只差检查 / 推荐环节
+    status = {key:"ready", label:(GRADE[p.grade].kind === "FO" ? "待安排检查" : "待安排检查"), tag:"t-green"};
+  } else if(c.ratio >= CFG.nearRatio || (c.etaMonths !== null && c.etaMonths <= CFG.nearMonths)){
+    status = {key:"pool", label:(GRADE[p.grade].kind === "FO" ? "晋级监控" : "拟升级监控"), tag:"t-amber"};
+  } else {
+    status = {key:"grow", label:"培养中", tag:"t-slate"};
+  }
+
+  /* 资质到期 */
+  const quals = [];
+  QUAL_RULES.forEach(r=>{
+    if(r.capOnly && GRADE[p.grade].kind !== "CAP") return;
+    const due = qualDue(p, r);
+    if(!due) return;
+    quals.push({name:r.name, due, left:daysLeft(due), basis:r.basis, action:r.action});
+  });
+  const ic = icaoDue(p);
+  if(ic) quals.push({name:"ICAO 英语 " + p.icao.level + " 级", due:ic, left:daysLeft(ic),
+    basis:"4 级每 3 年、5 级每 6 年复测（3.4.9.2(9)）", action:"报名 ICAO 英语等级测试"});
+  if(p.icao && p.icao.level === "6") quals.push({name:"ICAO 英语 6 级", due:null, left:null, basis:"熟练级不再复测", action:"—"});
+
+  /* 区域通信：36 个月未运行需重获；机场资格：12 个月未运行需重获 */
+  p.regions.forEach(r=>{
+    const due = addMonths(r.last, 36);
+    quals.push({name:"区域通信 · " + r.n, due, left:daysLeft(due), basis:"超过 36 个日历月未在该区域运行需重新获取（3.4.9.2(8)）", action:"安排该区域监视下飞行"});
+  });
+  p.airports.forEach(r=>{
+    const due = addMonths(r.last, 12);
+    quals.push({name:"机场资格 · " + r.n, due, left:daysLeft(due), basis:"12 个月未在该机场运行需重获资格（5.4.2.6/5.4.2.7）", action:"排班恢复该机场运行"});
+  });
+
+  quals.sort((x,y)=>{
+    if(x.left === null) return 1; if(y.left === null) return -1; return x.left - y.left;
+  });
+  p.quals = quals;
+  p.cond = c; p.status = status; p.age = a; p.redDays = redDays;
+  return p;
+}
+
+function levelOf(days){
+  if(days === null) return null;
+  if(days < 0) return "red";
+  if(days <= CFG.red) return "red";
+  if(days <= CFG.amber) return "amber";
+  if(days <= CFG.yellow) return "yellow";
+  return null;
+}
+
+function buildAlerts(p){
+  const out = [];
+  p.quals.forEach(q=>{
+    const lv = levelOf(q.left);
+    if(!lv) return;
+    out.push({lv, who:p.name, id:p.id, item:q.name, due:q.due, days:q.left, action:q.action, src:"资质有效期"});
+  });
+  if(p.cond.redline){
+    const lv = levelOf(p.redDays);
+    if(lv) out.push({lv, who:p.name, id:p.id, item:"阶段红线 · " + (p.cond.nextLabel||""), due:p.cond.redline.date,
+      days:p.redDays, action:"立即安排：" + (p.grade==="CP_A2" ? "转 B 类航线技术检查" : "转 C 类航线技术检查"),
+      detail:p.cond.redline.text, src:"阶段期限"});
+  }
+  if(p.training && p.trainingLeft !== null){
+    const lv = levelOf(p.trainingLeft);
+    if(lv) out.push({lv, who:p.name, id:p.id, item:"训练期限 · " + p.training.name, due:p.trainingDue,
+      days:p.trainingLeft, action:p.training.text, src:"训练时间链"});
+  }
+  return out;
+}
+
+/* ==========================================================================
+   6. 计算
+   ========================================================================== */
+const PEOPLE = RAW.map(analyze);
+const ALERTS = PEOPLE.flatMap(buildAlerts).sort((a,b)=>a.days-b.days);
+
+/* ==========================================================================
+   7. 渲染
+   ========================================================================== */
+const $ = s => document.querySelector(s);
+const el = (t, cls, html) => { const e = document.createElement(t); if(cls) e.className = cls; if(html!=null) e.innerHTML = html; return e; };
+
+$("#today").textContent = fmt(TODAY);
+$("#pcount").textContent = PEOPLE.length;
+
+/* KPI */
+(function(){
+  const red = ALERTS.filter(a=>a.lv==="red").length;
+  const amber = ALERTS.filter(a=>a.lv==="amber").length;
+  const pool = PEOPLE.filter(p=>["pool","ready"].includes(p.status.key)).length;
+  const train = PEOPLE.filter(p=>p.status.key==="training").length;
+  const broken = PEOPLE.filter(p=>p.redDays!==null && p.redDays<0).length;
+  const box = $("#kpis");
+  [
+    {cls:"k-red", lab:"红色预警（30 天内 / 已逾期）", num:red, note:"其中已逾期 " + broken + " 人"},
+    {cls:"k-amber", lab:"橙色预警（31–60 天）", num:amber, note:"需本月内排班"},
+    {cls:"k-amber", lab:"拟升级 / 可申报", num:pool, note:"含拟升级监控池"},
+    {cls:"k-brand", lab:"升级训练在途", num:train, note:"按时间链倒排"},
+    {cls:"k-green", lab:"在册飞行员", num:PEOPLE.length, note:"本分部台账人数"}
+  ].forEach(k=>{
+    box.appendChild(el("div","kpi "+k.cls,
+      `<div class="lab">${k.lab}</div><div class="num">${k.num}</div><div class="note">${k.note}</div>`));
+  });
+})();
+
+/* 预警台 */
+(function(){
+  const wrap = $("#alerts");
+  const cols = [
+    {lv:"red",   title:"红色 · 30 天内 / 已逾期", cls:"c-red"},
+    {lv:"amber", title:"橙色 · 31–60 天", cls:"c-amber"},
+    {lv:"yellow",title:"黄色 · 61–90 天", cls:"c-yellow"}
+  ];
+  cols.forEach(c=>{
+    const list = ALERTS.filter(a=>a.lv===c.lv);
+    const col = el("div","acol "+c.cls);
+    col.appendChild(el("div","head", `<span>${c.title}</span><span class="n">${list.length} 项</span>`));
+    const body = el("div","body");
+    if(!list.length) body.appendChild(el("div","empty","暂无"));
+    list.forEach(a=>{
+      const item = el("div","a-item");
+      const ds = a.days < 0 ? `已逾期 ${-a.days} 天` : `剩 ${a.days} 天`;
+      item.innerHTML = `<div class="l1"><span class="who">${a.who}</span><span class="days">${ds}</span></div>
+        <div class="l2">${a.item} · 到期 ${fmt(a.due)}</div>
+        <div class="act">→ ${a.action}</div>`;
+      item.onclick = ()=>openPerson(a.id);
+      body.appendChild(item);
+    });
+    col.appendChild(body);
+    wrap.appendChild(col);
+  });
+})();
+
+/* 拟升级池 */
+(function(){
+  const t = $("#pool");
+  t.innerHTML = `<thead><tr>
+    <th>姓名</th><th>机队</th><th>当前等级</th><th>下一阶段</th><th>最弱项完成度</th><th>预计达成</th><th>状态</th><th>关键缺口</th>
+  </tr></thead>`;
+  const tb = el("tbody");
+  const list = PEOPLE.filter(p=>["pool","ready","auto"].includes(p.status.key))
+    .sort((a,b)=> {
+      const ra = a.cond.ratio, rb = b.cond.ratio;
+      if(ra !== rb) return rb - ra;
+      return GRADE[a.grade].order - GRADE[b.grade].order;
+    });
+  if(!list.length){
+    tb.appendChild(el("tr","", `<td colspan="8" style="text-align:center; color:var(--muted); padding:22px">当前没有进入拟升级监控的人员</td>`));
+  }
+  list.forEach(p=>{
+    const c = p.cond;
+    const gapItem = c.items.filter(i=>i.num && i.need>0 && !i.met)
+      .sort((x,y)=> (x.cur/x.need) - (y.cur/y.need))[0];
+    const gapTxt = gapItem ? `${gapItem.name} ${gapItem.cur}/${gapItem.need} ${gapItem.unit}` :
+      (c.items.find(i=>!i.met)?.name || "全部满足");
+    const eta = c.allMet ? "已达标" : (c.etaMonths ? fmt(addMonths(fmt(TODAY), c.etaMonths)) : "—");
+    const pct = Math.round(c.ratio*100);
+    const barCls = c.ratio>=1 ? "full" : (c.ratio>=0.85 ? "warn" : "");
+    const tr = el("tr","click", `
+      <td><b>${p.name}</b><div class="src">${p.id}</div></td>
+      <td>${p.fleet}</td>
+      <td>${GRADE[p.grade].label}</td>
+      <td>${c.nextLabel}</td>
+      <td><span class="bar ${barCls}"><i style="width:${pct}%"></i></span><span class="bar-txt">${pct}%</span></td>
+      <td class="num-cell">${eta}</td>
+      <td><span class="tag ${p.status.tag}">${p.status.label}</span></td>
+      <td style="color:var(--slate)">${gapTxt}</td>`);
+    tr.onclick = ()=>openPerson(p.id);
+    tb.appendChild(tr);
+  });
+  t.appendChild(tb);
+})();
+
+/* 阶段分布 */
+(function(){
+  const wrap = $("#dist");
+  const groups = [["副驾驶",["CP_A1","CP_A2","CP_B","CP_C","CP_D","CP_E"]],["机长",["CAP_Z","CAP_A","CAP_C","CAP_D","CAP_E","CAP_F"]]];
+  const max = Math.max(...Object.keys(GRADE).map(k=>PEOPLE.filter(p=>p.grade===k).length), 1);
+  groups.forEach(([gname, ks])=>{
+    ks.forEach(k=>{
+      const n = PEOPLE.filter(p=>p.grade===k).length;
+      const row = el("div","distrow", `
+        <div class="name">${GRADE[k].label}</div>
+        <div class="distbar">${n? `<i style="width:${(n/max*100).toFixed(1)}%"></i>`:""}</div>
+        <div class="cnt">${n} 人</div>`);
+      wrap.appendChild(row);
+    });
+  });
+})();
+
+/* 全员台账 */
+function renderRoster(){
+  const g = $("#f-grade").value, f = $("#f-fleet").value, s = $("#f-status").value, q = $("#f-q").value.trim();
+  let list = PEOPLE.slice();
+  if(g) list = list.filter(p=>p.grade===g);
+  if(f) list = list.filter(p=>p.fleet===f);
+  if(q) list = list.filter(p=>p.name.includes(q) || p.id.toLowerCase().includes(q.toLowerCase()));
+  if(s === "risk"){
+    list = list.filter(p=> (p.redDays!==null && p.redDays<=CFG.yellow) || p.quals.some(x=>x.left!==null && x.left<=CFG.amber));
+  } else if(s){
+    list = list.filter(p=>p.status.key===s);
+  }
+  list.sort((a,b)=> GRADE[a.grade].order - GRADE[b.grade].order || a.name.localeCompare(b.name,"zh"));
+
+  const t = $("#roster");
+  t.innerHTML = `<thead><tr>
+    <th>姓名</th><th>员工号</th><th>机队</th><th>分队</th><th>年龄</th><th>当前等级</th><th>等级取得</th>
+    <th>下一阶段</th><th>完成度</th><th>状态</th><th>最近到期项</th>
+  </tr></thead>`;
+  const tb = el("tbody");
+  list.forEach(p=>{
+    const c = p.cond;
+    const pct = Math.round(c.ratio*100);
+    const barCls = c.ratio>=1 ? "full" : (c.ratio>=0.85 ? "warn" : "");
+    const next = p.quals.find(x=>x.left!==null && x.left<=CFG.yellow) || p.quals.find(x=>x.left!==null);
+    const nextTxt = next ? `${next.name}<div class="src">${fmt(next.due)}（${next.left<0?'逾期 '+(-next.left)+' 天':'剩 '+next.left+' 天'}）</div>` : "—";
+    const redFlag = (p.redDays!==null && p.redDays<=CFG.red) || p.quals.some(q=>q.left!==null && q.left<=CFG.red);
+    const tr = el("tr","click", `
+      <td><b>${p.name}</b>${redFlag?' <span class="tag t-red" style="padding:0 5px">红线</span>':''}</td>
+      <td class="src">${p.id}</td>
+      <td>${p.fleet}</td>
+      <td>${p.unit}</td>
+      <td class="num-cell">${p.age}</td>
+      <td>${GRADE[p.grade].label}</td>
+      <td class="num-cell src">${p.gradeSince}</td>
+      <td>${c.nextLabel || "—"}</td>
+      <td><span class="bar ${barCls}"><i style="width:${pct}%"></i></span><span class="bar-txt">${pct}%</span></td>
+      <td><span class="tag ${p.status.tag}">${p.status.label}</span></td>
+      <td class="src">${nextTxt}</td>`);
+    tr.onclick = ()=>openPerson(p.id);
+    tb.appendChild(tr);
+  });
+  if(!list.length) tb.appendChild(el("tr","", `<td colspan="11" style="text-align:center; color:var(--muted); padding:22px">无符合条件人员</td>`));
+  t.appendChild(tb);
+  $("#fcount").textContent = `显示 ${list.length} / ${PEOPLE.length} 人`;
+}
+(function initFilters(){
+  const gs = Object.keys(GRADE).filter(k=>PEOPLE.some(p=>p.grade===k));
+  gs.forEach(k=>{ const o=el("option",null,GRADE[k].label); o.value=k; $("#f-grade").appendChild(o); });
+  [...new Set(PEOPLE.map(p=>p.fleet))].forEach(f=>{ const o=el("option",null,f); o.value=f; $("#f-fleet").appendChild(o); });
+  ["#f-grade","#f-fleet","#f-status","#f-q"].forEach(s=> $(s).addEventListener("input", renderRoster));
+})();
+renderRoster();
+
+/* 单人详情 */
+function openPerson(id){
+  const p = PEOPLE.find(x=>x.id===id); if(!p) return;
+  const c = p.cond;
+  const pct = Math.round(c.ratio*100);
+  const rows = c.items.map(i=>{
+    const cur = i.num ? `${i.cur} ${i.unit}` : (i.met ? "已满足" : "未满足");
+    const need = i.num ? `${i.need} ${i.unit}` : "—";
+    const icon = i.met ? `<span class="tag t-green">满足</span>` : `<span class="tag ${i.final?'t-slate':'t-amber'}">${i.final?'待完成检查':'缺'}</span>`;
+    return `<tr><td>${i.name}</td><td class="num-cell">${cur}</td><td class="num-cell">${need}</td><td>${icon}</td></tr>`;
+  }).join("");
+
+  const qrows = p.quals.map(q=>{
+    const lv = levelOf(q.left);
+    const tag = lv ? `<span class="tag t-${lv==='yell'?'yellow':lv}">${q.left<0?'逾期 '+(-q.left)+' 天':(q.left===null?'—':'剩 '+q.left+' 天')}</span>` : `<span class="tag t-green">有效</span>`;
+    return `<tr><td>${q.name}</td><td class="num-cell">${fmt(q.due)}</td><td>${tag}</td><td class="src">${q.basis}</td></tr>`;
+  }).join("");
+
+  const train = p.training ? `
+    <div class="block"><h4>训练时间链</h4>
+      <div class="chain">
+        <div class="step">${p.training.name}<div class="d">起算 ${p.training.since}</div></div>
+        <div class="arrow">→</div>
+        <div class="step">${p.training.step}<div class="d">期限 ${fmt(p.trainingDue)}（${p.trainingLeft<0?'已逾期 '+(-p.trainingLeft)+' 天':'剩 '+p.trainingLeft+' 天'}）</div></div>
+      </div>
+      <div class="note">${p.training.text}</div>
+    </div>` : "";
+
+  const red = c.redline ? `
+    <div class="block"><h4>阶段红线</h4>
+      <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap">
+        <span class="tag ${p.redDays<0?'t-red':(p.redDays<=CFG.red?'t-red':'t-amber')}">期限 ${fmt(c.redline.date)} · ${p.redDays<0?'已逾期 '+(-p.redDays)+' 天':'剩 '+p.redDays+' 天'}</span>
+        <span style="font-size:13px">${c.redline.text}</span>
+      </div>
+    </div>` : "";
+
+  const gate = c.gate ? `<div class="block"><h4>准入限制</h4><div class="note" style="margin-top:0; color:var(--amber)">${c.gate}</div></div>` : "";
+
+  $("#sheet").innerHTML = `
+    <div class="top">
+      <div>
+        <h3>${p.name} <span class="src">${p.id}</span></h3>
+        <div class="meta">${p.fleet} · ${p.unit} · ${p.age} 岁 · ${GRADE[p.grade].label}（${p.gradeSince} 取得）</div>
+      </div>
+      <button class="x" onclick="closeModal()">✕</button>
+    </div>
+    <div class="in">
+      <div class="kv">
+        <div><div class="k">下一阶段</div><div class="v">${c.nextLabel || "已至高阶"}</div></div>
+        <div><div class="k">最弱项完成度</div><div class="v">${pct}%</div></div>
+        <div><div class="k">预计达成</div><div class="v">${c.allMet ? "已达标" : (c.etaMonths ? fmt(addMonths(fmt(TODAY), c.etaMonths)) : "—")}</div></div>
+        <div><div class="k">状态</div><div class="v"><span class="tag ${p.status.tag}">${p.status.label}</span></div></div>
+      </div>
+
+      <div class="block">
+        <h4>晋级条件清单</h4>
+        <table>
+          <thead><tr><th>条件</th><th>当前</th><th>要求</th><th>结论</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+        <div class="note">经历与起落按"完成初始 / 转机型训练后在当前机型本阶段实际积累"口径（3.4.4.3 说明），不含其他机型或前一阶段数据。</div>
+      </div>
+
+      ${red}
+      ${gate}
+      ${train}
+
+      <div class="block">
+        <h4>资质有效期</h4>
+        <table>
+          <thead><tr><th>项目</th><th>到期日</th><th>状态</th><th>口径</th></tr></thead>
+          <tbody>${qrows}</tbody>
+        </table>
+      </div>
+    </div>`;
+  $("#modal").classList.add("on");
+}
+function closeModal(){ $("#modal").classList.remove("on"); }
+$("#modal").addEventListener("click", e=>{ if(e.target.id === "modal") closeModal(); });
+document.addEventListener("keydown", e=>{ if(e.key === "Escape") closeModal(); });
+
+/* 页脚 */
+$("#foot").innerHTML = `
+  <div>规则来源：《飞行技术管理手册》R08-28（2026-10-31 生效）—— 3.4.4 副驾驶/机长训练与晋级、3.4.4.8 机长技术等级划分、3.4.6 教员等级更新、3.4.9.2 航空英语、5.4 航线资格审查认定、6.7-6.9 聘任、6.14 人员资质监控。</div>
+  <div style="margin-top:6px">周期口径提示：熟练检查、体检合格证、应急生存与危险品训练的周期按 CCAR-121 / CCAR-67 与《飞行人员训练大纲》执行，本页取值需与最新大纲核对后固化到参数表，不写死在代码里。</div>
+  <div style="margin-top:6px">原型说明：18 名样例人员用于演示流转与预警逻辑，替换为真实数据后即为可用台账。</div>`;
+</script>
+</body>
+</html>

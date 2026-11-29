@@ -1,0 +1,15 @@
+# 人员数据与生成物（含真实姓名、等级、到期日，不入库）
+深圳飞行分部.xlsx
+台账/data.js
+台账/_work/
+
+# 临时安装与解包目录
+_wps/
+
+# 系统与编辑器
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+*.tmp
+*.log

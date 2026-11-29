@@ -1,0 +1,775 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>飞行员资质台账</title>
+<style>
+  :root{
+    --bg:#f2f5f8; --card:#fff; --ink:#0f2233; --muted:#6b7c8f; --line:#e3e9ef;
+    --brand:#0a5ca8; --brand-soft:#e8f1fa;
+    --red:#c8372d; --red-soft:#fdeceb;
+    --amber:#c47f00; --amber-soft:#fdf3e0;
+    --yellow:#a98600; --yellow-soft:#fdf8e3;
+    --green:#1e7f4b; --green-soft:#e9f6ee;
+    --slate:#57697c;
+  }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:var(--ink);
+    font-family:"PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+    font-size:14px; line-height:1.6; -webkit-font-smoothing:antialiased}
+  .wrap{max-width:1260px; margin:0 auto; padding:0 24px 72px}
+  header{padding:34px 0 18px}
+  .brandline{display:flex; align-items:baseline; gap:14px; flex-wrap:wrap}
+  h1{font-size:23px; margin:0; letter-spacing:.3px}
+  .sub{color:var(--muted); font-size:13px}
+  .stamp{margin-top:10px; display:flex; gap:10px; flex-wrap:wrap; align-items:center}
+  .pill{display:inline-flex; align-items:center; gap:6px; padding:3px 10px; border-radius:999px; font-size:12px; border:1px solid var(--line); background:#fff; color:var(--slate)}
+  .pill b{color:var(--ink); font-weight:600}
+  section{margin-top:26px}
+  .sechead{display:flex; align-items:baseline; gap:12px; margin-bottom:12px; flex-wrap:wrap}
+  .sechead h2{font-size:16px; margin:0; font-weight:700}
+  .sechead .hint{color:var(--muted); font-size:12.5px}
+
+  .kpis{display:grid; grid-template-columns:repeat(5,1fr); gap:12px}
+  .kpi{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; position:relative; overflow:hidden}
+  .kpi .lab{font-size:12.5px; color:var(--muted)}
+  .kpi .num{font-size:27px; font-weight:700; line-height:1.25; margin-top:2px; font-variant-numeric:tabular-nums}
+  .kpi .note{font-size:12px; color:var(--muted)}
+  .kpi::after{content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--line)}
+  .kpi.k-red::after{background:var(--red)} .kpi.k-amber::after{background:var(--amber)}
+  .kpi.k-green::after{background:var(--green)} .kpi.k-brand::after{background:var(--brand)}
+  .kpi.k-slate::after{background:var(--slate)}
+
+  .alertgrid{display:grid; grid-template-columns:repeat(3,1fr); gap:12px}
+  .acol{background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; display:flex; flex-direction:column}
+  .acol .head{padding:11px 14px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; font-weight:600; font-size:13px}
+  .acol .head .n{font-variant-numeric:tabular-nums; color:var(--muted); font-weight:500}
+  .acol .body{padding:4px 0; max-height:360px; overflow:auto}
+  .a-item{padding:9px 14px; border-bottom:1px dashed #eef2f6; cursor:pointer}
+  .a-item:last-child{border-bottom:none}
+  .a-item:hover{background:#fafcfe}
+  .a-item .l1{display:flex; justify-content:space-between; gap:10px; align-items:baseline}
+  .a-item .who{font-weight:600}
+  .a-item .days{font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap}
+  .a-item .l2{font-size:12.5px; color:var(--muted)}
+  .a-item .act{font-size:12.5px; color:var(--brand); margin-top:1px}
+  .empty{padding:22px 14px; color:var(--muted); font-size:13px; text-align:center}
+  .c-red .head{background:var(--red-soft); color:var(--red)}
+  .c-amber .head{background:var(--amber-soft); color:var(--amber)}
+  .c-yellow .head{background:var(--yellow-soft); color:var(--yellow)}
+
+  .card{background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden}
+  table{width:100%; border-collapse:collapse}
+  th,td{padding:9px 12px; text-align:left; border-bottom:1px solid var(--line); font-size:13px; vertical-align:middle}
+  th{background:#f8fafc; color:var(--muted); font-weight:600; font-size:12.5px; white-space:nowrap}
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr.click{cursor:pointer}
+  tbody tr.click:hover{background:#fafcfe}
+  .num-cell{font-variant-numeric:tabular-nums}
+  .src{font-size:12px; color:var(--muted)}
+
+  .tag{display:inline-block; padding:2px 8px; border-radius:6px; font-size:12px; font-weight:600; white-space:nowrap}
+  .t-red{background:var(--red-soft); color:var(--red)}
+  .t-amber{background:var(--amber-soft); color:var(--amber)}
+  .t-yellow{background:var(--yellow-soft); color:var(--yellow)}
+  .t-green{background:var(--green-soft); color:var(--green)}
+  .t-brand{background:var(--brand-soft); color:var(--brand)}
+  .t-slate{background:#eef2f6; color:var(--slate)}
+
+  .bar{width:88px; height:6px; border-radius:3px; background:#eef2f6; overflow:hidden; display:inline-block; vertical-align:middle}
+  .bar > i{display:block; height:100%; background:var(--brand); border-radius:3px}
+  .bar.warn > i{background:var(--amber)} .bar.full > i{background:var(--green)}
+  .bar-txt{font-size:12px; color:var(--muted); margin-left:7px; font-variant-numeric:tabular-nums}
+
+  .distrow{display:grid; grid-template-columns:180px 1fr 52px; gap:12px; align-items:center; padding:8px 16px; border-bottom:1px dashed #eef2f6}
+  .distrow:last-child{border-bottom:none}  .distbar{height:18px; border-radius:4px; background:#f1f5f9; position:relative; overflow:hidden}
+  .distbar i{position:absolute; left:0; top:0; bottom:0; background:linear-gradient(90deg,#2f80c9,#0a5ca8); border-radius:4px}
+  .distrow .cnt{text-align:right; font-variant-numeric:tabular-nums; color:var(--muted); font-size:12.5px}
+
+  .filters{display:flex; gap:8px; flex-wrap:wrap; padding:12px 16px; border-bottom:1px solid var(--line); background:#fbfdff; align-items:center}
+  select,input[type=search]{font:inherit; font-size:13px; padding:5px 9px; border:1px solid var(--line); border-radius:7px; background:#fff; color:var(--ink)}
+  .filters .sp{flex:1}
+  .count{font-size:12.5px; color:var(--muted)}
+
+  .gaplist{display:grid; grid-template-columns:1fr; gap:0}
+  .gaprow{display:grid; grid-template-columns:230px 110px 1fr; gap:14px; padding:12px 18px; border-bottom:1px dashed #eef2f6; align-items:baseline}
+  .gaprow:last-child{border-bottom:none}
+  .gaprow .gname{font-weight:600}
+  .gaprow .gval{font-variant-numeric:tabular-nums}
+  .gaprow .gwhy{color:var(--muted); font-size:12.5px}
+
+  .pipebar{display:grid; grid-template-columns:repeat(6,1fr); gap:10px}
+  .pchip{background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 12px}
+  .pchip .n{font-size:11.5px; color:var(--muted)}
+  .pchip .v{font-size:20px; font-weight:700; line-height:1.3; font-variant-numeric:tabular-nums}
+  .pchip .s{font-size:11.5px; color:var(--muted)}
+  .pchip.hot{border-color:#f0c9c5; background:#fffbfb}
+  .segbtn{font:inherit; font-size:12.5px; padding:4px 11px; border:1px solid var(--line); background:#fff; color:var(--slate); border-radius:999px; cursor:pointer}
+  .segbtn.on{background:var(--brand); border-color:var(--brand); color:#fff}
+
+  #modal{position:fixed; inset:0; background:rgba(15,34,51,.42); display:none; z-index:50; overflow:auto; padding:40px 16px}
+  #modal.on{display:block}
+  .sheet{max-width:900px; margin:0 auto; background:#fff; border-radius:14px; overflow:hidden; box-shadow:0 18px 60px rgba(12,30,48,.24)}
+  .sheet .top{padding:18px 22px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:flex-start; gap:16px}
+  .sheet .top h3{margin:0; font-size:18px}
+  .sheet .top .meta{color:var(--muted); font-size:12.5px; margin-top:4px}
+  .x{border:none; background:#eef2f6; color:var(--slate); width:30px; height:30px; border-radius:50%; cursor:pointer; font-size:15px; line-height:1}
+  .sheet .in{padding:18px 22px 26px}
+  .block{margin-top:18px}
+  .block h4{margin:0 0 8px; font-size:13.5px}
+  .kv{display:grid; grid-template-columns:repeat(4,1fr); gap:10px 18px}
+  .kv .k{color:var(--muted); font-size:12px}
+  .kv .v{font-weight:600; font-variant-numeric:tabular-nums}
+  .note{font-size:12.5px; color:var(--muted); margin-top:10px; line-height:1.7}
+  footer{margin-top:34px; color:var(--muted); font-size:12px; line-height:1.8; border-top:1px solid var(--line); padding-top:14px}
+  @media (max-width:1000px){
+    .kpis{grid-template-columns:repeat(2,1fr)}
+    .alertgrid{grid-template-columns:1fr}
+    .kv{grid-template-columns:repeat(2,1fr)}
+    .gaprow{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brandline">
+      <h1>飞行员资质台账</h1>
+      <span class="sub">阶段缺口测算 / 资质到期预警 / 数据体检</span>
+    </div>
+    <div class="stamp">
+      <span class="pill">基准日 <b id="today"></b></span>
+      <span class="pill">在册 <b id="total"></b> 人</span>
+      <span class="pill">数据来源 <b>深圳飞行分部.xlsx（48 张表）</b></span>
+      <span class="pill" style="color:var(--amber); border-color:#f2dfb8; background:#fdf9ef">表内数据 + 规则推算</span>
+    </div>
+  </header>
+
+  <section><div class="kpis" id="kpis"></div></section>
+
+  <section>
+    <div class="sechead"><h2>预警台</h2><span class="hint">按剩余天数排序，红色为 30 天内或已逾期</span></div>
+    <div class="alertgrid" id="alerts"></div>
+  </section>
+
+  <section>
+    <div class="sechead"><h2>副驾驶阶段晋升</h2><span class="hint">A1→A2→B→C→D，内控线、起落缺口与报检状态同屏</span></div>
+    <div class="pipebar" id="pipe-sum"></div>
+    <div class="card" style="margin-top:12px">
+      <div class="filters" id="pipe-filter"><span class="count" id="pipe-count"></span></div>
+      <table id="pipe"></table>
+    </div>
+  </section>
+
+  <section>
+    <div class="sechead"><h2>拟升级机长监控</h2><span class="hint">D 类副驾驶 → 升级训练 → E 类（左座）→ 巡航机长 → 待首聘，升级次数与补充经历单列</span></div>
+    <div class="pipebar" id="upg-sum"></div>
+    <div class="card" style="margin-top:12px"><table id="upg"></table></div>
+  </section>
+
+  <section>
+    <div class="sechead"><h2>机长晋升</h2><span class="hint">A 类 → C → D → E → F，点标签按等级切换</span></div>
+    <div class="pipebar" id="cap-sum"></div>
+    <div class="card" style="margin-top:12px">
+      <div class="filters" id="cap-filter"><span class="count" id="cap-count"></span></div>
+      <table id="cap"></table>
+    </div>
+  </section>
+
+  <section>
+    <div class="sechead"><h2>阶段分布</h2><span class="hint">按技术等级字段统计，共 <span id="stageTotal"></span> 人</span></div>
+    <div class="card"><div id="dist"></div></div>
+  </section>
+
+  <section>
+    <div class="sechead"><h2>全员台账</h2><span class="hint">点任意一行看条件清单、期限与表内原始字段</span></div>
+    <div class="card">
+      <div class="filters">
+        <select id="f-stage"><option value="">全部等级</option></select>
+        <select id="f-unit"><option value="">全部班组</option></select>
+        <select id="f-status">
+          <option value="">全部状态</option>
+          <option value="red">红色预警</option>
+          <option value="pool">拟升级监控</option>
+          <option value="ready">条件已满足</option>
+          <option value="grow">培养中</option>
+          <option value="unknown">数据不足</option>
+        </select>
+        <input type="search" id="f-q" placeholder="搜姓名 / 员工号">
+        <span class="sp"></span>
+        <span class="count" id="fcount"></span>
+      </div>
+      <table id="roster"></table>
+    </div>
+  </section>
+
+  <section>
+    <div class="sechead"><h2>数据体检</h2><span class="hint">这些字段缺失，直接决定哪些判断算不出来</span></div>
+    <div class="card"><div class="gaplist" id="gaps"></div></div>
+  </section>
+
+  <footer id="foot"></footer>
+</div>
+
+<div id="modal"><div class="sheet" id="sheet"></div></div>
+
+<script src="./data.js"></script>
+<script>
+"use strict";
+const D = window.DATA;
+const $ = s => document.querySelector(s);
+const el = (t, cls, html) => { const e=document.createElement(t); if(cls) e.className=cls; if(html!=null) e.innerHTML=html; return e; };
+
+const NEXT = {
+  STU:"A1 类副驾驶（初始训练后）",
+  CP_A1:"A2 类副驾驶（自动晋级）",
+  CP_A2:"B 类副驾驶（晋级检查）",
+  CP_B:"C 类副驾驶（晋级检查）",
+  CP_C:"D 类副驾驶（晋级检查）",
+  CP_D:"E 类副驾驶（升级训练）",
+  CP_E:"巡航机长（Z）",
+  CAP_Z:"A 类机长（首聘聘任）",
+  CAP_A:"C 类机长",
+  CAP_C:"D 类机长",
+  CAP_D:"E 类机长",
+  CAP_E:"F 类机长 / 教员",
+  CAP_F:"教员通道",
+  INS:"—",
+  UNK:"—"
+};
+const STAGE_ORDER = ["STU","CP_A1","CP_A2","CP_B","CP_C","CP_D","CP_E","CAP_Z","CAP_A","CAP_C","CAP_D","CAP_E","CAP_F","INS","UNK"];
+const STAGE_LABEL = {
+  STU:"学员", CP_A1:"A1 类副驾驶", CP_A2:"A2 类副驾驶", CP_B:"B 类副驾驶", CP_C:"C 类副驾驶",
+  CP_D:"D 类副驾驶", CP_E:"E 类副驾驶", CAP_Z:"巡航机长（Z）", CAP_A:"A 类机长", CAP_C:"C 类机长",
+  CAP_D:"D 类机长", CAP_E:"E 类机长", CAP_F:"F 类机长", INS:"教员", UNK:"未填等级"
+};
+const byId = new Map(D.people.map(p=>[p.id || p.name, p]));
+
+$("#today").textContent = D.meta.today;
+$("#total").textContent = D.meta.total;
+
+/* ---------- 工具 ---------- */
+function ratioOf(p){
+  const nums = (p.items||[]).filter(i=>typeof i.need==="number" && i.need>0 && i.cur!==null && i.cur!==undefined);
+  if(!nums.length) return null;
+  return Math.min(...nums.map(i=>Math.min(1, (Number(i.cur)||0)/i.need)));
+}
+function nearestAlert(p){
+  const a=(p.alerts||[]).slice().sort((x,y)=>(x.days??9999)-(y.days??9999));
+  return a[0]||null;
+}
+function dayTxt(d){ if(d===null||d===undefined) return "—"; return d<0?`逾期 ${-d} 天`:`剩 ${d} 天`; }
+function lvTag(lv){ const m={red:"t-red",amber:"t-amber",yellow:"t-yellow"}; return m[lv]||"t-slate"; }
+function metCell(i){
+  if(i.met===null||i.met===undefined) return `<span class="tag t-slate">待回填</span>`;
+  if(i.met===true) return `<span class="tag t-green">满足</span>`;
+  return `<span class="tag t-amber">未满足</span>`;
+}
+
+/* ---------- KPI ---------- */
+(function(){
+  const red = new Set(), amber = new Set();
+  D.alertsAll.forEach(a=>{ if(a.lv==="red") red.add(a.who); if(a.lv==="amber") amber.add(a.who); });
+  const pool = D.people.filter(p=>p.status.key==="pool").length;
+  const ready = D.people.filter(p=>p.status.key==="ready").length;
+  const gaps = D.gaps.filter(g=>g.total>0).length;
+  const boxes=[
+    {cls:"k-red", lab:"红色预警人员", num:red.size, note:"30 天内到期或已逾期"},
+    {cls:"k-amber", lab:"橙色预警人员", num:amber.size, note:"31–60 天内到期"},
+    {cls:"k-amber", lab:"拟升级监控", num:pool, note:"最弱项完成度 ≥85%"},
+    {cls:"k-green", lab:"条件已满足", num:ready, note:"可直接报检 / 申报"},
+    {cls:"k-slate", lab:"数据缺口项", num:gaps, note:"见页底数据体检"}
+  ];
+  boxes.forEach(k=>$("#kpis").appendChild(el("div","kpi "+k.cls,
+    `<div class="lab">${k.lab}</div><div class="num">${k.num}</div><div class="note">${k.note}</div>`)));
+})();
+
+/* ---------- 预警台 ---------- */
+(function(){
+  const cols=[
+    {lv:"red",title:"红色 · 30 天内 / 已逾期",cls:"c-red"},
+    {lv:"amber",title:"橙色 · 31–60 天",cls:"c-amber"},
+    {lv:"yellow",title:"黄色 · 61–90 天",cls:"c-yellow"}
+  ];
+  cols.forEach(c=>{
+    const list=D.alertsAll.filter(a=>a.lv===c.lv);
+    const col=el("div","acol "+c.cls);
+    col.appendChild(el("div","head",`<span>${c.title}</span><span class="n">${list.length} 项</span>`));
+    const body=el("div","body");
+    if(!list.length) body.appendChild(el("div","empty","暂无"));
+    list.forEach(a=>{
+      const it=el("div","a-item");
+      it.innerHTML=`<div class="l1"><span class="who">${a.who}</span><span class="days">${dayTxt(a.days)}</span></div>
+        <div class="l2">${a.name}${a.due?` · 到期 ${a.due}`:""}</div>
+        <div class="act">→ ${a.action}</div>`;
+      it.onclick=()=>openPerson(a.id||a.who);
+      body.appendChild(it);
+    });
+    col.appendChild(body);
+    $("#alerts").appendChild(col);
+  });
+})();
+
+/* ---------- 拟升级机长监控 ---------- */
+(function(){
+  // 升级通道：D 类待训、E 类左座、Z 巡航、待首聘，以及拟升级表里登记过的人
+  const pool = D.people.filter(p=>["CP_D","CP_E","CAP_Z"].includes(p.stage));
+  const sum = $("#upg-sum");
+  const hasNeed = p => p.upg && (((p.upg.needH??0) > 0) || ((p.upg.needLdg??0) > 0));
+  const chips = [
+    {n:"在监控人数", v:pool.length, s:"D / E / Z 及拟升级表"},
+    {n:"待补经历", v:pool.filter(hasNeed).length, s:"还需补时间或起落"},
+    {n:"升级次数≥2", v:pool.filter(p=>p.upg && (p.upg.times??0)>=2).length, s:"再来一次即终止", hot:true},
+    {n:"左座建经历", v:pool.filter(p=>p.seat).length, s:"250h / 80 落"},
+    {n:"待首聘", v:pool.filter(p=>p.stage==="CAP_Z").length, s:"二检已过、未下聘书"},
+    {n:"模拟机/本场已过", v:pool.filter(p=>p.upg && (p.upg.sim==="通过"||p.upg.field==="通过")).length, s:"等安排航线检查"}
+  ];
+  chips.forEach(c=>sum.appendChild(el("div","pchip"+(c.hot&&c.v>0?" hot":""),
+    '<div class="n">'+c.n+'</div><div class="v">'+c.v+'</div><div class="s">'+c.s+'</div>')));
+
+  const t=$("#upg");
+  t.innerHTML='<thead><tr><th>姓名</th><th>当前等级</th><th>总经历 / 总起落</th><th>升级次数</th><th>上次升级检查</th><th>不通过原因</th><th>已补 / 还需补</th><th>模拟机 · 本场</th><th>左座建经历</th><th>下一步</th></tr></thead>';
+  const tb=el("tbody");
+  const list=pool.slice().sort((a,b)=>{
+    const ta=a.upg?(a.upg.times??0):-1, tbb=b.upg?(b.upg.times??0):-1;
+    if(ta!==tbb) return tbb-ta;
+    return STAGE_ORDER.indexOf(a.stage)-STAGE_ORDER.indexOf(b.stage);
+  });
+  if(!list.length) tb.appendChild(el("tr","",'<td colspan="10" class="empty">暂无</td>'));
+  list.forEach(p=>{
+    const u=p.upg, s=p.seat;
+    const total = u ? (u.totalH??"—")+" h / "+(u.totalLdg??"—")+" 个"
+      : (p.totalH ? p.totalH+" h / "+(p.totalLdg??"—")+" 个" : "—");
+    let supp="—";
+    if(p.seat){ supp='<span class="tag t-slate">见左座</span>'; }
+    else if(u){
+      const nh=u.needH, nl=u.needLdg;
+      if(nh==null && nl==null) supp='<span class="tag t-slate">待回填</span>';
+      else {
+        const done = (nh==null||nh<=0) && (nl==null||nl<=0);
+        supp = done ? '<span class="tag t-green">已补齐</span>'
+          : "还差 " + (nh>0? nh+" h":"") + (nh>0&&nl>0?" / ":"") + (nl>0? nl+" 个":"");
+      }
+    }
+    const sim = u ? [u.sim?("模拟机 "+u.sim):"", u.field?("本场 "+u.field):""].filter(Boolean).join(" · ") : "";
+    const seatTxt = s ? (s.h??"—")+" / "+s.needH+" h，"+(s.ldg??"—")+" / "+s.needLdg+" 个"
+      + (s.checkType? '<div class="src">'+s.checkType+" "+(s.checkResult||"")+(s.checkDate?" "+s.checkDate:"")+'</div>' : "")
+      : "—";
+    let step="—", stepCls="t-slate";
+    if(s && (s.h??0)>=s.needH && (s.ldg??0)>=s.needLdg){ step="可首聘报检"; stepCls="t-green"; }
+    else if(s){ step="继续左座建经历"; stepCls="t-amber"; }
+    else if(u && (u.times??0)>=2){ step="下次不过即终止，优先排检"; stepCls="t-red"; }
+    else if(u && (u.needH!=null||u.needLdg!=null) && (u.needH==null||u.needH<=0) && (u.needLdg==null||u.needLdg<=0)){ step="可报升级检查"; stepCls="t-green"; }
+    else if(u && u.needH==null && u.needLdg==null){ step="补充数据待回填"; stepCls="t-slate"; }
+    else if(u){ step="补经历后报检"; stepCls="t-amber"; }
+    else if(p.stage==="CP_D"){ step="待技术委员会选拔"; }
+    const times = u ? (u.times??"—") : "—";
+    const tr=el("tr","click",
+      "<td><b>"+p.name+"</b></td>"+
+      "<td>"+p.stageLabel+"</td>"+
+      '<td class="num-cell">'+total+"</td>"+
+      '<td class="num-cell">'+(u && (u.times??0)>=2 ? '<span class="tag t-red">'+times+"</span>" : times)+"</td>"+
+      '<td class="src">'+((u&&u.lastCheck)?u.lastCheck:"—")+"</td>"+
+      '<td class="src">'+((u&&u.fail&&u.fail!=="0")?u.fail:"—")+"</td>"+
+      "<td>"+supp+"</td>"+
+      '<td class="src">'+(sim||"—")+"</td>"+
+      "<td>"+seatTxt+"</td>"+
+      '<td><span class="tag '+stepCls+'">'+step+"</span></td>");
+    tr.onclick=()=>openPerson(p.id||p.name);
+    tb.appendChild(tr);
+  });
+  t.appendChild(tb);
+})();
+
+/* ---------- 机长晋升 ---------- */
+let capStage = "";
+const CAP_STAGES = ["CAP_A","CAP_C","CAP_D","CAP_E","CAP_F"];
+const CAP_NEED = {
+  CAP_A:"本机型机长经历 ≥100h；二检后 210 天内转 C 类",
+  CAP_C:"本机型机长经历 ≥500h，且任机长满 1 年",
+  CAP_D:"大型机 1000h / 500 落；重型机 3000h / 200 落",
+  CAP_E:"大型机 250 起落；重型机 100 起落（授权操纵）",
+  CAP_F:"已是高阶，按教员 / 考试员通道管理"
+};
+function renderCap(){
+  const all = D.people.filter(p=>CAP_STAGES.includes(p.stage));
+  const list = (capStage ? all.filter(p=>p.stage===capStage) : all).slice()
+    .sort((a,b)=>STAGE_ORDER.indexOf(a.stage)-STAGE_ORDER.indexOf(b.stage) || a.name.localeCompare(b.name,"zh"));
+
+  const t=$("#cap");
+  t.innerHTML='<thead><tr><th>姓名</th><th>当前等级</th><th>等级日期</th><th>下一级</th><th>关键门槛</th><th>关键期限</th><th>总经历（参考）</th><th>状态</th></tr></thead>';
+  const tb=el("tbody");
+  if(!list.length) tb.appendChild(el("tr","",'<td colspan="8" class="empty">该分类下暂无人员</td>'));
+  list.forEach(p=>{
+    let gate='<span class="tag t-slate">待回填</span>';
+    let deadline="—";
+    if(p.stage==="CAP_A" && p.toC){
+      const h=p.toC.capH;
+      gate = (h==null) ? '<span class="tag t-slate">机长经历待回填</span>' : (h+" / 100 h");
+      if(p.toC.left180!==null){
+        const lv = p.toC.left180<0?"t-red":p.toC.left180<=30?"t-red":p.toC.left180<=90?"t-amber":"t-green";
+        deadline = '<span class="tag '+lv+'">180 内控 '+p.toC.due180+"</span>"
+          + '<div class="src">210 法定 '+p.toC.due210+"（剩 "+p.toC.left210+" 天）</div>";
+      }
+      if(p.toC.second) deadline += '<div class="src">二检 '+p.toC.second+(p.toC.secondSrc==="从备注解析"?"（备注解析）":"")+"</div>";
+    } else if(p.stage==="CAP_C"){
+      gate = '<span class="tag t-slate">机长经历 / 满 1 年待回填</span>';
+    } else if(["CAP_D","CAP_E"].includes(p.stage)){
+      gate = '<span class="tag t-slate">授权起落待回填</span>';
+    }
+    const stCell = (p.stage==="CAP_A" && p.toC)
+      ? '<span class="tag t-brand">转 C 类中</span>'
+      : '<span class="tag '+p.status.tag+'">'+p.status.label+"</span>";
+    const tr=el("tr","click",
+      "<td><b>"+p.name+"</b></td>"+
+      "<td>"+p.stageLabel+"</td>"+
+      '<td class="src">'+(p.stageSince||"—")+"</td>"+
+      "<td>"+(NEXT[p.stage]||"—")+"</td>"+
+      "<td>"+gate+'<div class="src">'+(CAP_NEED[p.stage]||"—")+"</div></td>"+
+      "<td>"+deadline+"</td>"+
+      '<td class="num-cell">'+(p.totalH? p.totalH+" h":"—")+"</td>"+
+      "<td>"+stCell+"</td>");
+    tr.onclick=()=>openPerson(p.id||p.name);
+    tb.appendChild(tr);
+  });
+  t.appendChild(tb);
+  $("#cap-count").textContent = "显示 "+list.length+" / "+all.length+" 人";
+}
+(function(){
+  const all = D.people.filter(p=>CAP_STAGES.includes(p.stage));
+  const sum=$("#cap-sum");
+  const chips=[
+    {n:"在岗机长", v:all.length, s:"A / C / D / E / F"},
+    {n:"A 类机长", v:all.filter(p=>p.stage==="CAP_A").length, s:"100h 内须转 C 类"},
+    {n:"转类期限在即", v:all.filter(p=>p.toC&&p.toC.left180!==null&&p.toC.left180<=90).length, s:"180 天内需完成", hot:true},
+    {n:"机长经历待回填", v:all.filter(p=>p.stage!=="CAP_A").length, s:"C/D/E 类缺本机型机长小时"},
+    {n:"高阶（E/F）", v:all.filter(p=>["CAP_E","CAP_F"].includes(p.stage)).length, s:"可授权副驾驶起降"}
+  ];
+  chips.forEach(c=>sum.appendChild(el("div","pchip"+(c.hot&&c.v>0?" hot":""),
+    '<div class="n">'+c.n+'</div><div class="v">'+c.v+'</div><div class="s">'+c.s+'</div>')));
+
+  const bar=$("#cap-filter");
+  const cnt=$("#cap-count");
+  const mk=(label,val,count)=>{
+    const b=el("button","segbtn"+(val===""?" on":""), label+" <span style='opacity:.65'>"+count+"</span>");
+    b.onclick=()=>{
+      capStage=val;
+      bar.querySelectorAll(".segbtn").forEach(x=>x.classList.remove("on"));
+      b.classList.add("on");
+      renderCap();
+    };
+    return b;
+  };
+  bar.insertBefore(mk("全部","",all.length), cnt);
+  CAP_STAGES.forEach(k=>{
+    const c=all.filter(p=>p.stage===k).length;
+    if(!c) return;
+    bar.insertBefore(mk(k.replace("CAP_","")+" 类", k, c), cnt);
+  });
+  renderCap();
+})();
+
+/* ---------- 副驾驶阶段晋升 ---------- */
+let pipeStage = "";
+function renderPipe(){
+  const all = D.people.filter(p=>p.pipe && ["CP_A1","CP_A2","CP_B","CP_C","CP_D"].includes(p.stage));
+  const list = (pipeStage? all.filter(p=>p.stage===pipeStage) : all).slice()
+    .sort((a,b)=>{
+      const oa=a.pipe.ctlLeft===null?1:0, ob=b.pipe.ctlLeft===null?1:0;
+      if(oa!==ob) return ob-oa;
+      if(a.pipe.ctlLeft!==null&&b.pipe.ctlLeft!==null&&a.pipe.ctlLeft!==b.pipe.ctlLeft) return a.pipe.ctlLeft-b.pipe.ctlLeft;
+      return STAGE_ORDER.indexOf(a.stage)-STAGE_ORDER.indexOf(b.stage);
+    });
+
+  const t=$("#pipe");
+  t.innerHTML=`<thead><tr>
+    <th>姓名</th><th>阶段</th><th>进入日</th><th>已用天数</th><th>内控线</th>
+    <th>起落缺口</th><th>近三月均</th><th>预计达标</th><th>报检状态</th><th>带飞教员</th>
+  </tr></thead>`;
+  const tb=el("tbody");
+  list.forEach(p=>{
+    const q=p.pipe;
+    let ctlTxt="—", ctlCls="t-slate";
+    if(q.ctlLeft!==null){
+      if(q.ctlLeft<0){ ctlTxt=`超 ${-q.ctlLeft} 天`; ctlCls="t-red"; }
+      else if(q.ctlLeft<=60){ ctlTxt=`剩 ${q.ctlLeft} 天`; ctlCls="t-amber"; }
+      else { ctlTxt=`剩 ${q.ctlLeft} 天`; ctlCls="t-green"; }
+    }
+    const gapTxt = q.gap===null ? `<span class="tag t-slate">待回填</span>`
+      : (q.gap<=0 ? `<span class="tag t-green">已够</span>` : `差 ${Math.round(q.gap)} ${q.stage==="CP_A1"?"h":"个"}`);
+    const repTxt = q.report
+      ? (q.report.checked ? `<span class="tag t-green">已检查 ${q.report.checked}</span>`
+        : q.report.applied ? `<span class="tag t-amber">已申请${q.report.waitDays?`，等 ${q.report.waitDays} 天`:''}</span>`
+        : q.report.ready==='是' ? `<span class="tag t-amber">可报检未申请</span>`
+        : q.report.ready==='否' ? `<span class="tag t-slate">未达报检条件</span>`
+        : `<span class="tag t-slate">未填</span>`)
+      : `<span class="tag t-slate">无记录</span>`;
+    const tr=el("tr","click",`
+      <td><b>${p.name}</b>${p.upg&&(p.upg.times??0)>0?` <span class="tag ${p.upg.times>=2?"t-red":"t-amber"}" style="padding:0 5px">升级${p.upg.times}次</span>`:""}</td>
+      <td>${p.stageLabel.replace(" 类副驾驶","")}</td>
+      <td class="src">${p.stageSince||"—"}</td>
+      <td class="num-cell">${q.used??"—"}</td>
+      <td><span class="tag ${ctlCls}">${ctlTxt}</span></td>
+      <td>${gapTxt}</td>
+      <td class="num-cell">${q.avg??"—"}</td>
+      <td class="src">${q.eta||"—"}</td>
+      <td>${repTxt}</td>
+      <td class="src">${q.report&&q.report.teacher?q.report.teacher:"—"}</td>`);
+    tr.onclick=()=>openPerson(p.id||p.name);
+    tb.appendChild(tr);
+  });
+  if(!list.length) tb.appendChild(el("tr","",`<td colspan="10" class="empty">暂无</td>`));
+  t.appendChild(tb);
+  $("#pipe-count").textContent = `显示 ${list.length} / ${all.length} 人`;
+}
+(function(){
+  const stages=["CP_A1","CP_A2","CP_B","CP_C","CP_D"];
+  const all=D.people.filter(p=>p.pipe);
+  stages.forEach(k=>{
+    const list=all.filter(p=>p.stage===k);
+    const over=list.filter(p=>p.pipe.ctlLeft!==null&&p.pipe.ctlLeft<0).length;
+    const miss=list.filter(p=>p.pipe.gap===null).length;
+    const chip=el("div","pchip"+(over>0?" hot":""),`
+      <div class="n">${STAGE_LABEL[k].replace(" 类副驾驶","")} → ${NEXT[k].split("（")[0]}</div>
+      <div class="v">${list.length}</div>
+      <div class="s">${over?`<span style="color:var(--red)">超内控 ${over}</span> · `:""}缺口待回填 ${miss}</div>`);
+    $("#pipe-sum").appendChild(chip);
+  });
+  // 分段按钮
+  const bar=$("#pipe-filter");
+  const cnt=$("#pipe-count");
+  const mk=(label,val)=>{ const b=el("button","segbtn"+(val===""?" on":""),label); b.onclick=()=>{ pipeStage=val; bar.querySelectorAll(".segbtn").forEach(x=>x.classList.remove("on")); b.classList.add("on"); renderPipe(); }; return b; };
+  bar.insertBefore(mk("全部",""), cnt);
+  stages.forEach(k=>bar.insertBefore(mk(STAGE_LABEL[k].replace(" 类副驾驶",""),k), cnt));
+  renderPipe();
+})();
+
+/* ---------- 阶段分布 ---------- */
+(function(){
+  const counts={};
+  D.people.forEach(p=>{ counts[p.stage]=(counts[p.stage]||0)+1; });
+  const max=Math.max(...Object.values(counts),1);
+  STAGE_ORDER.forEach(k=>{
+    const n=counts[k]; if(!n) return;
+    $("#dist").appendChild(el("div","distrow",`
+      <div>${STAGE_LABEL[k]}</div>
+      <div class="distbar"><i style="width:${(n/max*100).toFixed(1)}%"></i></div>
+      <div class="cnt">${n} 人</div>`));
+  });
+  $("#stageTotal").textContent = D.people.length;
+})();
+
+/* ---------- 全员台账 ---------- */
+function renderRoster(){
+  const st=$("#f-stage").value, un=$("#f-unit").value, sta=$("#f-status").value, q=$("#f-q").value.trim();
+  let list=D.people.slice();
+  if(st) list=list.filter(p=>p.stage===st);
+  if(un) list=list.filter(p=>p.unit===un);
+  if(sta) list=list.filter(p=>p.status.key===sta);
+  if(q) list=list.filter(p=>p.name.includes(q)||String(p.id||"").includes(q));
+  list.sort((a,b)=>STAGE_ORDER.indexOf(a.stage)-STAGE_ORDER.indexOf(b.stage) || a.name.localeCompare(b.name,"zh"));
+
+  const t=$("#roster");
+  t.innerHTML=`<thead><tr>
+    <th>姓名</th><th>员工号</th><th>班组</th><th>技术等级</th><th>阶段起算</th><th>年龄</th>
+    <th>英语</th><th>下一阶段</th><th>完成度</th><th>状态</th><th>最近期限</th>
+  </tr></thead>`;
+  const tb=el("tbody");
+  list.forEach(p=>{
+    const r=ratioOf(p);
+    const pct=r===null?null:Math.round(r*100);
+    const na=nearestAlert(p);
+    const en = p.enLevel ? `ICAO${p.enLevel}${p.enExp?`<div class="src">${p.enExp}</div>`:""}` : `<span class="src">未填</span>`;
+    const tr=el("tr","click",`
+      <td><b>${p.name}</b>${na&&na.lv==="red"?` <span class="tag t-red" style="padding:0 5px">!</span>`:""}</td>
+      <td class="src">${p.id||"—"}</td>
+      <td>${p.unit||"—"}</td>
+      <td>${p.stageLabel}</td>
+      <td class="src">${p.stageSince||"—"}</td>
+      <td class="num-cell">${p.age??"—"}${p.ageEst?"<span class='src'>*</span>":""}</td>
+      <td>${en}</td>
+      <td>${NEXT[p.stage]||"—"}</td>
+      <td>${pct===null?"—":`<span class="bar ${pct>=100?"full":pct>=85?"warn":""}"><i style="width:${Math.min(100,pct)}%"></i></span><span class="bar-txt">${pct}%</span>`}</td>
+      <td><span class="tag ${p.status.tag}">${p.status.label}</span></td>
+      <td class="src">${na?`${na.name}<div class="src">${na.days===null?"":dayTxt(na.days)}${na.due?" · "+na.due:""}</div>`:"—"}</td>`);
+    tr.onclick=()=>openPerson(p.id||p.name);
+    tb.appendChild(tr);
+  });
+  if(!list.length) tb.appendChild(el("tr","",`<td colspan="11" class="empty">无符合条件人员</td>`));
+  t.appendChild(tb);
+  $("#fcount").textContent=`显示 ${list.length} / ${D.people.length} 人`;
+}
+(function initFilters(){
+  STAGE_ORDER.filter(k=>D.people.some(p=>p.stage===k)).forEach(k=>{
+    const o=el("option",null,STAGE_LABEL[k]); o.value=k; $("#f-stage").appendChild(o);
+  });
+  [...new Set(D.people.map(p=>p.unit).filter(Boolean))].sort().forEach(u=>{
+    const o=el("option",null,u); o.value=u; $("#f-unit").appendChild(o);
+  });
+  ["#f-stage","#f-unit","#f-status","#f-q"].forEach(s=>$(s).addEventListener("input",renderRoster));
+})();
+renderRoster();
+
+/* ---------- 数据体检 ---------- */
+(function(){
+  D.gaps.forEach(g=>{
+    const val = g.total ? `${g.miss} / ${g.total}` : "表为空";
+    $("#gaps").appendChild(el("div","gaprow",`
+      <div class="gname">${g.name}</div>
+      <div class="gval"><span class="tag ${g.total===0||g.miss>g.total*0.5?"t-red":"t-amber"}">${val}</span></div>
+      <div class="gwhy">${g.why}</div>`));
+  });
+})();
+
+/* ---------- 单人详情 ---------- */
+function openPerson(idOrName){
+  const p=byId.get(idOrName) || D.people.find(x=>x.name===idOrName);
+  if(!p) return;
+  const r=ratioOf(p);
+  const pct=r===null?null:Math.round(r*100);
+  const items=(p.items||[]).map(i=>{
+    const cur = i.cur===null||i.cur===undefined ? "—" : (typeof i.cur==="number"? i.cur : i.cur);
+    const need = i.need===null||i.need===undefined ? "—" : i.need;
+    return `<tr><td>${i.name}${i.note?`<div class="src">${i.note}</div>`:""}</td>
+      <td class="num-cell">${cur}</td><td class="num-cell">${need}</td><td>${metCell(i)}</td></tr>`;
+  }).join("");
+
+  const alerts=(p.alerts||[]).map(a=>`
+    <tr><td>${a.name}</td><td class="num-cell">${a.due||"—"}</td>
+    <td><span class="tag ${lvTag(a.lv)}">${dayTxt(a.days)}</span></td>
+    <td class="src">${a.action}</td></tr>`).join("");
+
+  const q=p.quals||{};
+  const qTxt=[
+    ["RNP 资质",q.rnp],["三类资质",q.c3],["昆明机场",q.km],["大连机场",q.dl],
+    ["FBOP",q.fbop],["ENEA",q.enea],["ESEA",q.esea],["RNEA",q.rnea],["RSEA",q.rsea]
+  ].filter(([k,v])=>v&&v!=="").map(([k,v])=>`
+     <div><div class="k">${k}</div><div class="v" style="color:${v==="具备"?"var(--green)":v==="无"?"var(--muted)":"var(--ink)"}">${v}</div></div>`).join("");
+
+  $("#sheet").innerHTML=`
+    <div class="top">
+      <div>
+        <h3>${p.name} <span class="src">${p.id||""}</span></h3>
+        <div class="meta">${p.gradeRaw} · ${p.unit||"未填班组"} · ${p.age??"?"}${p.ageEst?"（估算）":""} 岁 · 阶段起算 ${p.stageSince||"未记录"}</div>
+      </div>
+      <button class="x" onclick="closeModal()">✕</button>
+    </div>
+    <div class="in">
+      <div class="kv">
+        <div><div class="k">下一阶段</div><div class="v">${NEXT[p.stage]||"—"}</div></div>
+        <div><div class="k">最弱项完成度</div><div class="v">${pct===null?"—":pct+"%"}</div></div>
+        <div><div class="k">英语</div><div class="v">${p.enLevel?`ICAO${p.enLevel}`:"未填"}${p.enExp?` <span class="src">${p.enExp}</span>`:""}</div></div>
+        <div><div class="k">状态</div><div class="v"><span class="tag ${p.status.tag}">${p.status.label}</span></div></div>
+      </div>
+
+      ${(p.items&&p.items.length)?`
+      <div class="block">
+        <h4>晋级条件清单（按表内数据）</h4>
+        <table>
+          <thead><tr><th>条件</th><th>当前</th><th>要求</th><th>结论</th></tr></thead>
+          <tbody>${items}</tbody>
+        </table>
+        <div class="note">「待回填」表示表中该字段为空，不是不满足。补上数据后这一栏会自动变成判定结果。</div>
+      </div>`:`<div class="block"><div class="note">此人当前阶段没有对应的监控表数据（学员、机长、教员阶段暂未纳入条件测算）。</div></div>`}
+
+      ${p.pipe?`
+      <div class="block">
+        <h4>阶段晋升进度</h4>
+        <div class="kv">
+          <div><div class="k">进入本阶段</div><div class="v">${p.pipe.stage?p.stageSince||"未记录":""}</div></div>
+          <div><div class="k">已用天数</div><div class="v">${p.pipe.used??"—"}</div></div>
+          <div><div class="k">${p.pipe.ctlName}</div><div class="v" style="color:${p.pipe.ctlLeft!==null&&p.pipe.ctlLeft<0?'var(--red)':'inherit'}">${p.pipe.ctlLeft===null?"—":(p.pipe.ctlLeft<0?"超 "+-p.pipe.ctlLeft+" 天":"剩 "+p.pipe.ctlLeft+" 天")}</div></div>
+          <div><div class="k">起落缺口</div><div class="v">${p.pipe.gap===null?"待回填":(p.pipe.gap<=0?"已够":Math.round(p.pipe.gap)+(p.pipe.stage==="CP_A1"?" h":" 个"))}</div></div>
+          <div><div class="k">近三月月起落</div><div class="v">${p.pipe.avg??"—"}</div></div>
+          <div><div class="k">预计达标</div><div class="v">${p.pipe.eta||"—"}</div></div>
+          <div><div class="k">报检状态</div><div class="v">${p.pipe.report?(p.pipe.report.checked?"已检查 "+p.pipe.report.checked:p.pipe.report.applied?"已申请"+ (p.pipe.report.waitDays?"，等 "+p.pipe.report.waitDays+" 天":""):p.pipe.report.ready==="是"?"可报检未申请":p.pipe.report.ready==="否"?"未达报检条件":"未填"):"无记录"}</div></div>
+          <div><div class="k">带飞教员</div><div class="v">${(p.pipe.report&&p.pipe.report.teacher)||"—"}</div></div>
+        </div>
+      </div>`:""}
+
+      ${p.upg?`
+      <div class="block">
+        <h4>升级训练记录</h4>
+        <div class="kv">
+          <div><div class="k">总经历 / 起落</div><div class="v">${p.upg.totalH??"—"} h / ${p.upg.totalLdg??"—"} 个</div></div>
+          <div><div class="k">累计升级次数</div><div class="v" style="color:${(p.upg.times??0)>=2?'var(--red)':'inherit'}">${p.upg.times??"—"} / 3</div></div>
+          <div><div class="k">上次升级检查</div><div class="v">${p.upg.lastCheck||"—"}</div></div>
+          <div><div class="k">不通过原因</div><div class="v">${p.upg.fail||"—"}</div></div>
+          <div><div class="k">已补时间 / 起落</div><div class="v">${p.upg.suppH??"—"} h / ${p.upg.suppLdg??"—"} 个</div></div>
+          <div><div class="k">还需补充</div><div class="v">${p.upg.needH==null?"—":p.upg.needH+" h"} / ${p.upg.needLdg==null?"—":p.upg.needLdg+" 个"}</div></div>
+          <div><div class="k">模拟机</div><div class="v">${p.upg.sim||"—"} ${p.upg.simDate||""}</div></div>
+          <div><div class="k">本场训练</div><div class="v">${p.upg.field||"—"} ${p.upg.fieldDate||""}</div></div>
+        </div>
+        ${p.upg.remark?`<div class="note">${p.upg.remark}</div>`:""}
+      </div>`:""}
+
+      ${p.seat?`
+      <div class="block">
+        <h4>左座建立机长经历</h4>
+        <div class="kv">
+          <div><div class="k">模拟机通过</div><div class="v">${p.seat.sim||"—"}</div></div>
+          <div><div class="k">本场通过</div><div class="v">${p.seat.field||"—"}</div></div>
+          <div><div class="k">左座开始</div><div class="v">${p.seat.start||"—"}</div></div>
+          <div><div class="k">累计</div><div class="v">${p.seat.h??"—"} / 250 h，${p.seat.ldg??"—"} / 80 个</div></div>
+          <div><div class="k">检查</div><div class="v">${p.seat.checkType||"—"} ${p.seat.checkResult||""} ${p.seat.checkDate||""}</div></div>
+          <div><div class="k">机长答辩</div><div class="v">${p.seat.defense||"—"} ${p.seat.defenseResult||""}</div></div>
+        </div>
+      </div>`:""}
+
+      ${p.toC?`
+      <div class="block">
+        <h4>转 C 类机长</h4>
+        <div class="kv">
+          <div><div class="k">二检通过</div><div class="v">${p.toC.second||"—"}<div class="src">${p.toC.secondSrc}</div></div></div>
+          <div><div class="k">180 日内控</div><div class="v">${p.toC.due180||"—"}</div></div>
+          <div><div class="k">210 日法定</div><div class="v">${p.toC.due210||"—"}</div></div>
+          <div><div class="k">聘任日期</div><div class="v">${p.toC.appoint||"—"}</div></div>
+          <div><div class="k">A 类机长经历</div><div class="v">${p.toC.capH??"—"} h / ${p.toC.capLdg??"—"} 个</div></div>
+          <div><div class="k">检查结论</div><div class="v">${p.toC.result||"未开展"}</div></div>
+        </div>
+      </div>`:""}
+
+      ${p.a2law?`
+      <div class="block">
+        <h4>A2 双红线</h4>
+        <div style="display:flex; gap:16px; flex-wrap:wrap; align-items:center; font-size:13px">
+          <span class="tag ${(p.a2ctl.days<=60)?"t-amber":"t-slate"}">分部分控线 15 个月：${p.a2ctl.date} · ${dayTxt(p.a2ctl.days)}</span>
+          <span class="tag ${(p.a2law.days<=90)?"t-red":"t-slate"}">手册法定红线 24 个月：${p.a2law.date} · ${dayTxt(p.a2law.days)}</span>
+        </div>
+        <div class="note">分控线来自现有表内的 450 天基准，法定红线来自《飞行技术管理手册》3.4.4.3(5)e 的 24 个日历月。两者并存：分控线管“该动身了”，红线管“已经晚了”。</div>
+      </div>`:""}
+
+      ${p.redline?`
+      <div class="block">
+        <h4>${p.redline.name}</h4>
+        <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap; font-size:13px">
+          <span class="tag ${p.redline.days<0?"t-red":"t-amber"}">${p.redline.date} · ${dayTxt(p.redline.days)}</span>
+          <span>${p.redline.text}</span>
+        </div>
+      </div>`:""}
+
+      ${alerts?`
+      <div class="block">
+        <h4>预警</h4>
+        <table><thead><tr><th>项目</th><th>到期</th><th>剩余</th><th>动作</th></tr></thead><tbody>${alerts}</tbody></table>
+      </div>`:""}
+
+      ${qTxt?`<div class="block"><h4>运行资质（表内值）</h4><div class="kv">${qTxt}</div></div>`:""}
+
+      ${(p.notes&&p.notes.length)?`<div class="block"><h4>备注</h4><div class="note">${p.notes.join("<br>")}</div></div>`:""}
+    </div>`;
+  $("#modal").classList.add("on");
+}
+function closeModal(){ $("#modal").classList.remove("on"); }
+$("#modal").addEventListener("click",e=>{ if(e.target.id==="modal") closeModal(); });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape") closeModal(); });
+
+/* ---------- 页脚 ---------- */
+$("#foot").innerHTML=`
+  <div>规则来源：《飞行技术管理手册》R08-28 —— 3.4.4 晋级与训练、3.4.4.3 起落与期限、3.4.4.8 机长等级、5.4 航线资格、6.7-6.9 聘任、6.14 资质监控。</div>
+  <div style="margin-top:6px">本页只做三件事：把表内数据算成阶段与缺口、把期限算成剩余天数、把缺失字段列出来。不做推断填充。</div>
+  <div style="margin-top:6px">年龄带 * 为按“年龄列 + 表内最后修改时间”估算，出生日期为空时无法精确到 45 周岁边界。</div>`;
+</script>
+</body>
+</html>
