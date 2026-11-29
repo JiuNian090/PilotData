@@ -1,4 +1,4 @@
 {
-  "_说明": "把这份文件复制成 data/local.json，填入真实的云端表链接。local.json 被 .gitignore 忽略，不会进 Git。",
-  "cloudUrl": "https://www.kdocs.cn/l/把你的表链接贴在这里"
+  "_说明": "把这份文件复制成 data/local.json，填入真实的云端表链接。local.json 被 .gitignore 忽略，不会进 Git。本文件只是格式示例，不要在这里填真链接。",
+  "cloudUrl": "<你的在线表格链接>"
 }

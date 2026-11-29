@@ -28,3 +28,17 @@ jobs:
             exit 1
           fi
           echo "OK：仓库里没有人员数据文件。"
+
+      - name: 检查是否有人把在线表格链接提交进来
+        run: |
+          set -euo pipefail
+          hits=$(git -c core.quotepath=false grep -lE 'kdocs\.cn/l/[A-Za-z0-9_-]{6,}' -- . || true)
+          if [ -n "$hits" ]; then
+            echo "::error::检测到在线表格链接，等同于数据访问凭据："
+            echo "$hits"
+            echo ""
+            echo "处理办法：链接只写进 data/local.json（已在 .gitignore 里），"
+            echo "代码与文档里用占位符；已推送的话需要改写历史并更换分享权限。"
+            exit 1
+          fi
+          echo "OK：仓库里没有在线表格链接。"

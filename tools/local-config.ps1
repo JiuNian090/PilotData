@@ -5,7 +5,7 @@
 #   仓库里只保留 data\local.example.json 作为格式示例
 #
 # data\local.json 示例：
-#   { "cloudUrl": "https://www.kdocs.cn/l/xxxxxxxx" }
+#   { "cloudUrl": "<你的在线表格链接>" }
 
 function Get-LocalConfig {
   param([string]$RepoRoot)
@@ -27,7 +27,7 @@ function Resolve-CloudUrl {
 
   throw @"
 没有云端表链接。二选一：
-  1) 新建 data\local.json，内容 {"cloudUrl":"https://www.kdocs.cn/l/你的表ID"}（格式见 data\local.example.json）
-  2) 运行时指定：.\tools\更新台账.ps1 -Url "https://..."
+  1) 新建 data\local.json，内容 {"cloudUrl":"<你的在线表格链接>"}（格式见 data\local.example.json）
+  2) 运行时指定：.\tools\更新台账.ps1 -Url "<链接>"
 "@
 }

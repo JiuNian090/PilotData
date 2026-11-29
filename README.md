@@ -104,7 +104,7 @@
 **首次配置**（每个人一次）：把 `data/local.example.json` 复制成 `data/local.json`，填上云端表链接：
 
 ```json
-{ "cloudUrl": "https://www.kdocs.cn/l/你的表ID" }
+{ "cloudUrl": "<你的在线表格链接>" }
 ```
 
 `data/local.json` 被 `.gitignore` 忽略，不会进 Git。链接等同于数据访问凭据，不要写进 README、代码或群里。

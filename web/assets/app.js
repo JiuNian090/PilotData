@@ -592,7 +592,7 @@ function renderConfig(){
         <div class="it"><span>超 90 天未更新</span><b style="color:${stale?'var(--amber)':'inherit'}">${stale} 人</b></div>
       </div>
       <div class="cfgrow"><label>在线表格链接</label>
-        <input id="cfgUrl" type="url" placeholder="https://www.kdocs.cn/l/..." value="${c.url||""}"></div>
+        <input id="cfgUrl" type="url" placeholder="粘贴在线表格链接（只存本机浏览器）" value="${c.url||""}"></div>
       <div class="cfgrow"><label>表格类型</label>
         <select id="cfgType">
           <option value="kdocs"${c.type==="kdocs"?" selected":""}>金山文档 · 多维表格</option>

@@ -19,4 +19,17 @@ if [ -n "$blocked" ]; then
   echo "" >&2
   exit 1
 fi
+
+# 云端表链接等同于数据访问凭据：任何提交里都不许出现
+withlink=$(git -c core.quotepath=false grep --cached -lE "kdocs\.cn/l/[A-Za-z0-9_-]{6,}" -- . 2>/dev/null)
+
+if [ -n "$withlink" ]; then
+  echo "" >&2
+  echo "  ✗ 提交被拦截：这些文件里出现了在线表格链接" >&2
+  echo "$withlink" | sed 's/^/      /' >&2
+  echo "" >&2
+  echo "  链接只放 data/local.json（已被 .gitignore 忽略），代码与文档里只写占位符。" >&2
+  echo "" >&2
+  exit 1
+fi
 exit 0
