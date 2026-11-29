@@ -306,6 +306,44 @@ for(const r of base){
       let eta=null;
       if(gapLdg!==null&&gapLdg>0&&avg&&avg>0){ const m=Math.ceil(gapLdg/avg); eta=addMonthStr(fmtToday(), m); }
 
+      /* ---- 建经历判定：进入日 + 目标经历 + 时间窗口 ---- */
+      const BUILD = {
+        CP_A1:{h:100,  ldg:null, days:120, hName:'本场后 100 小时', src:'A1 100 小时累计'},
+        CP_A2:{h:300,  ldg:30,   days:450, hName:'本机型 300 小时', src:'总经历参考'},
+        CP_B :{h:600,  ldg:100,  days:540, hName:'本机型 600 小时', src:'总经历参考'},
+        CP_C :{h:1500, ldg:200,  days:540, hName:'本机型 1500 小时', src:'总经历参考'},
+        CP_D :{h:null, ldg:null, days:null, hName:'升级训练资格', src:'—'},
+        CP_E :{h:250,  ldg:80,   days:null, hName:'左座 250 小时 / 80 起落', src:'左座监控'}
+      };
+      const bd = BUILD[st.key] || {};
+      let curH = null, curLdg = null;
+      if(st.key==='CP_A1'){ curH = num(a1&&a1['100小时已积累时间']); }
+      else if(st.key==='CP_E'){ curH = num(e&&e['左坐累计时间']); curLdg = num(e&&e['左坐累计起落']); }
+      else {
+        curH = (p.totalH!=null)? p.totalH : num(st.key==='CP_A2'?a2&&a2['总经历时间']:st.key==='CP_B'?b&&b['总经历时间']:c&&c['总经历时间']);
+        curLdg = num(st.key==='CP_A2'?a2&&a2['转B积累起落数']:st.key==='CP_B'?b&&b['转C/D积累起落数']:c&&c['转C/D积累起落数']);
+      }
+      const doneH = bd.h==null ? true : (curH!=null && curH>=bd.h);
+      const doneL = bd.ldg==null ? true : (curLdg!=null && curLdg>=bd.ldg);
+      const known = (bd.h==null || curH!=null) && (bd.ldg==null || curLdg!=null);
+      const win = bd.days!=null? bd.days : null;
+      const over = (win!=null && used!=null)? used-win : null;
+      let bState='unknown', bText='待回填', bTag='t-slate';
+      if(st.key==='CP_D'){ bState='na'; bText='按升级通道'; bTag='t-slate'; }
+      else if(!known){ bState='unknown'; bText='待回填'; bTag='t-slate'; }
+      else if(doneH && doneL){
+        if(over!=null && over>0){ bState='late_done'; bText='超期完成（超 '+over+' 天）'; bTag='t-amber'; }
+        else if(over!=null){ bState='on_time'; bText='按时完成（第 '+used+' 天）'; bTag='t-green'; }
+        else { bState='done'; bText='已完成'; bTag='t-green'; }
+      }
+      else if(over!=null && over>0){ bState='overdue'; bText='超期未完成（超 '+over+' 天）'; bTag='t-red'; }
+      else if(over!=null){ bState='on_track'; bText='期限内（剩 '+(-over)+' 天）'; bTag='t-brand'; }
+      else { bState='running'; bText='积累中'; bTag='t-slate'; }
+      const hGap = (bd.h!=null && curH!=null)? Math.max(0, Math.round((bd.h-curH)*10)/10) : null;
+      const lGap = (bd.ldg!=null && curLdg!=null)? Math.max(0, bd.ldg-curLdg) : null;
+      p.build = { state:bState, text:bText, tag:bTag, name:bd.hName||'—', src:bd.src,
+        needH:bd.h, curH, needLdg:bd.ldg, curLdg, hGap, lGap, window:win, used, over };
+
       const rep = st.key==='CP_A1'?M.A1c.get(id) : st.key==='CP_A2'?M.A2c.get(id) : st.key==='CP_B'?M.Bc.get(id) : st.key==='CP_C'?M.Cc.get(id) : null;
       const flag=(v)=>{ const s=String(v||'').trim(); return (s==='是'||s==='已完成'||s==='已报备')?'是':(s==='否'?'否':(s||null)); };
       const dayNum=(v)=>{ const n=num(v); return (n!==null&&n>0&&n<2000)?n:null; };

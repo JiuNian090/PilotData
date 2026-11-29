@@ -992,7 +992,7 @@ function renderPipe(){
   const t=$("#pipe");
   t.innerHTML=`<thead><tr>
     <th>姓名</th><th>阶段</th><th>进入日</th><th>已用天数</th><th>内控线</th>
-    <th>起落缺口</th><th>近三月均</th><th>预计达标</th><th>报检状态</th><th>带飞教员</th>
+    <th>建经历</th><th>起落缺口</th><th>近三月均</th><th>预计达标</th><th>报检状态</th><th>带飞教员</th>
     <th>晋级进度</th><th>操作</th>
   </tr></thead>`;
   const tb=el("tbody");
@@ -1019,6 +1019,7 @@ function renderPipe(){
       <td class="src">${p.stageSince||"—"}</td>
       <td class="num-cell">${q.used??"—"}</td>
       <td><span class="tag ${ctlCls}">${ctlTxt}</span></td>
+      <td>${(p.build&&p.build.state!=="na")?'<span class="tag '+p.build.tag+'">'+p.build.text+'</span>'+(p.build.window?'<div class="src">窗口 '+p.build.window+' 天</div>':""):'<span class="src">—</span>'}</td>
       <td>${gapTxt}</td>
       <td class="num-cell">${q.avg??"—"}</td>
       <td class="src">${q.eta||"—"}</td>
@@ -1029,7 +1030,7 @@ function renderPipe(){
     tr.onclick=()=>openPerson(p.id||p.name);
     tb.appendChild(tr);
   });
-  if(!list.length) tb.appendChild(el("tr","",`<td colspan="12" class="empty">暂无</td>`));
+  if(!list.length) tb.appendChild(el("tr","",`<td colspan="13" class="empty">暂无</td>`));
   t.appendChild(tb);
   $("#pipe-count").textContent = `显示 ${list.length} / ${all.length} 人`;
   labelCells();
@@ -1294,6 +1295,22 @@ function openPerson(idOrName){
         </table>
         <div class="note">「待回填」表示表中该字段为空，不是不满足。补上数据后这一栏会自动变成判定结果。</div>
       </div>`:`<div class="block"><div class="note">此人当前阶段没有对应的监控表数据（学员、机长、教员阶段暂未纳入条件测算）。</div></div>`}
+
+      ${p.build && p.build.state!=="na"?`
+      <div class="block">
+        <h4>建经历判定</h4>
+        <div class="kv">
+          <div><div class="k">目标</div><div class="v">${p.build.name}</div></div>
+          <div><div class="k">时间窗口</div><div class="v">${p.build.window? p.build.window+" 天":"—"}</div></div>
+          <div><div class="k">已用天数</div><div class="v">${p.build.used??"—"}</div></div>
+          <div><div class="k">判定</div><div class="v"><span class="tag ${p.build.tag}">${p.build.text}</span></div></div>
+          <div><div class="k">当前小时</div><div class="v">${p.build.curH??"—"}${p.build.needH? " / "+p.build.needH+" h":""}</div></div>
+          <div><div class="k">当前起落</div><div class="v">${p.build.curLdg??"—"}${p.build.needLdg? " / "+p.build.needLdg+" 个":""}</div></div>
+          <div><div class="k">数据口径</div><div class="v">${p.build.src}</div></div>
+          <div><div class="k">剩余缺口</div><div class="v">${(p.build.hGap!=null&&p.build.hGap>0)? p.build.hGap+" h":""}${(p.build.lGap!=null&&p.build.lGap>0)? " "+p.build.lGap+" 个":""}${(p.build.hGap===0&&p.build.lGap===0)||(p.build.hGap===null&&p.build.lGap===null)?"—":""}</div></div>
+        </div>
+        <div class="note">判定规则：从进入本阶段算起，在时间窗口内把目标经历建满即为按时；超过窗口才算满记“超期完成”；超过窗口仍未建满记“超期未完成”。</div>
+      </div>`:""}
 
       ${p.pipe?`
       <div class="block">
