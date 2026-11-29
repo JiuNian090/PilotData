@@ -472,7 +472,12 @@ const gaps=[
 ];
 
 const out={
-  meta:{ today:TODAY.toISOString().slice(0,10), total:people.length, builtAt:new Date().toISOString() },
+  meta:(function(){
+    const now=new Date(); const z=x=>String(x).padStart(2,"0");
+    const updatedAt=now.getFullYear()+"-"+z(now.getMonth()+1)+"-"+z(now.getDate())+" "+z(now.getHours())+":"+z(now.getMinutes());
+    return { today:TODAY.toISOString().slice(0,10), total:people.length, builtAt:now.toISOString(),
+             updatedAt, updatedBy: process.env.USERNAME || "脚本" };
+  })(),
   people, alertsAll, stageCount, gaps, staleList,
   sheets:Object.keys(data).length
 };

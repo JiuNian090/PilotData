@@ -62,6 +62,9 @@ h1,h2,h3,h4{margin:0; letter-spacing:-.01em}
   box-shadow:0 8px 20px -12px rgba(0,0,0,.55)}
 .navi.on .b{background:rgba(0,91,170,.12); color:var(--cnblue)}
 .navi .b.hot{background:var(--cnred); color:#fff}
+  .ngroup{font-size:10.5px; letter-spacing:.14em; color:#fff; font-weight:700;
+    padding:14px 13px 6px; user-select:none; opacity:.92}
+  #nav .ngroup:first-child{padding-top:0}
 .sidefoot{margin-top:auto; padding:14px 20px 4px; font-size:11px; color:rgba(255,255,255,.62); line-height:1.9;
   border-top:1px solid rgba(255,255,255,.18)}
 .sidefoot b{color:#fff; font-weight:600}
@@ -349,7 +352,8 @@ footer{margin-top:40px; color:var(--muted); font-size:11.5px; line-height:1.9;
     </div>
     <nav id="nav"></nav>
     <div class="sidefoot">
-      <div>基准日 <b id="today"></b></div>
+      <div>数据更新 <b id="updatedAt"></b></div>
+      <div>更新人 <b id="updatedBy"></b></div>
       <div>在册 <b id="total"></b> 人</div>
       <div style="margin-top:6px;opacity:.75">表内数据 + 规则推算</div>
     </div>
@@ -362,7 +366,7 @@ footer{margin-top:40px; color:var(--muted); font-size:11.5px; line-height:1.9;
         <div class="sub" id="viewSub">预警与总体分布</div>
       </div>
       <div class="stamp">
-        <span class="pill">基准日 <b id="today2"></b></span>
+        <span class="pill">数据更新 <b id="updatedAt2"></b></span>
         <span class="pill">在册 <b id="total2"></b> 人</span>
         <span class="pill">数据源 <b>云端多维表格</b></span>
       </div>
@@ -610,9 +614,12 @@ function resetOverrides(){
 })();
 
 
-$("#today").textContent = D.meta.today;
+const _updAt = D.meta.updatedAt || D.meta.today;
+const _updBy = D.meta.updatedBy || "脚本";
+$("#updatedAt").textContent = _updAt;
 $("#total").textContent = D.meta.total;
-if($("#today2")) $("#today2").textContent = D.meta.today;
+if($("#updatedBy")) $("#updatedBy").textContent = _updBy;
+if($("#updatedAt2")) $("#updatedAt2").textContent = _updAt;
 if($("#total2")) $("#total2").textContent = D.meta.total;
 
 /* ---------- 工具 ---------- */
@@ -824,11 +831,9 @@ if(window.addEventListener) window.addEventListener("hashchange", route);
   const t=$("#upg");
   t.innerHTML='<thead><tr><th>姓名</th><th>当前等级</th><th>总经历 / 总起落</th><th>升级次数</th><th>上次升级检查</th><th>不通过原因</th><th>已补 / 还需补</th><th>模拟机 · 本场</th><th>左座建经历</th><th>下一步</th><th>晋级进度</th><th>操作</th></tr></thead>';
   const tb=el("tbody");
-  const list=pool.slice().sort((a,b)=>{
-    const ta=a.upg?(a.upg.times??0):-1, tbb=b.upg?(b.upg.times??0):-1;
-    if(ta!==tbb) return tbb-ta;
-    return STAGE_ORDER.indexOf(a.stage)-STAGE_ORDER.indexOf(b.stage);
-  });
+  const pv = x => { const r = progressOf(x).ratio; return r===null||r===undefined ? -1 : r; };
+  const list=pool.slice().sort((a,b)=>
+    pv(b)-pv(a) || STAGE_ORDER.indexOf(a.stage)-STAGE_ORDER.indexOf(b.stage) || a.name.localeCompare(b.name,"zh"));
   if(!list.length) tb.appendChild(el("tr","",'<td colspan="12" class="empty">暂无</td>'));
   list.forEach(p=>{
     const u=p.upg, s=p.seat;
@@ -889,8 +894,15 @@ const CAP_NEED = {
 };
 function renderCap(){
   const all = D.people.filter(p=>CAP_STAGES.includes(p.stage));
+  const pv = x => { const r = progressOf(x).ratio; return r===null||r===undefined ? -1 : r; };
   const list = (capStage ? all.filter(p=>p.stage===capStage) : all).slice()
-    .sort((a,b)=>STAGE_ORDER.indexOf(a.stage)-STAGE_ORDER.indexOf(b.stage) || a.name.localeCompare(b.name,"zh"));
+    .sort((a,b)=>{
+      if(!capStage){
+        const s = STAGE_ORDER.indexOf(a.stage)-STAGE_ORDER.indexOf(b.stage);
+        if(s) return s;
+      }
+      return pv(b)-pv(a) || a.name.localeCompare(b.name,"zh");
+    });
 
   const t=$("#cap");
   t.innerHTML='<thead><tr><th>姓名</th><th>当前等级</th><th>等级日期</th><th>下一级</th><th>关键门槛</th><th>关键期限</th><th>总经历（参考）</th><th>状态</th><th>晋级进度</th><th>操作</th></tr></thead>';
@@ -973,13 +985,9 @@ function renderCap(){
 let pipeStage = "";
 function renderPipe(){
   const all = D.people.filter(p=>p.pipe && ["CP_A1","CP_A2","CP_B","CP_C","CP_D"].includes(p.stage));
+  const pv = x => { const r = progressOf(x).ratio; return r===null||r===undefined ? -1 : r; };
   const list = (pipeStage? all.filter(p=>p.stage===pipeStage) : all).slice()
-    .sort((a,b)=>{
-      const oa=a.pipe.ctlLeft===null?1:0, ob=b.pipe.ctlLeft===null?1:0;
-      if(oa!==ob) return ob-oa;
-      if(a.pipe.ctlLeft!==null&&b.pipe.ctlLeft!==null&&a.pipe.ctlLeft!==b.pipe.ctlLeft) return a.pipe.ctlLeft-b.pipe.ctlLeft;
-      return STAGE_ORDER.indexOf(a.stage)-STAGE_ORDER.indexOf(b.stage);
-    });
+    .sort((a,b)=> pv(b)-pv(a) || STAGE_ORDER.indexOf(a.stage)-STAGE_ORDER.indexOf(b.stage) || a.name.localeCompare(b.name,"zh"));
 
   const t=$("#pipe");
   t.innerHTML=`<thead><tr>
