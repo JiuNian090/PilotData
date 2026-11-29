@@ -1,0 +1,92 @@
+# 飞行员资质台账
+
+一个**离线可用**的单页看板：把《人员资质总表》里的原始字段，算成阶段、缺口和到期预警，用一张网页给中队看。
+
+- 前端：`web/index.html`（无框架、无构建，双击即可打开）
+- 数据：`data/build/data.js`（由脚本生成，**不入库**）
+- 代码：`tools/` 下的 Node / PowerShell 脚本
+- 数据与网页彻底分离：`data/` 整个目录被 `.gitignore` 忽略，克隆仓库不会带上任何人员信息
+
+---
+
+## 目录结构
+
+```
+SZXPilotData/
+├─ web/                       前端（可提交、可公开）
+│  ├─ index.html              页面骨架
+│  └─ assets/
+│     ├─ app.css              全部样式
+│     └─ app.js               全部逻辑（读 ../data/build/data.js）
+├─ tools/                     生成数据的代码（可提交）
+│  ├─ 更新台账.ps1            一键更新：拉云端 → 合并 → 算 → 出 data.js
+│  ├─ pull-cloud.ps1          从金山文档多维表格拉全部分页
+│  ├─ build-dump.js           合并分页 → dump.json
+│  ├─ parse.js                本地 xlsx → 解包解析
+│  ├─ gen.js                  算阶段/缺口/预警 → data.js
+│  ├─ make-master.js          生成《人员资质总表.xlsx》
+│  ├─ make-collect.js         生成《数据补录表.xlsx》
+│  └─ hooks/pre-commit        提交前拦截 data/ 与表格文件
+├─ data/                      ❗全部忽略，不进 Git
+│  ├─ raw/                    原始 xlsx
+│  ├─ work/                   中间产物（dump.json、云端分页、解包目录）
+│  ├─ build/data.js           前端读取的成品
+│  └─ README.md               目录说明（唯一保留在 Git 里的文件）
+├─ docs/                      文档（可提交）
+│  ├─ 台账使用说明.md         各视图的口径与字段说明
+│  ├─ 《飞行技术管理手册》 R08-28 正文.pdf   判定依据
+│  └─ 原型/index.html         早期原型（仅留档）
+└─ README.md
+```
+
+## 数据怎么流到页面
+
+```
+金山文档多维表格 ──pull-cloud.ps1──▶ data/work/cloud/*.json ──build-dump.js──▶ data/work/dump.json
+本地 xlsx ──parse.js──▶ data/work/unz/ + dump.json
+                                          └──gen.js──▶ data/build/data.js ──▶ web/index.html
+```
+
+## 日常使用
+
+**看台账**：双击 `web/index.html`（Chrome / Edge）。
+
+**更新数据**（在仓库根目录）：
+
+```powershell
+# 从云端多维表格拉取（默认）
+powershell -ExecutionPolicy Bypass -File .\tools\更新台账.ps1
+
+# 用本地导出的 xlsx
+powershell -ExecutionPolicy Bypass -File .\tools\更新台账.ps1 -Local -Xlsx "D:\导出.xlsx"
+```
+
+跑完后刷新页面即可，页脚会显示新的更新时间与更新人。
+
+## 发布到 GitHub 之前
+
+数据安全靠三层，任何一层单独都够用：
+
+1. **`.gitignore`**：`data/**` 整目录忽略，外加 `*.xlsx / *.xls / *.csv / *.dbt / ~$*` 兜底——文件改名也进不来。
+2. **提交前钩子**：`tools/hooks/pre-commit` 会扫描暂存区，发现 `data/` 或表格文件就中止提交。
+3. **人工自查**（每次 push 前 10 秒）：
+
+```powershell
+git ls-files | Select-String -Pattern '\.(xlsx|xls|csv|dbt)$|^data/'
+# 输出为空 = 干净
+```
+
+启用钩子（一次性，每个克隆都要做一遍）：
+
+```powershell
+git config core.hooksPath tools/hooks
+```
+
+> 钩子只管“本机提交”。如果哪天换了电脑或用了图形客户端，请把上面的 `git ls-files` 自查当作最后一道闸。
+
+## 一些约定
+
+- 页面只读 `data/build/data.js`；**不要手改**这个文件，它每次更新都会被覆盖。
+- 判定规则写在 `tools/gen.js`，改动后跑一遍更新脚本，页面会自动跟着变。
+- 页面上的“晋级 / 确认晋级”只是本页演示，写在浏览器 localStorage 里，不写回表格。
+- `docs/台账使用说明.md` 里是各视图的口径说明，改字段前先对一遍。

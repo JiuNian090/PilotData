@@ -1,5 +1,5 @@
 const fs=require('fs');
-const raw=JSON.parse(fs.readFileSync(require('path').join(__dirname,'..','_work','dump.json'),'utf8'));
+const raw=JSON.parse(fs.readFileSync(require('path').join(__dirname,'..','data','work','dump.json'),'utf8'));
 const {data}=raw;
 
 /* ---------- 基础工具 ---------- */
@@ -546,7 +546,7 @@ const out={
   people, alertsAll, stageCount, gaps, staleList,
   sheets:Object.keys(data).length
 };
-fs.writeFileSync(require('path').join(__dirname,'..','data.js'),
+fs.writeFileSync(require('path').join(__dirname,'..','data','build','data.js'),
   'window.DATA = ' + JSON.stringify(out) + ';', 'utf8');
 console.log('people', people.length, 'alerts', alertsAll.length);
 console.log(stageCount);

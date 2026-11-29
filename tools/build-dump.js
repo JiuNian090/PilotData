@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const work = path.join(__dirname, '..', '_work');
+const work = path.join(__dirname, '..', 'data', 'work');
 const cloudDir = path.join(work, 'cloud');
 const schema = JSON.parse(fs.readFileSync(path.join(work, 'schema.json'), 'utf8'));
 const sheets = schema.data.detail.sheets;
@@ -59,4 +59,4 @@ for (const s of sheets){
 }
 
 fs.writeFileSync(path.join(work, 'dump.json'), JSON.stringify(out, null, 1), 'utf8');
-console.log(`合并完成：${sheets.length} 张表，${totalRec} 条记录 -> _work/dump.json`);
+console.log(`合并完成：${sheets.length} 张表，${totalRec} 条记录 -> data/work/dump.json`);

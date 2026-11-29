@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
-const dumpPath = path.join(ROOT, '_work', 'dump.json');
+const dumpPath = path.join(ROOT, 'data', 'work', 'dump.json');
 const dump = JSON.parse(fs.readFileSync(dumpPath, 'utf8'));
 
 /* ---------- 读现有人事数据 ---------- */
@@ -245,6 +245,6 @@ ${workbookRels}
 ];
 
 const out = zipStore(files);
-fs.writeFileSync(path.join(ROOT, '数据补录表.xlsx'), out);
+fs.writeFileSync(path.join(ROOT, 'data', 'raw', '数据补录表.xlsx'), out);
 console.log('生成：数据补录表.xlsx', out.length, 'bytes');
 console.log('表：', SHEETS.map(s=>s.name+'('+((s.rows||[]).length)+')').join(' | '));

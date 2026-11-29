@@ -1,0 +1,22 @@
+#!/bin/sh
+# 提交前闸门：人员数据与表格文件不得进入 Git
+# 启用方式（每个克隆一次）：git config core.hooksPath tools/hooks
+# 临时跳过（不推荐）：git commit --no-verify
+
+blocked=$(git diff --cached --name-only --diff-filter=ACMR \
+  | grep -E '(^|/)data/|\.(xlsx|xls|csv|dbt)$|(^|/)~\$' \
+  | grep -v '^data/README\.md$')
+
+if [ -n "$blocked" ]; then
+  echo "" >&2
+  echo "  ✗ 提交被拦截：下列文件属于人员数据，不能进 Git" >&2
+  echo "$blocked" | sed 's/^/      /' >&2
+  echo "" >&2
+  echo "  撤回暂存（文件保留在磁盘）：" >&2
+  echo "      git restore --staged <文件>" >&2
+  echo "  已跟踪的老文件改为不再跟踪：" >&2
+  echo "      git rm --cached <文件>" >&2
+  echo "" >&2
+  exit 1
+fi
+exit 0

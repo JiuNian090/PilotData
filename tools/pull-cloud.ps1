@@ -4,9 +4,9 @@ param(
 )
 # 从云端多维表格拉取全部数据表的记录，落成 raw 分页文件
 $ErrorActionPreference = "Stop"
-$root = Split-Path -Parent $MyInvocation.MyCommand.Path
-$proj = Split-Path -Parent $root
-if ([string]::IsNullOrWhiteSpace($WorkDir)) { $WorkDir = Join-Path $proj "_work" }
+$root = Split-Path -Parent $MyInvocation.MyCommand.Path   # <repo>\tools
+$proj = Split-Path -Parent $root                          # <repo>
+if ([string]::IsNullOrWhiteSpace($WorkDir)) { $WorkDir = Join-Path $proj "data\work" }
 $exe = Join-Path $env:LOCALAPPDATA "dbsheet-cli\dbsheet-cli.exe"
 if (-not (Test-Path -LiteralPath $exe)) {
   $exe = "C:\Users\Jiunian\AppData\Local\dbsheet-cli\dbsheet-cli.exe"

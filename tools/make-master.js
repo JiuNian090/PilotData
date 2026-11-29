@@ -4,7 +4,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 
 /* ---------- 现有数据 ---------- */
-const dump = JSON.parse(fs.readFileSync(path.join(ROOT, '_work', 'dump.json'), 'utf8'));
+const dump = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'work', 'dump.json'), 'utf8'));
 function table(name){
   const rows = dump.data[name] || [];
   const head = (rows[0] || []).map(x => (x || '').trim());
@@ -45,7 +45,7 @@ ZD.forEach(r=>{ const n=String(r['姓名']||'').trim(), l=String(r['教员等级
 /* ---------- 计算视图（从 data.js 读现成的判定结果） ---------- */
 let DATA = null;
 try{
-  const src = fs.readFileSync(path.join(ROOT, 'data.js'), 'utf8').replace(/^window\.DATA\s*=\s*/, '').replace(/;\s*$/, '');
+  const src = fs.readFileSync(path.join(ROOT, 'data', 'build', 'data.js'), 'utf8').replace(/^window\.DATA\s*=\s*/, '').replace(/;\s*$/, '');
   DATA = JSON.parse(src);
 }catch(e){ console.error('读取 data.js 失败，系统视图留空', e.message); }
 
@@ -248,6 +248,6 @@ ${SHEETS.map((s,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlfo
 ];
 
 const out=zipStore(files);
-fs.writeFileSync(path.join(ROOT,'人员资质总表.xlsx'),out);
+fs.writeFileSync(path.join(ROOT,'data','raw','人员资质总表.xlsx'),out);
 console.log('生成 人员资质总表.xlsx', out.length,'bytes');
 console.log('表:',SHEETS.map(s=>s.name+'('+(s.rows?s.rows.length:0)+')').join(' | '));

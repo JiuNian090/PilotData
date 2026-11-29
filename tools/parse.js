@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const W = require('path').join(__dirname,'..','_work','unz');
+const W = require('path').join(__dirname,'..','data','work','unz');
 
 function readF(p){ return fs.readFileSync(path.join(W, p), 'utf8'); }
 function decodeEntities(s){
@@ -87,6 +87,6 @@ sheets.forEach(s=>{
     if(s.file) out[s.name] = readSheet(s.file);
   }catch(e){ out[s.name] = {error: String(e)}; }
 });
-fs.writeFileSync(require('path').join(__dirname,'..','_work','dump.json'), JSON.stringify({sheets, data: out}, null, 1), 'utf8');
+fs.writeFileSync(require('path').join(__dirname,'..','data','work','dump.json'), JSON.stringify({sheets, data: out}, null, 1), 'utf8');
 console.log('sheets:', sheets.map(s=>s.name).join(' | '));
 

@@ -1,552 +1,10 @@
-<!doctype html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>飞行员资质台账</title>
-<style>
-:root{
-  --bg:#f4f7fa;
-  --card:#ffffff;
-  --ink:#0f1f2e;
-  --ink2:#33475b;
-  --muted:#77899c;
-  --line:#e5ebf2;
-  --line2:#eef2f7;
-  --brand:#0b5cab;
-  --brand2:#2f86d8;
-  --brand-soft:#eaf2fb;
-  --red:#cf3b32; --red-soft:#fdeceb;
-  --amber:#b97600; --amber-soft:#fdf3e0;
-  --yellow:#9c7c00; --yellow-soft:#fdf8e3;
-  --green:#1b7a49; --green-soft:#e9f6ee;
-  --slate:#5a6d80;
-  --sh1:0 1px 2px rgba(15,31,46,.04);
-  --sh2:0 10px 30px -16px rgba(15,31,46,.28);
-  --r:14px;
-  --cnblue:#005baa;
-  --cnblue2:#0078cf;
-  --cnred:#e4002b;
-}
-*{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0; background:var(--bg); color:var(--ink);
-  font-family:"PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
-  font-size:14px; line-height:1.62; -webkit-font-smoothing:antialiased;
-  font-variant-numeric:tabular-nums}
-a{color:var(--brand); text-decoration:none}
-h1,h2,h3,h4{margin:0; letter-spacing:-.01em}
-
-/* ---------- 外壳 ---------- */
-.app{display:grid; grid-template-columns:216px minmax(0,1fr); min-height:100vh; align-items:start}
-.side{position:sticky; top:0; height:100vh; display:flex; flex-direction:column;
-  background:linear-gradient(180deg,#0a6cbb 0%,#00538e 100%); padding:20px 0 14px;
-  box-shadow:inset -1px 0 0 rgba(255,255,255,.08)}
-.brand{padding:0 20px 18px; color:#fff; display:flex; align-items:flex-start; gap:10px}
-.brand .mark{width:30px; height:30px; border-radius:9px; flex:0 0 auto;
-  background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.34);
-  display:grid; place-items:center; font-size:13px; font-weight:700; color:#fff}
-.brand .txt{font-size:15px; font-weight:700; line-height:1.35; letter-spacing:.2px}
-.brand .txt span{display:block; font-size:11.5px; color:rgba(255,255,255,.72); font-weight:400; letter-spacing:.4px; margin-top:3px}
-
-#nav{display:flex; flex-direction:column; gap:3px; padding:0 12px; overflow:auto}
-.navi{display:flex; align-items:center; gap:9px; padding:9px 11px; border-radius:9px; color:rgba(255,255,255,.84);
-  font-size:13.5px; cursor:pointer; border:1px solid transparent; background:none; text-align:left;
-  width:100%; font-family:inherit; transition:background .15s,color .15s}
-.navi .ic{width:17px; height:17px; flex:0 0 auto; opacity:.85}
-.navi .tx{flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-.navi .b{font-size:11px; background:rgba(255,255,255,.18); padding:1px 7px; border-radius:999px; color:#fff}
-.navi:hover{background:rgba(255,255,255,.14); color:#fff}
-.navi:hover .ic{opacity:1}
-.navi.on{background:#fff; color:var(--cnblue); font-weight:600;
-  box-shadow:0 8px 20px -12px rgba(0,0,0,.55)}
-.navi.on .b{background:rgba(0,91,170,.12); color:var(--cnblue)}
-.navi .b.hot{background:var(--cnred); color:#fff}
-  .ngroup{font-size:10.5px; letter-spacing:.14em; color:#fff; font-weight:700;
-    padding:14px 13px 6px; user-select:none; opacity:.92}
-  #nav .ngroup:first-child{padding-top:0}
-.sidefoot{margin-top:auto; padding:14px 20px 4px; font-size:11px; color:rgba(255,255,255,.62); line-height:1.9;
-  border-top:1px solid rgba(255,255,255,.18)}
-.sidefoot b{color:#fff; font-weight:600}
-.sidefoot .stat{display:flex; align-items:center; gap:6px}
-.sidefoot .dot{width:6px; height:6px; border-radius:50%; background:#35c07a; box-shadow:0 0 0 3px rgba(53,192,122,.16)}
-
-.main{padding:0 30px 64px; max-width:1200px; min-width:0}
-.topbar{position:sticky; top:0; z-index:12; padding:22px 0 14px; display:flex; justify-content:space-between;
-  gap:18px; flex-wrap:wrap; align-items:flex-end;
-  background:linear-gradient(180deg,rgba(244,247,250,.98) 62%,rgba(244,247,250,0)); backdrop-filter:blur(8px)}
-.topbar h1{font-size:22px; font-weight:700}
-.topbar .sub{color:var(--muted); font-size:13px; margin-top:3px}
-.stamp{display:flex; gap:8px; flex-wrap:wrap; align-items:center}
-.pill{display:inline-flex; align-items:center; gap:6px; padding:4px 11px; border-radius:999px;
-  font-size:12px; border:1px solid var(--line); background:#fff; color:var(--slate); box-shadow:var(--sh1)}
-.pill b{color:var(--ink); font-weight:600}
-
-.view{display:none; animation:fade .22s ease}
-.view.on{display:block}
-@keyframes fade{from{opacity:0; transform:translateY(4px)} to{opacity:1; transform:none}}
-
-/* ---------- 区块标题 ---------- */
-.sechead{display:flex; align-items:baseline; gap:10px; margin:30px 0 12px; flex-wrap:wrap}
-.sechead h2{font-size:15.5px; font-weight:700; position:relative; padding-left:11px}
-.sechead h2::before{content:""; position:absolute; left:0; top:3px; bottom:3px; width:3px;
-  border-radius:2px; background:linear-gradient(180deg,var(--brand2),var(--brand))}
-.sechead .hint{color:var(--muted); font-size:12.5px}
-.view > .sechead:first-child, .view > .pipebar:first-child ~ .sechead{margin-top:8px}
-
-/* ---------- KPI ---------- */
-.kpis{display:grid; grid-template-columns:repeat(5,1fr); gap:12px; margin-top:6px}
-.kpi{background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:14px 15px;
-  display:flex; gap:12px; align-items:flex-start; box-shadow:var(--sh1); position:relative; overflow:hidden;
-  transition:transform .16s ease, box-shadow .16s ease}
-.kpi:hover{transform:translateY(-1px); box-shadow:var(--sh2)}
-.kpi .ico{width:34px; height:34px; border-radius:10px; flex:0 0 auto; display:grid; place-items:center;
-  background:var(--brand-soft); color:var(--brand)}
-.kpi .ico svg{width:17px; height:17px}
-.kpi .body{min-width:0}
-.kpi .lab{font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-.kpi .num{font-size:27px; font-weight:700; line-height:1.2; letter-spacing:-.02em; margin-top:1px}
-.kpi .note{font-size:11.5px; color:var(--muted); margin-top:1px}
-.kpi.k-red .ico{background:var(--red-soft); color:var(--red)}
-.kpi.k-amber .ico{background:var(--amber-soft); color:var(--amber)}
-.kpi.k-green .ico{background:var(--green-soft); color:var(--green)}
-.kpi.k-brand .ico{background:var(--brand-soft); color:var(--brand)}
-.kpi.k-slate .ico{background:#eef2f7; color:var(--slate)}
-
-/* ---------- 快捷入口 ---------- */
-.quick{display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-top:12px}
-.qcard{background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:14px 16px;
-  cursor:pointer; box-shadow:var(--sh1); transition:transform .16s, box-shadow .16s, border-color .16s;
-  display:flex; flex-direction:column; gap:2px}
-.qcard:hover{transform:translateY(-2px); box-shadow:var(--sh2); border-color:#cfe0f2}
-.qcard .qt{font-size:13px; font-weight:700; display:flex; align-items:center; gap:7px}
-.qcard .qt svg{width:15px; height:15px; color:var(--brand)}
-.qcard .qv{font-size:22px; font-weight:700; line-height:1.3; margin-top:4px}
-.qcard .qs{font-size:11.5px; color:var(--muted)}
-
-/* ---------- 预警 ---------- */
-.alertgrid{display:grid; grid-template-columns:repeat(3,1fr); gap:12px}
-.acol{background:var(--card); border:1px solid var(--line); border-radius:var(--r); overflow:hidden;
-  display:flex; flex-direction:column; box-shadow:var(--sh1)}
-.acol .head{padding:11px 15px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between;
-  align-items:center; font-weight:600; font-size:12.5px; letter-spacing:.2px}
-.acol .head .n{font-variant-numeric:tabular-nums; font-weight:700}
-.acol .body{padding:4px 0; max-height:380px; overflow:auto}
-.a-item{padding:10px 15px 11px; border-bottom:1px solid var(--line2); cursor:pointer; position:relative;
-  transition:background .14s}
-.a-item:last-child{border-bottom:none}
-.a-item:hover{background:#f8fbfe}
-.a-item::before{content:""; position:absolute; left:0; top:12px; bottom:12px; width:3px; border-radius:0 2px 2px 0; background:transparent}
-.a-item.a-red::before{background:var(--red)}
-.a-item.a-amber::before{background:var(--amber)}
-.a-item.a-yellow::before{background:var(--yellow)}
-.a-item .l1{display:flex; justify-content:space-between; gap:10px; align-items:baseline}
-.a-item .who{font-weight:600; font-size:13.5px}
-.a-item .days{font-size:11.5px; white-space:nowrap; padding:1px 7px; border-radius:999px; background:#f1f5f9; color:var(--slate)}
-.a-item.a-red .days{background:var(--red-soft); color:var(--red)}
-.a-item.a-amber .days{background:var(--amber-soft); color:var(--amber)}
-.a-item.a-yellow .days{background:var(--yellow-soft); color:var(--yellow)}
-.a-item .l2{font-size:12.5px; color:var(--ink2); margin-top:2px}
-.a-item .act{font-size:12px; color:var(--brand); margin-top:3px; padding-left:12px; position:relative}
-.a-item .act::before{content:"→"; position:absolute; left:0; opacity:.6}
-.c-red .head{background:linear-gradient(180deg,#fdeeed,#fbe6e4); color:var(--red)}
-.c-amber .head{background:linear-gradient(180deg,#fdf5e6,#fdefd8); color:var(--amber)}
-.c-yellow .head{background:linear-gradient(180deg,#fdf9e6,#fdf6d9); color:var(--yellow)}
-.empty{padding:26px 15px; color:var(--muted); font-size:13px; text-align:center}
-
-/* ---------- 卡片与表格 ---------- */
-.card{background:var(--card); border:1px solid var(--line); border-radius:var(--r); overflow:auto;
-  box-shadow:var(--sh1)}
-table{width:100%; border-collapse:separate; border-spacing:0}
-th,td{padding:10px 13px; text-align:left; font-size:13px; vertical-align:middle; border-bottom:1px solid var(--line2)}
-th{background:#f8fafc; color:var(--muted); font-weight:600; font-size:11.5px; white-space:nowrap;
-  letter-spacing:.03em; position:sticky; top:0; z-index:2; backdrop-filter:blur(4px);
-  border-bottom:1px solid var(--line)}
-tbody tr:last-child td{border-bottom:none}
-tbody tr.click{cursor:pointer; transition:background .12s}
-tbody tr.click:hover{background:#f8fbfe}
-tbody tr.click:hover td:first-child{box-shadow:inset 3px 0 0 var(--brand2)}
-.num-cell{font-variant-numeric:tabular-nums}
-.src{font-size:11.5px; color:var(--muted); font-weight:400}
-td b{font-weight:600}
-
-.tag{display:inline-block; padding:2px 9px; border-radius:999px; font-size:11.5px; font-weight:600;
-  white-space:nowrap; line-height:1.6}
-.t-red{background:var(--red-soft); color:var(--red)}
-.t-amber{background:var(--amber-soft); color:var(--amber)}
-.t-yellow{background:var(--yellow-soft); color:var(--yellow)}
-.t-green{background:var(--green-soft); color:var(--green)}
-.t-brand{background:var(--brand-soft); color:var(--brand)}
-.t-slate{background:#eef2f7; color:var(--slate)}
-
-.bar{width:82px; height:6px; border-radius:3px; background:#eef2f7; overflow:hidden; display:inline-block;
-  vertical-align:middle}
-.bar > i{display:block; height:100%; background:linear-gradient(90deg,var(--brand2),var(--brand)); border-radius:3px}
-.bar.warn > i{background:linear-gradient(90deg,#e0a33a,#b97600)}
-.bar.full > i{background:linear-gradient(90deg,#35a86a,#1b7a49)}
-.bar-txt{font-size:11.5px; color:var(--muted); margin-left:7px}
-
-/* ---------- 阶段卡 ---------- */
-.pipebar{display:grid; grid-template-columns:repeat(6,1fr); gap:10px}
-.pchip{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:11px 13px;
-  box-shadow:var(--sh1); transition:transform .16s, box-shadow .16s}
-.pchip:hover{transform:translateY(-1px); box-shadow:var(--sh2)}
-.pchip .n{font-size:11.5px; color:var(--muted)}
-.pchip .v{font-size:21px; font-weight:700; line-height:1.28; letter-spacing:-.02em}
-.pchip .s{font-size:11px; color:var(--muted)}
-.pchip.hot{border-color:#f2cfcb; background:linear-gradient(180deg,#fffafa,#fff)}
-
-/* ---------- 筛选 ---------- */
-.filters{display:flex; gap:8px; flex-wrap:wrap; padding:12px 15px; border-bottom:1px solid var(--line);
-  background:#fbfdff; align-items:center; position:sticky; top:0; z-index:3}
-select,input[type=search]{font:inherit; font-size:12.5px; padding:6px 10px; border:1px solid var(--line);
-  border-radius:9px; background:#fff; color:var(--ink); box-shadow:var(--sh1); outline:none;
-  transition:border-color .15s, box-shadow .15s}
-select:focus,input[type=search]:focus{border-color:var(--brand2); box-shadow:0 0 0 3px rgba(47,134,216,.12)}
-.filters .sp{flex:1}
-.count{font-size:12px; color:var(--muted)}
-.segbtn{font:inherit; font-size:12.5px; padding:5px 12px; border:1px solid var(--line); background:#fff;
-  color:var(--slate); border-radius:999px; cursor:pointer; transition:all .14s; box-shadow:var(--sh1)}
-.segbtn:hover{border-color:#cfe0f2; color:var(--brand)}
-.segbtn.on{background:var(--brand); border-color:var(--brand); color:#fff; box-shadow:0 4px 12px -6px rgba(11,92,171,.8)}
-
-/* ---------- 分布 ---------- */
-.distrow{display:grid; grid-template-columns:176px 1fr 54px; gap:14px; align-items:center;
-  padding:8px 18px; border-bottom:1px solid var(--line2)}
-.distrow:last-child{border-bottom:none}
-.distrow .name{font-size:13px; color:var(--ink2)}
-.distbar{height:16px; border-radius:5px; background:#f2f6fa; position:relative; overflow:hidden}
-.distbar i{position:absolute; left:0; top:0; bottom:0; border-radius:5px;
-  background:linear-gradient(90deg,#4c9ae0,#0b5cab); transition:width .4s ease}
-.distrow .cnt{text-align:right; font-size:12px; color:var(--muted)}
-
-/* ---------- 数据体检 ---------- */
-.gaprow{display:grid; grid-template-columns:236px 104px 1fr; gap:16px; padding:14px 18px;
-  border-bottom:1px solid var(--line2); align-items:baseline}
-.gaprow:last-child{border-bottom:none}
-.gaprow .gname{font-weight:600; font-size:13px}
-.gaprow .gval{font-variant-numeric:tabular-nums}
-.gaprow .gwhy{color:var(--muted); font-size:12.5px; line-height:1.7}
-
-/* ---------- 弹层 ---------- */
-#modal{position:fixed; inset:0; background:rgba(12,26,40,.46); display:none; z-index:60; overflow:auto;
-  padding:44px 18px; backdrop-filter:blur(3px)}
-#modal.on{display:block; animation:fade .18s ease}
-.sheet{max-width:920px; margin:0 auto; background:#fff; border-radius:16px; overflow:hidden;
-  box-shadow:0 28px 80px -20px rgba(12,30,48,.45)}
-.sheet .top{padding:18px 24px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between;
-  align-items:flex-start; gap:16px; position:sticky; top:0; background:#fff; z-index:2}
-.sheet .top h3{font-size:18px; display:flex; align-items:center; gap:9px}
-.sheet .top .meta{color:var(--muted); font-size:12.5px; margin-top:4px}
-.x{border:none; background:#eef2f7; color:var(--slate); width:30px; height:30px; border-radius:50%;
-  cursor:pointer; font-size:14px; line-height:1; transition:background .15s}
-.x:hover{background:#e2e9f1}
-.sheet .in{padding:8px 24px 28px}
-.block{margin-top:20px}
-.block h4{font-size:13px; font-weight:700; margin-bottom:9px; padding-left:9px; position:relative}
-.block h4::before{content:""; position:absolute; left:0; top:4px; bottom:4px; width:3px; border-radius:2px;
-  background:var(--brand2); opacity:.8}
-.kv{display:grid; grid-template-columns:repeat(4,1fr); gap:12px 18px}
-.kv .k{color:var(--muted); font-size:11.5px}
-.kv .v{font-weight:600; font-size:13px}
-.note{font-size:12px; color:var(--muted); margin-top:9px; line-height:1.75}
-
-footer{margin-top:40px; color:var(--muted); font-size:11.5px; line-height:1.9;
-  border-top:1px solid var(--line); padding-top:16px}
-
-/* ---------- 手机 ---------- */
-@media (max-width:1100px){
-  .kpis{grid-template-columns:repeat(3,1fr)}
-  .quick{grid-template-columns:repeat(2,1fr)}
-  .pipebar{grid-template-columns:repeat(3,1fr)}
-}
-@media (max-width:900px){
-  .app{grid-template-columns:1fr}
-  .side{position:fixed; left:0; right:0; bottom:0; top:auto; height:auto; z-index:50;
-    padding:5px 0 calc(5px + env(safe-area-inset-bottom)); background:linear-gradient(180deg,#0a6cbb,#00538e);
-    border-top:1px solid rgba(255,255,255,.16)}
-  .brand,.sidefoot{display:none}
-  #nav{flex-direction:row; overflow-x:auto; padding:2px 6px; gap:4px; width:100%;
-    -ms-overflow-style:none; scrollbar-width:none}
-  #nav::-webkit-scrollbar{display:none}
-  .ngroup{display:none}
-  .navi{flex-direction:column; align-items:center; gap:2px; font-size:10px; padding:6px 8px;
-    white-space:nowrap; min-width:56px; line-height:1.25; border-radius:10px}
-  .navi .ic{width:18px; height:18px}
-  .navi .b{font-size:9px; padding:0 5px; border-radius:999px}
-  .navi .tx{font-size:10px}
-  .main{padding:0 14px 92px; max-width:none}
-  .topbar{padding:14px 0 8px; align-items:flex-start}
-  .topbar h1{font-size:18px}
-  .topbar .sub{font-size:12px}
-  .topbar .stamp{display:none}
-  .kpis{grid-template-columns:repeat(2,1fr)}
-  .kpi{padding:12px}
-  .kpi .num{font-size:23px}
-  .quick{grid-template-columns:repeat(2,1fr)}
-  .pipebar{grid-template-columns:repeat(2,1fr)}
-  .alertgrid{grid-template-columns:1fr}
-  .sechead{margin:22px 0 10px}
-  .gaprow{grid-template-columns:1fr; gap:4px}
-  .kv{grid-template-columns:repeat(2,1fr)}
-}
-@media (max-width:760px){
-  .card table thead{display:none}
-  .card table, .card tbody, .card tr, .card td{display:block; width:auto}
-  .card table{border-spacing:0}
-  .card tbody tr{border:1px solid var(--line); border-radius:12px; margin:10px; padding:9px 13px;
-    background:#fff; box-shadow:var(--sh1)}
-  .card tbody tr:last-child{margin-bottom:10px}
-  .card tbody tr:hover{background:#fff}
-  .card tbody tr:hover td:first-child{box-shadow:none}
-  .card td{border:none; padding:3px 0; display:flex; justify-content:space-between; align-items:baseline;
-    gap:10px; font-size:12.5px}
-  .card td::before{content:attr(data-label); color:var(--muted); font-size:11.5px; flex:0 0 78px; text-align:left}
-  .card td:first-child{font-size:15px; border-bottom:1px dashed var(--line2); padding-bottom:6px;
-    margin-bottom:5px; display:block}
-  .card td:first-child::before{display:none}
-  .card td.empty,.card td[colspan]{display:block; text-align:center}
-  .card td.empty::before,.card td[colspan]::before{display:none}
-  .distrow{grid-template-columns:112px 1fr 40px; gap:8px; padding:7px 14px}
-  .distrow .name{font-size:12px}
-  .filters{padding:10px 12px}
-  #modal{padding:14px 8px}
-  .sheet .top{padding:14px 16px}
-  .sheet .in{padding:6px 16px 22px}
-  .block h4{font-size:12.5px}
-}
-
-
-  .advbtn{font:inherit; font-size:11.5px; padding:3px 11px; border-radius:999px; border:1px solid var(--line);
-    background:#f6f9fc; color:var(--muted); cursor:not-allowed; white-space:nowrap}
-  .advbtn.on{background:linear-gradient(135deg,var(--brand2),var(--brand)); border-color:transparent; color:#fff;
-    cursor:pointer; box-shadow:0 4px 12px -6px rgba(11,92,171,.9)}
-  .advbtn.on:hover{filter:brightness(1.06)}
-  .demobar{display:none; margin:10px 0 0; padding:9px 14px; border-radius:10px; font-size:12.5px;
-    background:#fff8e6; border:1px solid #f3e2b8; color:#8a6400; align-items:center; gap:12px; flex-wrap:wrap}
-  .demobar.on{display:flex}
-  .demobar button{font:inherit; font-size:12px; padding:3px 10px; border-radius:999px; border:1px solid #e3cf9c;
-    background:#fff; color:#8a6400; cursor:pointer}
-
-  .chain{display:flex; align-items:stretch; gap:8px; overflow-x:auto; padding-bottom:4px}
-  .cnode{flex:1 1 0; min-width:208px; background:var(--card); border:1px solid var(--line);
-    border-radius:var(--r); padding:13px 15px; box-shadow:var(--sh1); display:flex; flex-direction:column; gap:8px}
-  .cnode .ch{display:flex; align-items:baseline; justify-content:space-between; gap:8px}
-  .cnode .cn{font-size:13.5px; font-weight:700}
-  .cnode .cb{font-size:11px; color:var(--muted); white-space:nowrap}
-  .cnode .cl{margin:0; padding-left:15px; font-size:12px; color:var(--ink2); line-height:1.75}
-  .cnode .cl li{margin-bottom:1px}
-  .cnode .cf{font-size:10.5px; color:var(--muted); margin-top:auto; padding-top:4px; border-top:1px dashed var(--line2)}
-  .carrow{display:flex; align-items:center; color:#c3d2e0; font-size:15px; flex:0 0 auto}
-  @media (max-width:900px){
-    .chain{flex-direction:column}
-    .carrow{align-self:center; transform:rotate(90deg)}
-  }
-#mnav{display:none}
-#moreSheet{position:fixed; inset:0; z-index:120; display:none}
-#moreSheet.on{display:block}
-#moreSheet .msmask{position:absolute; inset:0; background:rgba(9,26,42,.45)}
-#moreSheet .msp{position:absolute; left:0; right:0; bottom:0; background:#fff; border-radius:18px 18px 0 0;
-  padding:14px 14px calc(16px + env(safe-area-inset-bottom)); box-shadow:0 -14px 44px -18px rgba(9,26,42,.55);
-  animation:msUp .22s ease}
-@keyframes msUp{from{transform:translateY(18px);opacity:.6}to{transform:translateY(0);opacity:1}}
-#moreSheet .msh{font-size:13px; font-weight:700; color:var(--ink2); padding:2px 6px 10px}
-#moreSheet .msi{display:flex; align-items:center; gap:12px; width:100%; padding:12px 12px; border:none;
-  background:#f7fafd; border-radius:12px; margin-bottom:8px; font:inherit; text-align:left; cursor:pointer}
-#moreSheet .msi:active{background:#eef4fb}
-#moreSheet .msi .ic{width:34px; height:34px; border-radius:10px; background:var(--brand-soft);
-  color:var(--brand); display:grid; place-items:center; flex:0 0 auto}
-#moreSheet .msi .ic svg{width:17px; height:17px}
-#moreSheet .msi .mt{display:flex; flex-direction:column; gap:2px; min-width:0}
-#moreSheet .msi .mt b{font-size:13.5px; color:var(--ink)}
-#moreSheet .msi .mt i{font-size:11px; color:var(--muted); font-style:normal; overflow:hidden;
-  text-overflow:ellipsis; white-space:nowrap}
-#moreSheet .msi .mc{margin-left:auto; font-size:11px; font-weight:700; color:var(--brand);
-  background:var(--brand-soft); padding:2px 8px; border-radius:999px; flex:0 0 auto}
-#moreSheet .msi .mc.hot{color:#fff; background:var(--red)}
-
-@media (max-width:900px){
-  #nav{display:none}
-  #mnav{display:flex; align-items:stretch; gap:2px; width:100%}
-  #mnav .navi{flex:1 1 0; min-width:0}
-  #mnav .navi .tx{font-size:11px}
-  #mnav .navi.on .tx{font-weight:700}
-  .card td.m-prog{display:block; padding:7px 0 8px}
-  .card td.m-prog::before{display:block; margin-bottom:5px; flex:none}
-  .card td.m-prog .bar{width:100%; height:8px; display:block; border-radius:4px}
-  .card td.m-prog .bar-txt{display:inline-block; margin:4px 0 0; font-size:11px}
-  .card td.m-prog .tag{vertical-align:middle}
-  .card td.m-hide{display:none !important}
-  .card td.m-hide::before{display:none !important}
-}
-
-.cfgwrap{display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:start}
-.cfg{display:flex; flex-direction:column; background:var(--card); border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--sh1); overflow:hidden}
-.cfgh{padding:12px 16px; border-bottom:1px solid var(--line); display:flex; align-items:baseline; gap:10px; flex-wrap:wrap}
-.cfgh h3{font-size:14px; font-weight:700}
-.cfgh .hint{font-size:11.5px; color:var(--muted)}
-.cfgb{padding:14px 16px; display:flex; flex-direction:column; gap:11px}
-.cfgrow{display:flex; flex-direction:column; gap:5px}
-.cfgrow label{font-size:12px; color:var(--muted)}
-.cfgrow input,.cfgrow select{font:inherit; font-size:13px; padding:8px 11px; border:1px solid var(--line);
-  border-radius:9px; background:#fff; width:100%; color:var(--ink)}
-.cfgrow input:focus,.cfgrow select:focus{outline:none; border-color:var(--brand); box-shadow:0 0 0 3px var(--brand-soft)}
-.cfgbtns{display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:2px}
-.btn{font:inherit; font-size:12.5px; padding:7px 14px; border-radius:9px; border:1px solid var(--line);
-  background:#fff; cursor:pointer; color:var(--ink2); white-space:nowrap}
-.btn:hover{background:#f6f9fc}
-.btn.primary{background:linear-gradient(135deg,var(--brand2),var(--brand)); border-color:transparent; color:#fff;
-  box-shadow:0 6px 16px -10px rgba(11,92,171,.9)}
-.btn.primary:hover{filter:brightness(1.05)}
-.srcstate{font-size:12px; color:var(--muted)}
-.srcstate.ok{color:var(--green)}
-.srcstate.bad{color:var(--red)}
-.srcgrid{display:grid; grid-template-columns:repeat(2,1fr); gap:8px 12px}
-.srcgrid .it{display:flex; justify-content:space-between; gap:8px; font-size:12.5px; padding:6px 0;
-  border-bottom:1px dashed var(--line2)}
-.srcgrid .it span{color:var(--muted)}
-.srcgrid .it b{font-weight:600}
-.drop{margin:2px 16px 16px; border:1.8px dashed #c6d6e6; border-radius:12px; padding:20px 14px; text-align:center;
-  color:var(--muted); font-size:12.5px; background:#fafcfe; cursor:pointer; transition:.15s}
-.drop:hover,.drop.over{border-color:var(--brand); background:var(--brand-soft); color:var(--brand)}
-.drop b{color:var(--brand)}
-.drop .big{font-size:13.5px; margin-bottom:4px}
-.cfgitem{display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:7px 16px; border-bottom:1px solid var(--line2);
-  font-size:12.5px; align-items:center}
-.cfgitem:last-child{border-bottom:none}
-.cfgitem .from{color:var(--muted); font-size:12px}
-.cfgitem input{font:inherit; font-size:12px; padding:5px 8px; border:1px solid var(--line); border-radius:7px; width:100%}
-.cfgitem input:focus{outline:none; border-color:var(--brand)}
-.impbox{padding:0 16px 14px; font-size:12.5px; color:var(--ink2); line-height:1.85}
-.impbox .ok{color:var(--green); font-weight:600}
-.impbox .warn{color:var(--amber); font-weight:600}
-.cfgsteps{margin:0; padding-left:18px; font-size:12.5px; color:var(--ink2); line-height:1.9}
-.cfgsteps code{background:#f2f6fa; padding:1px 6px; border-radius:5px; font-size:12px}
-@media (max-width:900px){
-  .cfgwrap{grid-template-columns:1fr}
-  .srcgrid{grid-template-columns:1fr}
-}
-
-</style>
-</head>
-<body>
-<div class="app">
-  <aside class="side">
-    <div class="brand">
-      <div class="txt">飞行分部<span>飞行员技术管理台账</span></div>
-    </div>
-    <nav id="nav"></nav>
-    <nav id="mnav"></nav>
-    <div class="sidefoot">
-      <div>数据更新 <b id="updatedAt"></b></div>
-      <div>更新人 <b id="updatedBy"></b></div>
-      <div>维护人 <b id="updatedCount"></b> 人 · 在册 <b id="total"></b> 人</div>
-      <div style="margin-top:6px;opacity:.75">表内数据 + 规则推算</div>
-    </div>
-  </aside>
-
-  <main class="main">
-    <header class="topbar">
-      <div>
-        <h1 id="viewTitle">概览</h1>
-        <div class="sub" id="viewSub">预警与总体分布</div>
-      </div>
-      <div class="stamp">
-        <span class="pill">数据更新 <b id="updatedAt2"></b></span>
-        <span class="pill">在册 <b id="total2"></b> 人</span>
-        <span class="pill">数据源 <b>云端多维表格</b></span>
-      </div>
-    </header>
-
-    <section class="view on" id="v-overview">
-      <div class="demobar" id="demobar"></div>
-      <div class="kpis" id="kpis"></div>
-      <div class="quick" id="quick"></div>
-      <div class="sechead" style="margin-top:26px"><h2>预警台</h2><span class="hint">按剩余天数排序，红色为 30 天内或已逾期</span></div>
-      <div class="alertgrid" id="alerts"></div>
-      <div class="sechead" style="margin-top:26px"><h2>阶段分布</h2><span class="hint">按技术等级字段统计，共 <span id="stageTotal"></span> 人</span></div>
-      <div class="card"><div id="dist"></div></div>
-    </section>
-
-    <section class="view" id="v-fo">
-      <div class="pipebar" id="pipe-sum"></div>
-      <div class="card" style="margin-top:12px">
-        <div class="filters" id="pipe-filter"><span class="count" id="pipe-count"></span></div>
-        <table id="pipe"></table>
-      </div>
-    </section>
-
-    <section class="view" id="v-upg">
-      <div class="pipebar" id="upg-sum"></div>
-      <div class="card" style="margin-top:12px"><table id="upg"></table></div>
-    </section>
-
-    <section class="view" id="v-cap">
-      <div class="pipebar" id="cap-sum"></div>
-      <div class="card" style="margin-top:12px">
-        <div class="filters" id="cap-filter"><span class="count" id="cap-count"></span></div>
-        <table id="cap"></table>
-      </div>
-    </section>
-
-    <section class="view" id="v-ins">
-      <div class="pipebar" id="ins-sum"></div>
-      <div class="sechead"><h2>教员资格链</h2><span class="hint">A 类 → B 类 → 考试员 / 检查员 → 委任代表，靠聘任推进，不是技术等级</span></div>
-      <div class="chain" id="ins-chain"></div>
-      <div class="card" style="margin-top:14px; padding:12px 16px">
-        <div class="note" style="margin:0">资格期限这一栏现在全是「待回填」，因为人员基础信息里没有聘任日期、教员等级取得日期、最近一次更新检查日期这三列。补上之后，36 个月倒计时和 90 天更新提醒会自动出来。</div>
-      </div>
-      <div class="sechead"><h2>教员明细</h2><span class="hint">点任意一行看个人详情</span></div>
-      <div class="card"><table id="ins"></table></div>
-    </section>
-
-    <section class="view" id="v-roster">
-      <div class="card">
-        <div class="filters">
-          <select id="f-stage"><option value="">全部等级</option></select>
-          <select id="f-unit"><option value="">全部班组</option></select>
-          <select id="f-status">
-            <option value="">全部状态</option>
-            <option value="red">红色预警</option>
-            <option value="pool">拟升级监控</option>
-            <option value="ready">条件已满足</option>
-            <option value="grow">培养中</option>
-            <option value="unknown">数据不足</option>
-          </select>
-          <select id="f-update">
-            <option value="">更新情况</option>
-            <option value="stale">超 90 天未更新</option>
-            <option value="never">从未更新</option>
-            <option value="recent">30 天内更新过</option>
-          </select>
-          <input type="search" id="f-q" placeholder="搜姓名 / 员工号">
-          <span class="sp"></span>
-          <span class="count" id="fcount"></span>
-        </div>
-        <table id="roster"></table>
-      </div>
-    </section>
-
-    <section class="view" id="v-audit">
-      <div class="card"><div class="gaplist" id="gaps"></div></div>
-      <p class="note" style="margin-top:14px">这里的每一项，都是"算不出来"而不是"不合格"。补上字段，对应的判定会自动出现，不需要改代码。</p>
-    </section>
-
-    <section class="view" id="v-config">
-      <div class="cfgwrap" id="cfgwrap"></div>
-      <p class="note" style="margin-top:14px">配置只存在这台电脑的浏览器里（localStorage）。换一台机器、或者清浏览器数据，需要重新绑定。</p>
-    </section>
-
-    <footer id="foot"></footer>
-  </main>
-</div>
-
-
-<div id="modal"><div class="sheet" id="sheet"></div></div>
-
-<script src="./data.js"></script>
-<script>
 "use strict";
+if(!window.DATA){
+  document.body.innerHTML = '<div style="max-width:560px;margin:14vh auto;padding:26px 28px;border:1px solid #e5ebf2;border-radius:14px;background:#fff;font:14px/1.8 \'PingFang SC\',\'Microsoft YaHei\',sans-serif;color:#0f1f2e;box-shadow:0 18px 40px -28px rgba(9,26,42,.5)">'+
+    '<div style="font-size:17px;font-weight:700;margin-bottom:8px">没有读到数据文件</div>'+
+    '<div style="color:#5b6f82"><b>data\build\data.js</b> 缺失或内容损坏，页面无法渲染。请在仓库根目录运行 <b>tools\更新台账.ps1</b> 重新生成，再刷新此页。</div></div>';
+  throw new Error("data.js missing or broken");
+}
 const D = window.DATA;
 const $ = s => document.querySelector(s);
 const el = (t, cls, html) => { const e=document.createElement(t); if(cls) e.className=cls; if(html!=null) e.innerHTML=html; return e; };
@@ -576,10 +34,63 @@ const STAGE_LABEL = {
 };
 const byId = new Map(D.people.map(p=>[p.id || p.name, p]));
 
+/* 表格外包一层滚动容器：表头吸附与操作列右侧吸附都在这一层生效 */
+(function wrapTables(){
+  [].forEach.call(document.querySelectorAll(".card > table"), function(t){
+    const box=document.createElement("div");
+    box.className="tbox";
+    t.parentNode.insertBefore(box,t);
+    box.appendChild(t);
+  });
+})();
+
 /* ---------- 本地晋级演示（只改本页显示，不写云端） ---------- */
 const OV_KEY = "szw5_stage_overrides_v1";
 function loadOv(){ try{ return JSON.parse(localStorage.getItem(OV_KEY)||"{}"); }catch(e){ return {}; } }
 function saveOv(o){ try{ localStorage.setItem(OV_KEY, JSON.stringify(o)); }catch(e){} }
+
+/* 轻提示（替代 alert/confirm）：可带一个「撤销」按钮，跨刷新保留 */
+const UNDO_KEY="szw5_undo_v1", SCROLL_KEY="szw5_scroll_v1";
+function showToast(msg, actLabel, onAct, ms){
+  let box=document.getElementById("toast");
+  if(!box){ box=el("div",""); box.id="toast"; document.body.appendChild(box); }
+  box.innerHTML="";
+  const span=el("span","tmsg"); span.textContent=msg; box.appendChild(span);
+  if(actLabel){
+    const b=el("button","tact",actLabel);
+    b.onclick=()=>{ box.classList.remove("on"); if(onAct) onAct(); };
+    box.appendChild(b);
+  }
+  box.classList.add("on");
+  clearTimeout(showToast._t);
+  showToast._t=setTimeout(()=>box.classList.remove("on"), ms||9000);
+}
+/* 记下撤销信息并带着滚动位置刷新，回来后弹提示 */
+function reloadWithUndo(undo, msg, actLabel){
+  try{
+    sessionStorage.setItem(UNDO_KEY, JSON.stringify(undo));
+    sessionStorage.setItem(SCROLL_KEY, String(window.scrollY||0));
+  }catch(e){}
+  location.reload();
+}
+function restoreSession(){
+  let sc=null, raw=null;
+  try{ sc=sessionStorage.getItem(SCROLL_KEY); raw=sessionStorage.getItem(UNDO_KEY);
+       sessionStorage.removeItem(SCROLL_KEY); sessionStorage.removeItem(UNDO_KEY); }catch(e){}
+  if(sc!==null) setTimeout(()=>window.scrollTo(0, +sc||0), 60);
+  if(!raw) return;
+  let u=null; try{ u=JSON.parse(raw); }catch(e){ return; }
+  showToast(u.msg||"已更新", "撤销", ()=>{
+    if(u.all) saveOv(u.all);
+    else {
+      const ov=loadOv();
+      if(u.prev) ov[u.id]=u.prev; else delete ov[u.id];
+      saveOv(ov);
+    }
+    sessionStorage.setItem(SCROLL_KEY, String(window.scrollY||0));
+    location.reload();
+  });
+}
 const OV = loadOv();
 
 const STAGE_LABEL_MAP = {
@@ -650,17 +161,23 @@ function pbarHTML(pr){
   const cls = pct>=100 ? "full" : (pct>=70 ? "warn" : "");
   let extra = "";
   if(pr.auto) extra += ' <span class="tag t-brand" style="padding:0 6px">自动</span>';
-  if(pct>=100 && pr.blocked) extra += ' <span class="tag t-amber" style="padding:0 6px">差检查/课程</span>';
   return '<span class="bar '+cls+'"><i style="width:'+Math.min(100,pct)+'%"></i></span>'+
          '<span class="bar-txt">'+pct+'%</span>'+extra;
 }
+
+/* 还差哪些条件：检查/课程未过（met===false）的那几项 */
+function unmetOf(pr){ return (pr.items||[]).filter(i=>i.met===false && !i.final); }
 
 function advanceBtnHTML(p){
   const pr = progressOf(p);
   if(!pr.next) return '<span class="src">—</span>';
   const full = pr.ratio!==null && pr.ratio>=1;
   if(!full) return '<button class="advbtn" disabled>未达标</button>';
-  if(pr.blocked) return '<button class="advbtn" disabled title="还有未完成的检查或课程">差一项</button>';
+  const un = unmetOf(pr);
+  if(un.length){
+    const tip = "还差："+un.map(i=>i.name).join("；");
+    return '<button class="advbtn" disabled title="'+tip+'">待补 '+un.length+' 项</button>';
+  }
   const label = pr.auto ? "晋级" : "确认晋级";
   return '<button class="advbtn on" onclick="event.stopPropagation();advancePerson(\''+ (p.id||p.name) +'\')">'+label+'</button>';
 }
@@ -669,24 +186,22 @@ function advancePerson(key){
   const p = byId.get(key) || D.people.find(x=>x.name===key);
   if(!p) return;
   const pr = progressOf(p);
-  if(!pr.next){ alert("已经是最高阶段"); return; }
+  if(!pr.next){ showToast("已经是最高阶段了"); return; }
   const nextLabel = STAGE_LABEL_MAP[pr.next] || pr.next;
-  const auto = pr.auto;
-  const seg = auto
-    ? "A1 类副驾驶完成本阶段起落、人工飞行与课程后自动晋级为 A2，确认推进？"
-    : "该阶段晋级需检查合格并审批。确认已通过检查、可以进入「"+nextLabel+"」？\n\n注意：这里只改本页演示状态，不会写回云端。";
-  if(!confirm(p.name+"："+seg)) return;
   const ov = loadOv();
+  const prev = ov[p.id] || null;
   ov[p.id] = {stage: pr.next, since: new Date().toISOString().slice(0,10)};
   saveOv(ov);
-  location.reload();
+  /* 不再弹 confirm 打断，直接落盘并在刷新后用一条提示给出「撤销」 */
+  reloadWithUndo({id:p.id, prev, msg:p.name+" → "+nextLabel+" 已记录（仅本页演示）"});
 }
 
 function resetOverrides(){
-  if(!Object.keys(loadOv()).length){ alert("当前没有演示数据"); return; }
-  if(!confirm("清除全部本地晋级演示，恢复到云端实际等级？")) return;
-  localStorage.removeItem(OV_KEY);
-  location.reload();
+  const ov = loadOv();
+  const n = Object.keys(ov).length;
+  if(!n){ showToast("当前没有演示数据"); return; }
+  saveOv({});
+  reloadWithUndo({all:ov, msg:"已清除 "+n+" 条本地晋级演示"});
 }
 
 /* 套用覆盖：晋级后本阶段计数归零，起算日改为今天 */
@@ -776,6 +291,22 @@ function labelCells(){
         if(hs[i] && !td.getAttribute("data-label")) td.setAttribute("data-label", hs[i]);
       });
     });
+    // 操作列标记出来，供 CSS 吸附到右侧
+    const act = hs.indexOf("操作");
+    if(act > -1){
+      const th = tb.querySelectorAll("thead th")[act];
+      if(th) th.classList.add("actcol");
+      tb.querySelectorAll("tbody tr").forEach(tr=>{
+        const td = tr.children[act];
+        if(td) td.classList.add("actcol");
+      });
+    }
+    // 表头可排序标记 + 恢复上次排序（表是重新渲染的，排序状态放在 SORTS 里）
+    [].forEach.call(tb.querySelectorAll("thead th"), (th,i)=>{
+      th.dataset.idx = i;
+      if(!/操作|展开/.test(th.textContent||"")) th.classList.add("sortable");
+    });
+    if(tb.id) applySort(tb);
     cardTrim();
   });
 }
@@ -878,33 +409,136 @@ function openSheet(g){
 }
 function closeMore(){ const sh=document.querySelector("#moreSheet"); if(sh) sh.classList.remove("on"); }
 
-/* ---------- 手机端卡片瘦身：只留与状态有关的三条 ---------- */
+/* ---------- 手机端卡片瘦身：只留与状态有关的四条（表头一并隐藏，宽屏自动还原） ---------- */
+function isCardMode(){
+  return !!(window.matchMedia && window.matchMedia("(max-width:760px)").matches);
+}
 function cardTrim(){
-  [].forEach.call(document.querySelectorAll(".card table tbody tr"),tr=>{
-    const tds=[].slice.call(tr.children);
-    if(tds.length<4) return;
-    const rank=td=>{
-      const l=td.getAttribute("data-label")||"";
+  document.querySelectorAll(".card table").forEach(tb=>{
+    const ths=[].slice.call(tb.querySelectorAll("thead th"));
+    if(ths.length<5) return;
+    if(!isCardMode()){
+      tb.querySelectorAll(".m-hide").forEach(e=>e.classList.remove("m-hide"));
+      tb.querySelectorAll(".m-prog").forEach(e=>e.classList.remove("m-prog"));
+      return;
+    }
+    const rank=l=>{
       if(/晋级进度|完成度|进度条/.test(l)) return -1;
       if(/操作|展开/.test(l)) return -0.5;
       if(/状态|预警等级/.test(l)) return 0;
       if(/期限|剩余|缺口|到期|超期|内控线/.test(l)) return 1;
-      if(/完成度|下一阶段|进度|建经历|下一步|预计达标|已用天数/.test(l)) return 2;
+      if(/下一阶段|建经历|下一步|预计达标|已用天数/.test(l)) return 2;
       if(/等级|阶段|职务|机型|升级次数|不通过/.test(l)) return 3;
       return 9;
     };
-    const body=tds.slice(1);
-    const cand=body.map((td,i)=>({i,r:rank(td),txt:(td.textContent||"").replace(/\s+/g,"").trim()}))
-      .filter(x=>x.txt && x.txt!=="—" && x.txt!=="-");
-    cand.sort((a,b)=> a.r-b.r || a.i-b.i);
     const keep={};
-    cand.slice(0,4).forEach(x=>{ keep[x.i]=1; });
-    body.forEach((td,i)=>{
-      const on=!!keep[i];
-      td.classList.toggle("m-hide", !on);
-      td.classList.toggle("m-prog", on && /进度|完成度/.test(td.getAttribute("data-label")||""));
+    ths.map((th,i)=>({i, r: rank((th.textContent||"").replace(/\s+/g,"").trim())}))
+      .filter(x=>x.i>0)
+      .sort((a,b)=> a.r-b.r || a.i-b.i)
+      .slice(0,4).forEach(x=>{ keep[x.i]=1; });
+    // 表头必须跟着一起隐藏，否则表格态下表头与数据错位
+    ths.forEach((th,i)=>{ if(i>0) th.classList.toggle("m-hide", !keep[i]); });
+    tb.querySelectorAll("tbody tr").forEach(tr=>{
+      [].slice.call(tr.children).forEach((td,i)=>{
+        if(i===0) return;
+        td.classList.toggle("m-hide", !keep[i]);
+        td.classList.toggle("m-prog", !!keep[i] && /晋级进度|完成度|进度/.test(ths[i].textContent||""));
+      });
     });
   });
+}
+let trimTimer=null, lastCardMode=isCardMode(), lastRenderCard=null;
+function syncCardMode(){
+  cardTrim();
+  // 首帧、旋转屏幕或浏览器模拟器切换宽度时，媒体查询可能晚一拍才生效：
+  // 只要“上次画台账时的模式”和现在的宽度对不上，就按当前宽度重画一次
+  const m=isCardMode();
+  lastCardMode=m;
+  if(lastRenderCard!==null && lastRenderCard!==m && document.querySelector("#v-roster tbody tr")) renderRoster();
+}
+window.addEventListener("resize",()=>{
+  clearTimeout(trimTimer);
+  trimTimer=setTimeout(syncCardMode,160);
+});
+
+/* ---------- 表头排序：点一下就按该列排，再点反向 ---------- */
+const SORTS = {};
+function sortKey(v){
+  if(/^\d{4}-\d{2}-\d{2}/.test(v)) return {n:false, v:v};
+  const m = v.match(/-?\d[\d,]*(\.\d+)?/);
+  if(m){
+    const rest = v.replace(m[0], "").replace(/[\s%h个天年级项人士·/／]/g, "");
+    if(rest.length <= 6) return {n:true, v:parseFloat(m[0].replace(/,/g, ""))};
+  }
+  return {n:false, v:v};
+}
+function applySort(tb){
+  const s = SORTS[tb.id];
+  if(!s) return;
+  const tbody = tb.querySelector("tbody");
+  if(!tbody) return;
+  const rows = [].slice.call(tbody.children).filter(r=>r.tagName==="TR" && !r.classList.contains("more-row") && !r.querySelector(".empty"));
+  if(rows.length < 2) return;
+  const rowsSorted = rows.slice().sort((a,b)=>{
+    const ca = a.children[s.idx], cb = b.children[s.idx];
+    const x = ca ? (ca.textContent||"").replace(/\s+/g," ").trim() : "";
+    const y = cb ? (cb.textContent||"").replace(/\s+/g," ").trim() : "";
+    const ex = (x===""||x==="—"), ey = (y===""||y==="—");
+    if(ex !== ey) return ex ? 1 : -1;
+    if(ex && ey) return 0;
+    const kx = sortKey(x), ky = sortKey(y);
+    let d;
+    if(kx.n && ky.n) d = kx.v - ky.v;
+    else d = String(kx.v).localeCompare(String(ky.v), "zh");
+    return s.dir === "asc" ? d : -d;
+  });
+  const tails = [].slice.call(tbody.children).filter(r=>r.classList.contains("more-row"));
+  rowsSorted.forEach(r=>tbody.appendChild(r));
+  tails.forEach(r=>tbody.appendChild(r));
+  const ths = [].slice.call(tb.querySelectorAll("thead th"));
+  ths.forEach(th=>th.removeAttribute("aria-sort"));
+  if(ths[s.idx]) ths[s.idx].setAttribute("aria-sort", s.dir === "asc" ? "ascending" : "descending");
+}
+(function initSort(){
+  document.addEventListener("click", e=>{
+    const th = e.target.closest && e.target.closest("th.sortable");
+    if(!th) return;
+    const tb = th.closest("table");
+    if(!tb || !tb.id) return;
+    const idx = +th.dataset.idx;
+    const cur = SORTS[tb.id];
+    SORTS[tb.id] = {idx:idx, dir: (cur && cur.idx===idx && cur.dir==="asc") ? "desc" : "asc"};
+    applySort(tb);
+  });
+})();
+
+/* ---------- 导出当前页表格为 CSV ---------- */
+function csvCell(v){ const s=String(v==null?"":v).replace(/\s+/g," ").trim(); return /[",\n\r]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; }
+function downloadText(name, text){
+  const blob = new Blob(["\ufeff"+text], {type:"text/csv;charset=utf-8"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 0);
+}
+function exportView(){
+  const sec = document.querySelector(".view.on");
+  const tb = sec && sec.querySelector(".card table");
+  if(!tb){ showToast("这一页没有可导出的表格"); return; }
+  const ths = [].slice.call(tb.querySelectorAll("thead th"));
+  const head = ths.map(th=>(th.textContent||"").replace(/\s+/g," ").trim());
+  const rows = [].slice.call(tb.querySelectorAll("tbody tr")).filter(r=>r.children.length && !r.querySelector(".empty"));
+  const lines = [head.map(csvCell).join(",")];
+  rows.forEach(tr=>{
+    lines.push(ths.map((_,i)=>{
+      const td = tr.children[i];
+      return csvCell(td ? (td.textContent||"") : "");
+    }).join(","));
+  });
+  const title = ((document.querySelector("#viewTitle")||{}).textContent||"台账").trim();
+  const d = new Date(), p = n => String(n).padStart(2,"0");
+  downloadText("飞行分部-"+title+"-"+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+".csv", lines.join("\r\n"));
+  showToast("已导出 "+rows.length+" 行");
 }
 
 /* ---------- 配置：数据源绑定、表格导入、字段映射 ---------- */
@@ -1065,7 +699,7 @@ function renderConfig(){
       <div class="cfgbtns">
         <button class="btn primary" id="cfgSave">保存绑定</button>
         <button class="btn" id="cfgClear">解除</button>
-        <span class="srcstate ${c.url?"ok":""}">${c.url?"已绑定":"未绑定，读本地 data.js"}</span>
+        <span class="srcstate ${c.url?"ok":""}">${c.url?"已绑定":"未绑定，读本地生成文件"}</span>
       </div>
     </div>
   </div>
@@ -1099,8 +733,8 @@ function renderConfig(){
     <div class="cfgh"><h3>更新数据</h3><span class="hint">网页不会自己改云端，生成这一步在电脑上跑</span></div>
     <div class="cfgb">
       <ol class="cfgsteps">
-        <li>把汇总好的表格放进 <code>台账</code> 目录</li>
-        <li>在电脑上运行 <code>更新台账.ps1</code></li>
+        <li>把汇总好的表格放进 <code>data\raw</code> 目录</li>
+        <li>在仓库根目录运行 <code>tools\更新台账.ps1</code></li>
         <li>刷新这一页，页脚的数据更新时间和更新人会跟着变</li>
       </ol>
       <div class="cfgbtns">
@@ -1130,7 +764,7 @@ function renderConfig(){
     const o=cfgLoad(); delete o.map; cfgStore(o); renderConfig();
   };
   $("#cmdCopy").onclick=async()=>{
-    const txt="cd "+'"'+location.pathname.replace(/\/[^\/]*$/,"")+'"'+"\npowershell -ExecutionPolicy Bypass -File .\\更新台账.ps1";
+    const txt="cd "+'"'+location.pathname.replace(/\/web\/?$/,"")+'"'+"\npowershell -ExecutionPolicy Bypass -File .\\tools\\更新台账.ps1";
     try{ await navigator.clipboard.writeText(txt); $("#cmdState").textContent="命令已复制"; }
     catch(e){ $("#cmdState").textContent="浏览器不允许复制，手动执行更新台账.ps1 即可"; }
   };
@@ -1318,6 +952,14 @@ if(window.addEventListener) window.addEventListener("hashchange", route);
       body.appendChild(it);
     });
     col.appendChild(body);
+    if(list.length>6){
+      const more=el("button","amore","展开全部 "+list.length+" 项");
+      more.onclick=()=>{
+        col.classList.toggle("open");
+        more.textContent = col.classList.contains("open") ? "收起" : "展开全部 "+list.length+" 项";
+      };
+      col.appendChild(more);
+    }
     $("#alerts").appendChild(col);
   });
 })();
@@ -1340,7 +982,7 @@ if(window.addEventListener) window.addEventListener("hashchange", route);
     '<div class="n">'+c.n+'</div><div class="v">'+c.v+'</div><div class="s">'+c.s+'</div>')));
 
   const t=$("#upg");
-  t.innerHTML='<thead><tr><th>姓名</th><th>当前等级</th><th>总经历 / 总起落</th><th>升级次数</th><th>上次升级检查</th><th>不通过原因</th><th>已补 / 还需补</th><th>模拟机 · 本场</th><th>左座建经历</th><th>下一步</th><th>晋级进度</th><th>操作</th></tr></thead>';
+  t.innerHTML='<thead><tr><th>姓名</th><th>当前等级</th><th>总经历 / 总起落</th><th>升级次数</th><th>上次升级检查</th><th>不通过原因</th><th>已补 / 还需补</th><th>模拟机 · 本场</th><th>左座建经历</th><th>下一步</th><th>经历完成度</th><th>操作</th></tr></thead>';
   const tb=el("tbody");
   const pv = x => { const r = progressOf(x).ratio; return r===null||r===undefined ? -1 : r; };
   const list=pool.slice().sort((a,b)=>
@@ -1416,7 +1058,7 @@ function renderCap(){
     });
 
   const t=$("#cap");
-  t.innerHTML='<thead><tr><th>姓名</th><th>当前等级</th><th>等级日期</th><th>下一级</th><th>关键门槛</th><th>关键期限</th><th>总经历（参考）</th><th>状态</th><th>晋级进度</th><th>操作</th></tr></thead>';
+  t.innerHTML='<thead><tr><th>姓名</th><th>当前等级</th><th>等级日期</th><th>下一级</th><th>关键门槛</th><th>关键期限</th><th>总经历（参考）</th><th>状态</th><th>经历完成度</th><th>操作</th></tr></thead>';
   const tb=el("tbody");
   if(!list.length) tb.appendChild(el("tr","",'<td colspan="10" class="empty">该分类下暂无人员</td>'));
   list.forEach(p=>{
@@ -1442,9 +1084,9 @@ function renderCap(){
       : '<span class="tag '+p.status.tag+'">'+p.status.label+"</span>";
     const tr=el("tr","click",
       "<td><b>"+p.name+"</b></td>"+
-      "<td>"+p.stageLabel+"</td>"+
-      '<td class="src">'+(p.stageSince||"—")+"</td>"+
-      "<td>"+(NEXT[p.stage]||"—")+"</td>"+
+      '<td class="nw">'+p.stageLabel+"</td>"+
+      '<td class="src nw">'+(p.stageSince||"—")+"</td>"+
+      '<td class="nw">'+(NEXT[p.stage]||"—")+"</td>"+
       "<td>"+gate+'<div class="src">'+(CAP_NEED[p.stage]||"—")+"</div></td>"+
       "<td>"+deadline+"</td>"+
       '<td class="num-cell">'+(p.totalH? p.totalH+" h":"—")+"</td>"+
@@ -1503,8 +1145,8 @@ function renderPipe(){
   const t=$("#pipe");
   t.innerHTML=`<thead><tr>
     <th>姓名</th><th>阶段</th><th>进入日</th><th>已用天数</th><th>内控线</th>
-    <th>建经历</th><th>起落缺口</th><th>近三月均</th><th>预计达标</th><th>报检状态</th><th>带飞教员</th>
-    <th>晋级进度</th><th>操作</th>
+    <th>建经历</th><th>起落缺口</th><th class="opt">近三月均</th><th class="opt">预计达标</th><th>报检状态</th><th class="opt">带飞教员</th>
+    <th>经历完成度</th><th>操作</th>
   </tr></thead>`;
   const tb=el("tbody");
   list.forEach(p=>{
@@ -1527,15 +1169,15 @@ function renderPipe(){
     const tr=el("tr","click",`
       <td><b>${p.name}</b>${p.upg&&(p.upg.times??0)>0?` <span class="tag ${p.upg.times>=2?"t-red":"t-amber"}" style="padding:0 5px">升级${p.upg.times}次</span>`:""}</td>
       <td>${p.stageLabel.replace(" 类副驾驶","")}</td>
-      <td class="src">${p.stageSince||"—"}</td>
+      <td class="src nw">${p.stageSince||"—"}</td>
       <td class="num-cell">${q.used??"—"}</td>
       <td><span class="tag ${ctlCls}">${ctlTxt}</span></td>
       <td>${(p.build&&p.build.state!=="na")?'<span class="tag '+p.build.tag+'">'+p.build.text+'</span>'+(p.build.window?'<div class="src">窗口 '+p.build.window+' 天</div>':""):'<span class="src">—</span>'}</td>
       <td>${gapTxt}</td>
-      <td class="num-cell">${q.avg??"—"}</td>
-      <td class="src">${q.eta||"—"}</td>
+      <td class="num-cell opt">${q.avg??"—"}</td>
+      <td class="src opt">${q.eta||"—"}</td>
       <td>${repTxt}</td>
-      <td class="src">${q.report&&q.report.teacher?q.report.teacher:"—"}</td>
+      <td class="src opt">${q.report&&q.report.teacher?q.report.teacher:"—"}</td>
       <td>${pbarHTML(progressOf(p))}</td>
       <td>${advanceBtnHTML(p)}</td>`);
     tr.onclick=()=>openPerson(p.id||p.name);
@@ -1679,6 +1321,7 @@ function teacherNext(p){
 })();
 
 /* ---------- 全员台账 ---------- */
+let rosterShown = 20;   // 手机卡片模式下一屏先渲染多少人，点「显示更多」再加
 function renderRoster(){
   const st=$("#f-stage").value, un=$("#f-unit").value, sta=$("#f-status").value, q=$("#f-q").value.trim();
   const upd=$("#f-update").value;
@@ -1713,23 +1356,25 @@ function renderRoster(){
     <th>英语</th><th>下一阶段</th><th>完成度</th><th>状态</th><th>最近期限</th><th>最后更新</th>
   </tr></thead>`;
   const tb=el("tbody");
-  list.forEach(p=>{
+  const card = isCardMode();
+  lastRenderCard = card;
+  list.forEach((p,i)=>{
     const r=ratioOf(p);
     const pct=r===null?null:Math.round(r*100);
     const na=nearestAlert(p);
     const en = p.enLevel ? `ICAO${p.enLevel}${p.enExp?`<div class="src">${p.enExp}</div>`:""}` : `<span class="src">未填</span>`;
     const tr=el("tr","click",`
       <td><b>${p.name}</b>${p.isTeacher?' <span class="tag t-brand" style="padding:0 5px">教员</span>':""}${na&&na.lv==="red"?` <span class="tag t-red" style="padding:0 5px">!</span>`:""}</td>
-      <td class="src">${p.id||"—"}</td>
-      <td>${p.unit||"—"}</td>
-      <td>${p.stageLabel}</td>
-      <td class="src">${p.stageSince||"—"}</td>
+      <td class="src nw">${p.id||"—"}</td>
+      <td class="nw">${p.unit||"—"}</td>
+      <td class="nw">${p.stageLabel}</td>
+      <td class="src nw">${p.stageSince||"—"}</td>
       <td class="num-cell">${p.age??"—"}${p.ageEst?"<span class='src'>*</span>":""}</td>
-      <td>${en}</td>
-      <td>${NEXT[p.stage]||"—"}</td>
+      <td class="nw">${en}</td>
+      <td class="nw">${NEXT[p.stage]||"—"}</td>
       <td>${pct===null?"—":`<span class="bar ${pct>=100?"full":pct>=85?"warn":""}"><i style="width:${Math.min(100,pct)}%"></i></span><span class="bar-txt">${pct}%</span>`}</td>
       <td><span class="tag ${p.status.tag}">${p.status.label}</span></td>
-      <td class="src">${na? na.name+'<div><span class="tag '+lvTag(na.lv)+'" style="padding:0 6px">'+(na.days===null?"—":dayTxt(na.days))+'</span>'+(na.due?' <span class="src">'+na.due+'</span>':"")+'</div>' : "—"}</td>
+      <td class="src">${na? na.name.replace(/（表内到期日）/g,"")+'<div><span class="tag '+lvTag(na.lv)+'" style="padding:0 6px">'+(na.days===null?"—":dayTxt(na.days))+'</span>'+(na.due?' <span class="src">'+na.due+'</span>':"")+'</div>' : "—"}</td>
       <td class="src">${(function(){
         if(!p.modifiedAt) return '<span class="tag t-red">从未更新</span>';
         const d=p.staleDays;
@@ -1737,9 +1382,17 @@ function renderRoster(){
         return p.modifiedBy+'<div><span class="tag '+cls+'" style="padding:0 6px">'+(d===0?'今天':(d===null?'—':d+' 天前'))+'</span></div>';
       })()}</td>`);
     tr.onclick=()=>openPerson(p.id||p.name);
+    if(card && i>=rosterShown) tr.classList.add("tr-paged");
     tb.appendChild(tr);
   });
   if(!list.length) tb.appendChild(el("tr","",`<td colspan="12" class="empty">无符合条件人员</td>`));
+  // 手机上一次渲染 123 张卡会把页面拉到两万多像素，先给 20 个，其余按需追加
+  if(card && list.length>rosterShown){
+    const rest = list.length - rosterShown;
+    const more = el("tr","more-row",`<td colspan="12"><button class="morebtn">显示更多 ${Math.min(20,rest)} 人<span class="src">（还有 ${rest} 人）</span></button></td>`);
+    more.querySelector("button").onclick=()=>{ rosterShown += 20; renderRoster(); };
+    tb.appendChild(more);
+  }
   t.appendChild(tb);
   $("#fcount").textContent=`显示 ${list.length} / ${D.people.length} 人`;
   labelCells();
@@ -1751,7 +1404,7 @@ function renderRoster(){
   [...new Set(D.people.map(p=>p.unit).filter(Boolean))].sort().forEach(u=>{
     const o=el("option",null,u); o.value=u; $("#f-unit").appendChild(o);
   });
-  ["#f-stage","#f-unit","#f-status","#f-update","#f-q"].forEach(s=>$(s).addEventListener("input",renderRoster));
+  ["#f-stage","#f-unit","#f-status","#f-update","#f-q"].forEach(s=>$(s).addEventListener("input",()=>{ rosterShown=20; renderRoster(); }));
 })();
 renderRoster();
 
@@ -1932,19 +1585,23 @@ function openPerson(idOrName){
       ${(p.notes&&p.notes.length)?`<div class="block"><h4>备注</h4><div class="note">${p.notes.join("<br>")}</div></div>`:""}
     </div>`;
   $("#modal").classList.add("on");
+  document.body.classList.add("lock");
 }
-function closeModal(){ $("#modal").classList.remove("on"); }
+function closeModal(){
+  $("#modal").classList.remove("on");
+  document.body.classList.remove("lock");
+}
 $("#modal").addEventListener("click",e=>{ if(e.target.id==="modal") closeModal(); });
 document.addEventListener("keydown",e=>{ if(e.key==="Escape") closeModal(); });
 
 if (document.querySelector("#v-overview") && document.querySelector("#v-overview").classList.contains("on")) labelCells();
 
 /* ---------- 页脚 ---------- */
-$("#foot").innerHTML=`
-  <div>规则来源：《飞行技术管理手册》R08-28 —— 3.4.4 晋级与训练、3.4.4.3 起落与期限、3.4.4.8 机长等级、5.4 航线资格、6.7-6.9 聘任、6.14 资质监控。</div>
+$("#foot").innerHTML=`  <div>规则来源：《飞行技术管理手册》R08-28 —— 3.4.4 晋级与训练、3.4.4.3 起落与期限、3.4.4.8 机长等级、5.4 航线资格、6.7-6.9 聘任、6.14 资质监控。</div>
   <div style="margin-top:6px">本页只做三件事：把表内数据算成阶段与缺口、把期限算成剩余天数、把缺失字段列出来。不做推断填充。</div>
   <div style="margin-top:6px">年龄带 * 为按“年龄列 + 表内最后修改时间”估算，出生日期为空时无法精确到 45 周岁边界。</div>`;
-</script>
-</body>
-</html>
 
+/* ---------- 刷新后恢复滚动位置 + 弹出可撤销提示 ---------- */
+restoreSession();
+$("#exportBtn").onclick = exportView;
+setTimeout(syncCardMode, 250);   // 首帧宽度可能还没稳定，补一次卡片模式校正
