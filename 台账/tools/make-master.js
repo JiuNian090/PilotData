@@ -34,6 +34,11 @@ function d(v){
   const dt=new Date(Date.UTC(1899,11,30)+Math.round(n)*86400000);
   return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth()+1).padStart(2,'0')}-${String(dt.getUTCDate()).padStart(2,'0')}`;
 }
+const radioMap = {};
+[A2,B].forEach(list=>list.forEach(r=>{
+  const id=String(r['员工号']||'').trim(), v=String(r['国际报务资格']||'').trim();
+  if(id&&v) radioMap[id] = (v==='有'||v==='具备')?'具备':(v==='无'?'无':v);
+}));
 const teacherLevel = {};
 ZD.forEach(r=>{ const n=String(r['姓名']||'').trim(), l=String(r['教员等级']||'').trim(); if(n&&l&&!teacherLevel[n]) teacherLevel[n]=l; });
 
@@ -66,6 +71,8 @@ const COLS = [
   ['执照到期日','self',12],['体检合格证到期日','self',15],['熟练检查日期','self',12],
   ['机长年度航线检查','self',14],['应急生存训练日期','self',15],['危险品训练日期','self',15],
   ['近期经历(90天3起落)','self',16],
+  ['运行情况','admin',12],['RNP资质','self',10],['三类资质','self',10],
+  ['昆明机场','self',10],['大连机场','self',10],['国际报务资格','self',14],
   ['教员等级','admin',14],['教员聘任日期','admin',13],['聘期届满日','admin',12],['最近更新检查日','self',14]
 ];
 
@@ -87,13 +94,16 @@ const rows = base.map(r=>{
     c:  MC[id] ? d(MC[id]['C类生效日期'])  : d(r['C类日期']),
     dd: MD[id] ? d(MD[id]['进入D类时间'])  : d(r['D类日期']),
     ee: ME[id] ? d(ME[id]['进入E类时间'])  : '',
-    tlevel: teacherLevel[name] || (/(A|B)类教员/.test(String(r['技术等级']||'')) ? String(r['技术等级']) : '')
+    tlevel: teacherLevel[name] || (/(A|B)类教员/.test(String(r['技术等级']||'')) ? String(r['技术等级']) : ''),
+    run: String(r['运行情况']||'').trim(), rnp: String(r['RNP资质']||'').trim(),
+    three: String(r['三类资质']||'').trim(), km: String(r['昆明机场']||'').trim(),
+    dl: String(r['大连机场']||'').trim(), radio: radioMap[id]||''
   };
 });
 
 const mainRows = rows.map(p=>[
   p.id,p.name,p.unit,p.grade,'', p.birth,'',p.en,p.enExp, p.totalH,p.totalL,'','','','',
-  p.a1,p.a2,p.b,p.c,p.dd,p.ee,'','','', '','','','','','', '', p.tlevel,'','',''
+  p.a1,p.a2,p.b,p.c,p.dd,p.ee,'','','', '','','','','','', '', p.run,p.rnp,p.three,p.km,p.dl,p.radio, p.tlevel,'','',''
 ]);
 
 const SYS = (DATA? DATA.people : []).map(p=>sysRow(p.id,p.name));
@@ -182,7 +192,8 @@ const SHEETS=[
     ['不知道怎么办','留空，不要猜；确实不涉及的填「—」。'],
     ['更新时机','资质每次通过检查后一周内更新；基本信息半年一次。'],
     ['系统视图','另一张表里是脚本算出来的阶段、进度、预警，只读，不要手填。'],
-    ['变更留痕','每次改完在「变更记录」里补一行，写清字段、旧值、新值。']
+    ['变更留痕','每次改完在「变更记录」里补一行，写清字段、旧值、新值。'],
+    ['运行资质','RNP、三类、昆明、大连、国际报务按「具备/无」填；跑不了的写「无」，不要留空。']
   ]},
   {name:'人员资质总表', owner:COLS.map(c=>c[1]), widths:COLS.map(c=>c[2]),
    header:COLS.map(c=>c[0]), rows:mainRows},

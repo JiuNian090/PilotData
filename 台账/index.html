@@ -913,11 +913,14 @@ const FIELDS=[
   ["id","员工号"],["name","姓名"],["unit","班组"],["grade","技术等级"],["birth","出生日期"],
   ["enLevel","英语等级"],["enExp","英语到期日期"],["totalH","总经历时间"],["totalL","总起落"],
   ["a1","A1生效日"],["a2","A2生效日"],["b","B类生效日"],["c","C类生效日"],["d","进入D类日"],
-  ["tLevel","教员等级"],["tDate","教员聘任日期"],["modBy","填表人"],["modAt","修改时间"]
+  ["tLevel","教员等级"],["tDate","教员聘任日期"],["run","运行情况"],["rnp","RNP资质"],
+  ["three","三类资质"],["km","昆明机场"],["dl","大连机场"],["radio","国际报务资格"],
+  ["modBy","填表人"],["modAt","修改时间"]
 ];
 const FIELDLABEL={id:"员工号",name:"姓名",unit:"班组",grade:"技术等级",birth:"出生日期",enLevel:"英语等级",
   enExp:"英语到期",totalH:"总经历",totalL:"总起落",a1:"A1 生效日",a2:"A2 生效日",b:"B 类生效日",
-  c:"C 类生效日",d:"进入 D 类日",tLevel:"教员等级",tDate:"教员聘任日",modBy:"填表人",modAt:"修改时间"};
+  c:"C 类生效日",d:"进入 D 类日",tLevel:"教员等级",tDate:"教员聘任日",run:"运行情况",rnp:"RNP",
+  three:"三类",km:"昆明",dl:"大连",radio:"国际报务",modBy:"填表人",modAt:"修改时间"};
 
 function cfgLoad(){ try{ return JSON.parse(localStorage.getItem(CFG_KEY)||"{}"); }catch(e){ return {}; } }
 function cfgStore(o){ try{ localStorage.setItem(CFG_KEY, JSON.stringify(o)); }catch(e){} }

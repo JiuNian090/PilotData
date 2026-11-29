@@ -15,3 +15,5 @@ desktop.ini
 .vscode/
 *.tmp
 *.log
+
+_work/
