@@ -369,6 +369,8 @@ footer{margin-top:40px; color:var(--muted); font-size:11.5px; line-height:1.9;
   #nav{display:none}
   #mnav{display:flex; align-items:stretch; gap:2px; width:100%}
   #mnav .navi{flex:1 1 0; min-width:0}
+  #mnav .navi .tx{font-size:11px}
+  #mnav .navi.on .tx{font-weight:700}
   .card td.m-hide{display:none !important}
   .card td.m-hide::before{display:none !important}
 }
@@ -755,40 +757,52 @@ function route(){
   const cur=VIEWS.filter(v=>v.k===k)[0];
   document.querySelector("#viewTitle").textContent=cur.t;
   document.querySelector("#viewSub").textContent=cur.s;
-  const mm=document.querySelector("#mMore");
-  if(mm) mm.classList.toggle("on", PRIMARY.indexOf(k)<0);
+  const gk = PROMO_KEYS.indexOf(k)>=0 ? "promo" : (k==="audit" ? "data" : k);
+  [].forEach.call(document.querySelectorAll('#mnav .navi'), b=>b.classList.toggle("on", b.dataset.g===gk));
   closeMore();
   labelCells();
   window.scrollTo({top:0});
   document.title=cur.t+" · 飞行员资质台账";
 }
-/* ---------- 手机端底部导航：4 个主入口 + 更多 ---------- */
-const PRIMARY=["overview","fo","cap","roster"];
+/* ---------- 手机端底部导航：概览 / 晋升 / 全员台账 / 数据 ---------- */
+const PROMO_KEYS=["fo","upg","cap","ins"];
+const MNAV=[
+  {k:"overview", t:"概览",     icon:"grid",   go:"overview"},
+  {k:"promo",    t:"晋升",     icon:"rocket", items:PROMO_KEYS},
+  {k:"roster",   t:"全员台账", icon:"list",   go:"roster"},
+  {k:"data",     t:"数据",     icon:"pulse",  items:["audit"]}
+];
+function promoAlert(){
+  const P=D.people;
+  const foOver=P.filter(p=>["CP_A1","CP_A2","CP_B","CP_C","CP_D"].includes(p.stage)&&p.pipe&&p.pipe.ctlLeft!==null&&p.pipe.ctlLeft<0).length;
+  const upgHot =P.filter(p=>["CP_D","CP_E","CAP_Z"].includes(p.stage)&&p.upg&&(p.upg.times??0)>=2).length;
+  const capHot =P.filter(p=>["CAP_A","CAP_C","CAP_D","CAP_E","CAP_F"].includes(p.stage)&&p.toC&&p.toC.left180!==null&&p.toC.left180<=90).length;
+  const insMiss=P.filter(p=>p.isTeacher&&p.status.key==="missing").length;
+  return foOver+upgHot+capHot+insMiss;
+}
 function buildMNav(){
   const bar=document.querySelector("#mnav");
   if(!bar||bar.children.length) return;
-  PRIMARY.forEach(k=>{
-    const v=VIEWS.filter(x=>x.k===k)[0]; if(!v) return;
-    const c=navCount(k);
+  MNAV.forEach(g=>{
+    let cnt=null, hot=false;
+    if(g.go){ const c=navCount(g.go); if(c){ cnt=c.v; hot=!!c.hot; } }
+    else if(g.k==="promo"){ cnt=promoAlert(); hot=true; }
+    else if(g.k==="data"){ cnt=D.gaps.filter(x=>x.total>0).length; }
     const b=el("button","navi",
-      '<span class="ic">'+(ICON[v.icon]||ICON.grid)+'</span>'+
-      '<span class="tx">'+v.t.replace("阶段","")+'</span>'+
-      (c&&c.v?'<span class="b'+(c.hot&&c.v>0?" hot":"")+'">'+c.v+'</span>':""));
-    b.dataset.k=k;
-    b.onclick=()=>{ location.hash="#/"+k; };
+      '<span class="ic">'+(ICON[g.icon]||ICON.grid)+'</span>'+
+      '<span class="tx">'+g.t+'</span>'+
+      (cnt?'<span class="b'+(hot&&cnt>0?" hot":"")+'">'+cnt+'</span>':""));
+    b.dataset.g=g.k;
+    b.onclick=()=>{ if(g.go) location.hash="#/"+g.go; else openSheet(g); };
     bar.appendChild(b);
   });
-  const mb=el("button","navi",
-    '<span class="ic">'+ICON.list+'</span><span class="tx">更多</span>');
-  mb.id="mMore"; mb.onclick=openMore;
-  bar.appendChild(mb);
 }
-function openMore(){
+function openSheet(g){
   let sh=document.querySelector("#moreSheet");
   if(!sh){ sh=el("div",""); sh.id="moreSheet"; document.body.appendChild(sh); }
-  const rest=VIEWS.filter(v=>PRIMARY.indexOf(v.k)<0);
-  sh.innerHTML='<div class="msmask"></div><div class="msp"><div class="msh">更多板块</div>'+
-    rest.map(v=>{
+  const list=g.items.map(k=>VIEWS.filter(v=>v.k===k)[0]).filter(Boolean);
+  sh.innerHTML='<div class="msmask"></div><div class="msp"><div class="msh">'+g.t+'</div>'+
+    list.map(v=>{
       const c=navCount(v.k);
       return '<button class="msi" data-k="'+v.k+'">'+
         '<span class="ic">'+(ICON[v.icon]||ICON.grid)+'</span>'+
