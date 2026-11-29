@@ -1174,7 +1174,22 @@ function renderRoster(){
   if(un) list=list.filter(p=>p.unit===un);
   if(sta) list=list.filter(p=>p.status.key===sta);
   if(q) list=list.filter(p=>p.name.includes(q)||String(p.id||"").includes(q));
-  list.sort((a,b)=>STAGE_ORDER.indexOf(a.stage)-STAGE_ORDER.indexOf(b.stage) || a.name.localeCompare(b.name,"zh"));
+  // 阶段高的在前：教员 → F 类机长 → … → 学员
+  const ORD = {red:0, amber:1, yellow:2};
+  const rank = x => {
+    const al = (x.alerts||[]).filter(a=>ORD[a.lv]!==undefined);
+    if(!al.length) return {r:3, d:1e9};
+    const r = Math.min(...al.map(a=>ORD[a.lv]));
+    const same = al.filter(a=>ORD[a.lv]===r);
+    const d = Math.min(...same.map(a=> (a.days===null||a.days===undefined) ? 1e8 : a.days));
+    return {r, d};
+  };
+  list.sort((a,b)=>{
+    const ra=rank(a), rb=rank(b);
+    if(ra.r!==rb.r) return ra.r-rb.r;
+    if(ra.d!==rb.d) return ra.d-rb.d;
+    return STAGE_ORDER.indexOf(a.stage)-STAGE_ORDER.indexOf(b.stage) || a.name.localeCompare(b.name,"zh");
+  });
 
   const t=$("#roster");
   t.innerHTML=`<thead><tr>
@@ -1198,7 +1213,7 @@ function renderRoster(){
       <td>${NEXT[p.stage]||"—"}</td>
       <td>${pct===null?"—":`<span class="bar ${pct>=100?"full":pct>=85?"warn":""}"><i style="width:${Math.min(100,pct)}%"></i></span><span class="bar-txt">${pct}%</span>`}</td>
       <td><span class="tag ${p.status.tag}">${p.status.label}</span></td>
-      <td class="src">${na?`${na.name}<div class="src">${na.days===null?"":dayTxt(na.days)}${na.due?" · "+na.due:""}</div>`:"—"}</td>`);
+      <td class="src">${na? na.name+'<div><span class="tag '+lvTag(na.lv)+'" style="padding:0 6px">'+(na.days===null?"—":dayTxt(na.days))+'</span>'+(na.due?' <span class="src">'+na.due+'</span>':"")+'</div>' : "—"}</td>`);
     tr.onclick=()=>openPerson(p.id||p.name);
     tb.appendChild(tr);
   });
