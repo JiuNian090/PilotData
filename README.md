@@ -34,7 +34,7 @@ SZXPilotData/
 │  └─ README.md               目录说明（唯一保留在 Git 里的文件）
 ├─ docs/                      文档（可提交）
 │  ├─ 台账使用说明.md         各视图的口径与字段说明
-│  ├─ 《飞行技术管理手册》 R08-28 正文.pdf   判定依据
+│  ├─ 《飞行技术管理手册》…pdf  判定依据（内部资料，只放本地、已忽略）
 │  └─ 原型/index.html         早期原型（仅留档）
 └─ README.md
 ```
@@ -90,3 +90,4 @@ git config core.hooksPath tools/hooks
 - 判定规则写在 `tools/gen.js`，改动后跑一遍更新脚本，页面会自动跟着变。
 - 页面上的“晋级 / 确认晋级”只是本页演示，写在浏览器 localStorage 里，不写回表格。
 - `docs/台账使用说明.md` 里是各视图的口径说明，改字段前先对一遍。
+- 手册 PDF 等内部文档不进仓库（`*.pdf / *.doc / *.docx` 已忽略），本机放 `docs/` 自行留存。
