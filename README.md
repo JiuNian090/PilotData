@@ -92,10 +92,25 @@
 **路线二 · 浏览器现算**
 
 ```
-多表工作簿 ──拖进页面──▶ assets/xlsx.js 解开 ──▶ engine.js 计算 ──▶ localStorage ──▶ 看板
+《人员资质总表》.xlsx ──拖进页面──▶ assets/xlsx.js 解开 ──▶ engine.js 计算 ──▶ localStorage ──▶ 看板
 ```
 
 第二条路全程在本机完成，页面没有后端、也没有任何接口调用。结果只存在当前浏览器，换机器或清缓存需重新导入。
+
+### 单表模式：《人员资质总表.xlsx》
+
+十几张分表是为了从云端同步才存在的中间形态，日常维护不需要。`tools/make-master.js` 把它们压成**一张表、一人一行、81 列**：
+
+```
+data/work/dump.json（或云端导出）──tablesToMaster()──▶ 人员资质总表（81 列）──make-master.js──▶ data/raw/人员资质总表.xlsx
+                                                              ▲
+                                         浏览器拖进来 ──masterToTables()──▶ 引擎认识的多表 ──▶ 实时计算
+```
+
+- 表里三张工作表：`说明`（怎么填）、`人员资质总表`（数据）、`字段字典`（每一列算什么）。
+- 列名和顺序由 `web/assets/engine.js` 里的 `M_HEAD` 定义，**不要手动增删列**；要加字段先改引擎再重新生成。
+- `masterToTables()` 与 `tablesToMaster()` 互为逆运算，`node tools/check-master.js` 会做往返比对，算出的结果必须与多表路径一致。
+- 浏览器优先认 `人员资质总表`，找不到才退回旧的多表工作簿（`人员基础信息`）。
 
 ## 日常使用
 

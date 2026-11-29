@@ -10,6 +10,7 @@
   const DATA_KEY = "szw5_data_v1";
   const SRC_KEY = "szw5_data_src_v1";
   const REQUIRED = "人员基础信息";
+  const MASTER = "人员资质总表";
   const BUILD = "2026-11-29 19:30";
 
   function readCache() {
@@ -100,8 +101,8 @@
       ${_warn}
 
       <div class="boot-drop" id="bootDrop">
-        <b>把多表工作簿拖到这里，或点击选择</b>
-        <span>.xlsx（云端导出的整套表）· 解析后立即算出阶段、缺口和预警</span>
+        <b>把《人员资质总表》拖到这里，或点击选择</b>
+        <span>.xlsx · 一张表一行一人，拖进来立刻算出阶段、缺口和预警；旧的多表工作簿也认</span>
       </div>
       <div class="boot-row">
         <button class="boot-btn primary" id="bootPickXlsx">选择 Excel</button>
@@ -138,14 +139,23 @@
         return;
       }
       const sheets = await root.SZXlsx.readSheets(file);
-      if (!sheets.data[REQUIRED]) {
-        state("这份表里没找到「" + REQUIRED + "」工作表。需要云端导出的整套多表工作簿，单张总表算不出内控线。", "err");
+      // 两种入口：单张《人员资质总表》（以后的主线），或云端导出的整套多表工作簿（老路径）
+      let tables, how;
+      if (sheets.data[MASTER]) {
+        tables = root.SZEngine.masterToTables(sheets.data[MASTER]);
+        how = "主表 " + (sheets.data[MASTER].length - 1) + " 人";
+      } else if (sheets.data[REQUIRED]) {
+        tables = sheets.data;
+        how = "多表 " + sheets.list.length + " 张";
+      } else {
+        state("这份表里既没有「" + MASTER + "」也没有「" + REQUIRED + "」工作表。" +
+          "如果你刚生成过主表，确认第一行是表头、第二行开始是人。", "err");
         return;
       }
-      state("解析完成，共 " + sheets.list.length + " 张表，正在计算 …");
-      const data = root.SZEngine.computeEngine(sheets.data);
+      state("解析完成（" + how + "），正在计算 …");
+      const data = root.SZEngine.computeEngine(tables);
       if (!data.people || !data.people.length) {
-        state("表里有「" + REQUIRED + "」但没解析出人员，检查一下表头是否在第一行。", "err");
+        state("表读到了，但没解析出人员。检查一下表头是否在第一行、姓名列有没有值。", "err");
         return;
       }
       writeCache(data, { kind: "xlsx", name: file.name, at: new Date().toISOString().slice(0, 16).replace("T", " ") });

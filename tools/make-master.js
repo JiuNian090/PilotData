@@ -1,165 +1,191 @@
 // 生成《人员资质总表.xlsx》——以后长期维护的唯一主表
+// 用法：node tools/make-master.js [dump.json 路径]
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
+const E = require(path.join(ROOT, 'web', 'assets', 'engine.js'));
 
-/* ---------- 现有数据 ---------- */
-const dump = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'work', 'dump.json'), 'utf8'));
-function table(name){
-  const rows = dump.data[name] || [];
-  const head = (rows[0] || []).map(x => (x || '').trim());
-  const idx = {}; head.forEach((h,i)=>{ if(h && idx[h]===undefined) idx[h]=i; });
-  const out = [];
-  for(const r of rows.slice(1)){
-    if(!r || !r.some(v=>v!=='' && v!==undefined)) continue;
-    const o = {}; for(const k in idx) o[k] = r[idx[k]]===undefined?'':r[idx[k]];
-    out.push(o);
-  }
-  return out;
-}
-const base = table('人员基础信息').filter(r=>r['姓名']);
-const A1=table('A1副驾驶资质监控'), A2=table('A2副驾驶资质监控'),
-      B=table('B类副驾驶监控'), C=table('C类副驾驶监控'),
-      D=table('D类副驾驶'), E=table('E类副驾驶'), ZD=table('重点带飞名单');
-function byId(a){ const m={}; a.forEach(r=>{ const id=String(r['员工号']||'').trim(); if(id) m[id]=r; }); return m; }
-const MA1=byId(A1),MA2=byId(A2),MB=byId(B),MC=byId(C),MD=byId(D),ME=byId(E);
+const SRC = process.argv[2] || path.join(ROOT, 'data', 'work', 'dump.json');
+const dump = JSON.parse(fs.readFileSync(SRC, 'utf8'));
+const master = E.tablesToMaster(dump.data);
+const HEAD = master[0];
+const BODY = master.slice(1);
 
-function d(v){
-  if(v===null||v===undefined||v==='') return '';
-  if(typeof v==='string' && /^\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2}$/.test(v)){
-    const m=v.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
-    return `${m[1]}-${String(m[2]).padStart(2,'0')}-${String(m[3]).padStart(2,'0')}`;
-  }
-  const n=Number(v); if(!isFinite(n)||n<20000||n>80000) return '';
-  const dt=new Date(Date.UTC(1899,11,30)+Math.round(n)*86400000);
-  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth()+1).padStart(2,'0')}-${String(dt.getUTCDate()).padStart(2,'0')}`;
-}
-const radioMap = {};
-[A2,B].forEach(list=>list.forEach(r=>{
-  const id=String(r['员工号']||'').trim(), v=String(r['国际报务资格']||'').trim();
-  if(id&&v) radioMap[id] = (v==='有'||v==='具备')?'具备':(v==='无'?'无':v);
-}));
-const teacherLevel = {};
-ZD.forEach(r=>{ const n=String(r['姓名']||'').trim(), l=String(r['教员等级']||'').trim(); if(n&&l&&!teacherLevel[n]) teacherLevel[n]=l; });
+console.log('源文件:', path.relative(ROOT, SRC));
+console.log('主表:', BODY.length, '人 ×', HEAD.length, '列');
 
-/* ---------- 计算视图（从 data.js 读现成的判定结果） ---------- */
-let DATA = null;
-try{
-  const src = fs.readFileSync(path.join(ROOT, 'data', 'build', 'data.js'), 'utf8').replace(/^window\.DATA\s*=\s*/, '').replace(/;\s*$/, '');
-  DATA = JSON.parse(src);
-}catch(e){ console.error('读取 data.js 失败，系统视图留空', e.message); }
+/* ---------- 谁能改 / 怎么填 ---------- */
+const MAIN = new Set(['姓名', '员工号', '技术等级', '所属班组']);
+const GROUP = {
+  '基本信息': ['姓名', '员工号', '所属班组', '技术等级', '最后修改人', '修改时间'],
+  '年龄与英语': ['出生日期', '年龄', '英语等级', '英语到期日期'],
+  '经历总量': ['总经历时间', '总起落'],
+  '运行资质': ['RNP资质', '三类资质', '昆明机场', '大连机场', 'FBOP', 'ENEA', 'ESEA', 'RNEA', 'RSEA'],
+  '阶段日期': ['A1生效日', 'A2生效日', 'B类生效日', 'C类生效日', '进入D类日', '进入E类日', 'A类机长聘任日', 'C类机长日'],
+  'A1 建经历': ['航线25小时经历', '100小时已积累时间', '阶段累计起落', '跟班2个航段', '100小时到期日期'],
+  '阶段积累': ['阶段累计小时', '报务培训', '一体化培训', '差起落数', '升级次数'],
+  '左座 / 带飞': ['左座累计时间', '左座累计起落', '左座开始日', '左座模拟机通过日', '左座本场通过日',
+    '左座检查类型', '左座检查日期', '左座检查结果', '机长答辩日期', '答辩情况'],
+  'A 类转 C': ['二检通过日期', 'A类机长时间', 'A类机长起落', 'A转C评估日期', '检查结论', '机长情况备注'],
+  '报检': ['是否满足检查需求', '首次满足报检条件日期', '申请检查日期', '等待检查天数', '报检检查日期', '带飞教员'],
+  '升级通道': ['升级-总时间', '升级-总起落', '升级-已补充时间', '升级-已补充起落', '升级-还需补充时间',
+    '升级-还需补充起落', '升级-最近检查日', '升级-不通过情况', '升级-模拟机', '升级-模拟机日期',
+    '升级-本场训练', '升级-本场通过日', '升级-情况备注'],
+  '教员': ['教员等级', '带飞对象1', '带飞对象2', '带飞对象3'],
+  '月均起落': ['月均起落1', '月均起落2', '月均起落3']
+};
+const GROUP_OF = {};
+for (const g in GROUP) GROUP[g].forEach(h => { GROUP_OF[h] = g; });
 
-function sysRow(id,name){
-  if(!DATA) return [id,name,'','','',''];
-  const p = DATA.people.find(x=>String(x.id)===String(id) || x.name===name);
-  if(!p) return [id,name,'','','',''];
-  const alert = (p.alerts||[]).slice().sort((a,b)=>(a.days??99999)-(b.days??99999))[0];
-  const build = p.build ? p.build.text : '';
-  return [id, name, p.stageLabel||'', p.status? p.status.label:'', build,
-          alert? (alert.name+' '+(alert.days==null?'':(alert.days<0?'逾期'+(-alert.days)+'天':'剩'+alert.days+'天'))) : '—'];
-}
+const WHY = {
+  '姓名': '主键，必须与云档一致；改名会断历史',
+  '员工号': '主键，必填；重复或空号在网页上会报「主档缺人」',
+  '技术等级': '决定这个人落在哪条晋升链上（学员 / A1–E 副驾驶 / Z–F 机长 / 教员）',
+  '所属班组': '按班组筛选统计',
+  '最后修改人': '留痕，网页侧栏会显示',
+  '修改时间': '留痕，用来算「距今多久没更新」',
+  '出生日期': '算年龄，45 周岁是升级训练上限',
+  '年龄': '公式失效过（125 / 5），以出生日期为准，这一列可以不填',
+  '英语等级': 'ICAO 等级，4 级是升级训练准入',
+  '英语到期日期': '三年一测，临期 / 逾期都进预警台',
+  '总经历时间': 'A2 300h、B 600h、C 1500h 的门槛分子',
+  '总起落': '同上，起落口径',
+  'A1生效日': 'A1→A2 的 24 个月红线起点',
+  'A2生效日': 'A2→B 的 24 个月法定红线、15 个月分部内控线',
+  'B类生效日': 'B→C/D 的 18 个月分控线',
+  'C类生效日': 'C→D 的 18 个月分控线',
+  '进入D类日': 'D 类升级训练资格起算',
+  '进入E类日': 'E 类左座 250h / 80 落 起算',
+  'A类机长聘任日': 'A→C 转类的 210 天期限起点',
+  'C类机长日': 'C 类机长在岗时长',
+  '航线25小时经历': 'A1 建经历第一段',
+  '100小时已积累时间': 'A1 建经历第二段，满 100h 才能报检',
+  '阶段累计起落': '当前阶段的积累起落（A1 用总起落数，A2/B/C 用转类积累数）',
+  '阶段累计小时': '当前阶段积累小时（现用于 600h / 1500h 门槛）',
+  '跟班2个航段': 'A1 报检前置条件',
+  '100小时到期日期': 'A1 建经历 120 天窗口的到期日',
+  '报务培训': 'A2 报检前须完成',
+  '一体化培训': 'A2/B/C 报检前须完成',
+  '差起落数': 'D 类升级训练资格的起落缺口，≤0 视为满足',
+  '升级次数': '累计升级次数，达 3 次转资深副驾驶',
+  '左座累计时间': 'E 类左座 250h 门槛',
+  '左座累计起落': 'E 类左座 80 落门槛',
+  '左座开始日': '左座积累的起算日',
+  '左座模拟机通过日': '左座三节点之一',
+  '左座本场通过日': '左座三节点之一',
+  '左座检查类型': '一检 / 二检',
+  '左座检查日期': '左座检查的日期',
+  '左座检查结果': '通过 / 未通过 / 还未检查',
+  '机长答辩日期': '左座链条最后一关',
+  '答辩情况': '答辩结论',
+  '二检通过日期': 'A→C 210 天的起算日',
+  'A类机长时间': 'A→C 的 10h 门槛分子',
+  'A类机长起落': 'A→C 的起落门槛分子',
+  'A转C评估日期': '转 C 类评估',
+  '检查结论': '转类检查结论',
+  '机长情况备注': '自由文本，会显示在详情页',
+  '是否满足检查需求': '报检队列的开关',
+  '首次满足报检条件日期': '报检排队起点',
+  '申请检查日期': '已申请日期',
+  '等待检查天数': '排队天数，超期会预警',
+  '报检检查日期': '实际检查日期',
+  '带飞教员': '报检时的带飞教员',
+  '升级-总时间': '升级训练的总经历',
+  '升级-总起落': '升级训练的总起落',
+  '升级-已补充时间': '上一轮不通过后补的时间',
+  '升级-已补充起落': '上一轮不通过后补的起落',
+  '升级-还需补充时间': '还差多少小时才能再报检',
+  '升级-还需补充起落': '还差多少起落才能再报检',
+  '升级-最近检查日': '最近一次升级检查',
+  '升级-不通过情况': '模拟机 / 本场 / 复训哪一项没过',
+  '升级-模拟机': '模拟机结论',
+  '升级-模拟机日期': '模拟机日期',
+  '升级-本场训练': '本场结论',
+  '升级-本场通过日': '本场通过日期',
+  '升级-情况备注': '自由文本',
+  '教员等级': 'A/B 类教员、L1/L2',
+  '带飞对象1': '固定带飞对象（最多 3 人）',
+  '带飞对象2': '固定带飞对象',
+  '带飞对象3': '固定带飞对象',
+  '月均起落1': '近期月度起落，用来估算「预计达标」日期',
+  '月均起落2': '近期月度起落',
+  '月均起落3': '近期月度起落'
+};
 
-/* ---------- 主表列定义 ---------- */
-// owner: main=主键 admin=管理员改 self=本人改
-const COLS = [
-  ['员工号','main',12],['姓名','main',10],['班组','admin',10],['技术等级','admin',14],['等级生效日','admin',12],
-  ['出生日期','self',12],['联系电话','self',13],['ICAO等级','self',10],['英语到期日期','self',12],
-  ['总经历时间(h)','self',12],['总起落(个)','self',10],['本机型经历(h)','self',12],['本机型起落(个)','self',12],
-  ['本机型机长经历(h)','self',15],['本机型机长起落(个)','self',15],
-  ['A1生效日','admin',12],['A2生效日','admin',12],['B类生效日','admin',12],['C类生效日','admin',12],
-  ['进入D类日','admin',12],['进入E类日','admin',12],['巡航机长日','admin',12],['A类机长聘任日','admin',14],['C类机长日','admin',12],
-  ['执照到期日','self',12],['体检合格证到期日','self',15],['熟练检查日期','self',12],
-  ['机长年度航线检查','self',14],['应急生存训练日期','self',15],['危险品训练日期','self',15],
-  ['近期经历(90天3起落)','self',16],
-  ['运行情况','admin',12],['RNP资质','self',10],['三类资质','self',10],
-  ['昆明机场','self',10],['大连机场','self',10],['国际报务资格','self',14],
-  ['教员等级','admin',14],['教员聘任日期','admin',13],['聘期届满日','admin',12],['最近更新检查日','self',14]
+/* ---------- 说明页 ---------- */
+const NOTE = [
+  ['项目', '说明'],
+  ['这张表是什么', '今后唯一的人员资质主表。一人一行，网页直接读这张表算阶段、缺口和预警，不再维护十几张分表。'],
+  ['怎么用', '改完另存为 .xlsx，在网页上点「换一份数据」把文件拖进去即可，数据不出本机。'],
+  ['表头颜色', '蓝 = 主键（姓名 / 员工号 / 技术等级 / 班组），改名会断历史；灰 = 业务字段，直接改。'],
+  ['列的顺序', '不要增删列，也不要改列名。新增字段要先在 tools 里改引擎，再重新生成这张表。'],
+  ['行的顺序', '随便排。识别一个人靠「员工号」，员工号空着才退回用姓名。'],
+  ['日期格式', '一律 2026-11-30。不要写「11月30日」，也不要留 Excel 序列号（46355 这种）。'],
+  ['小时 / 起落', '纯数字，小时可带一位小数（1280.5），不要写单位。'],
+  ['不知道怎么办', '留空，不要猜。空着网页会显示「待回填」并进数据体检，猜了反而算错。'],
+  ['确实不涉及', '运行资质类填「不涉及」或「无」，不要留空。'],
+  ['更新时机', '资质每次检查通过后一周内更新；基本信息半年一次。'],
+  ['空白行', '完全空白的行会被忽略，可以留着当缓冲区。'],
+  ['依据', '《飞行技术管理手册》CSN-FLT-02 R08-28：3.4.4 晋级与训练、3.4.4.3 起落与期限、3.4.4.8 机长等级、5.4 航线资格、6.7–6.9 聘任、6.14 资质监控。'],
+  ['生成方式', 'node tools/make-master.js —— 从云端导出或上一版主表重新生成，保证列名和顺序固定。']
 ];
 
-const rows = base.map(r=>{
-  const id = String(r['员工号']||'').trim();
-  const name = String(r['姓名']).trim();
-  return {
-    id, name,
-    unit: String(r['所属班组']||'').trim(),
-    grade: String(r['技术等级']||'').trim(),
-    birth: d(r['出生日期']),
-    en: String(r['英语等级']||'').replace('ICAO','').trim(),
-    enExp: d(r['英语到期日期']),
-    totalH: String(r['总经历时间']||'').trim(),
-    totalL: String(r['总起落']||'').trim(),
-    a1: MA1[id]? d(MA1[id]['A1资质生效日期']) : d(r['A1日期']),
-    a2: MA2[id]? d(MA2[id]['A2生效日期']) : d(r['A2日期']),
-    b:  MB[id] ? d(MB[id]['B类生效日期'])  : d(r['B类日期']),
-    c:  MC[id] ? d(MC[id]['C类生效日期'])  : d(r['C类日期']),
-    dd: MD[id] ? d(MD[id]['进入D类时间'])  : d(r['D类日期']),
-    ee: ME[id] ? d(ME[id]['进入E类时间'])  : '',
-    tlevel: teacherLevel[name] || (/(A|B)类教员/.test(String(r['技术等级']||'')) ? String(r['技术等级']) : ''),
-    run: String(r['运行情况']||'').trim(), rnp: String(r['RNP资质']||'').trim(),
-    three: String(r['三类资质']||'').trim(), km: String(r['昆明机场']||'').trim(),
-    dl: String(r['大连机场']||'').trim(), radio: radioMap[id]||''
-  };
+/* ---------- 字段字典 ---------- */
+const DICT = [['字段', '分组', '谁能改', '用来算什么 / 怎么填']];
+HEAD.forEach(h => {
+  DICT.push([h, GROUP_OF[h] || '其他', MAIN.has(h) ? '主键（不能乱改）' : '管理员 / 本人', WHY[h] || '原表字段，按实际填写']);
 });
 
-const mainRows = rows.map(p=>[
-  p.id,p.name,p.unit,p.grade,'', p.birth,'',p.en,p.enExp, p.totalH,p.totalL,'','','','',
-  p.a1,p.a2,p.b,p.c,p.dd,p.ee,'','','', '','','','','','', '', p.run,p.rnp,p.three,p.km,p.dl,p.radio, p.tlevel,'','',''
-]);
-
-const SYS = (DATA? DATA.people : []).map(p=>sysRow(p.id,p.name));
-
-/* ---------- XLSX ---------- */
-const CRC=(()=>{const t=new Int32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c;}return t;})();
-function crc32(b){let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&0xFF]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
-function zipStore(files){
-  const chunks=[],central=[];let off=0;
-  for(const f of files){
-    const nb=Buffer.from(f.name,'utf8'),data=Buffer.from(f.data,'utf8'),crc=crc32(data);
-    const lh=Buffer.alloc(30);
-    lh.writeUInt32LE(0x04034b50,0);lh.writeUInt16LE(20,4);lh.writeUInt16LE(0x0800,6);lh.writeUInt16LE(0,8);lh.writeUInt16LE(0,10);lh.writeUInt16LE(0,12);
-    lh.writeUInt32LE(crc,14);lh.writeUInt32LE(data.length,18);lh.writeUInt32LE(data.length,22);lh.writeUInt16LE(nb.length,26);lh.writeUInt16LE(0,28);
-    chunks.push(lh,nb,data);
-    const ch=Buffer.alloc(46);
-    ch.writeUInt32LE(0x02014b50,0);ch.writeUInt16LE(20,4);ch.writeUInt16LE(20,6);ch.writeUInt16LE(0x0800,8);
-    ch.writeUInt16LE(0,10);ch.writeUInt16LE(0,12);ch.writeUInt16LE(0,14);ch.writeUInt32LE(crc,16);
-    ch.writeUInt32LE(data.length,20);ch.writeUInt32LE(data.length,24);ch.writeUInt16LE(nb.length,28);
-    ch.writeUInt16LE(0,30);ch.writeUInt16LE(0,32);ch.writeUInt16LE(0,34);ch.writeUInt16LE(0,36);ch.writeUInt32LE(0,38);ch.writeUInt32LE(off,42);
-    central.push(ch,nb);off+=30+nb.length+data.length;
+/* ---------- XLSX 写入（无依赖的最小实现） ---------- */
+const CRC = (() => { const t = new Int32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c; } return t; })();
+function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipStore(files) {
+  const chunks = [], central = []; let off = 0;
+  for (const f of files) {
+    const nb = Buffer.from(f.name, 'utf8'), data = Buffer.from(f.data, 'utf8'), crc = crc32(data);
+    const lh = Buffer.alloc(30);
+    lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt16LE(0x0800, 6); lh.writeUInt16LE(0, 8); lh.writeUInt16LE(0, 10); lh.writeUInt16LE(0, 12);
+    lh.writeUInt32LE(crc, 14); lh.writeUInt32LE(data.length, 18); lh.writeUInt32LE(data.length, 22); lh.writeUInt16LE(nb.length, 26); lh.writeUInt16LE(0, 28);
+    chunks.push(lh, nb, data);
+    const ch = Buffer.alloc(46);
+    ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(20, 4); ch.writeUInt16LE(20, 6); ch.writeUInt16LE(0x0800, 8);
+    ch.writeUInt16LE(0, 10); ch.writeUInt16LE(0, 12); ch.writeUInt16LE(0, 14); ch.writeUInt32LE(crc, 16);
+    ch.writeUInt32LE(data.length, 20); ch.writeUInt32LE(data.length, 24); ch.writeUInt16LE(nb.length, 28);
+    ch.writeUInt16LE(0, 30); ch.writeUInt16LE(0, 32); ch.writeUInt16LE(0, 34); ch.writeUInt16LE(0, 36); ch.writeUInt32LE(0, 38); ch.writeUInt32LE(off, 42);
+    central.push(ch, nb); off += 30 + nb.length + data.length;
   }
-  const cb=Buffer.concat(central),eocd=Buffer.alloc(22);
-  eocd.writeUInt32LE(0x06054b50,0);eocd.writeUInt16LE(0,4);eocd.writeUInt16LE(0,6);
-  eocd.writeUInt16LE(files.length,8);eocd.writeUInt16LE(files.length,10);
-  eocd.writeUInt32LE(cb.length,12);eocd.writeUInt32LE(off,16);eocd.writeUInt16LE(0,20);
-  return Buffer.concat([Buffer.concat(chunks),cb,eocd]);
+  const cb = Buffer.concat(central), eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0); eocd.writeUInt16LE(0, 4); eocd.writeUInt16LE(0, 6);
+  eocd.writeUInt16LE(files.length, 8); eocd.writeUInt16LE(files.length, 10);
+  eocd.writeUInt32LE(cb.length, 12); eocd.writeUInt32LE(off, 16); eocd.writeUInt16LE(0, 20);
+  return Buffer.concat([Buffer.concat(chunks), cb, eocd]);
 }
-const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-function col(i){let s='';i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26);}return s;}
+const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+function col(i) { let s = ''; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
 
-/* 列样式：1 主键 2 管理员 3 本人 4 系统 */
-function sheetXml(sheet){
-  const widths=(sheet.widths||[]).map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('');
-  const rows=[]; if(sheet.header) rows.push(sheet.header);
-  (sheet.rows||[]).forEach(r=>rows.push(r));
-  const body=rows.map((r,ri)=>{
-    const cells=r.map((v,ci)=>{
-      const ref=col(ci)+(ri+1);
-      let st=' s="4"';
-      if(ri===0 && sheet.header){
-        const o=sheet.owner? sheet.owner[ci] : 'main';
-        st = o==='main'?' s="1"' : o==='admin'?' s="2"' : o==='self'?' s="3"' : ' s="5"';
-      } else if(sheet.owner && sheet.owner[ci]==='sys'){ st=' s="6"'; }
-      if(v===''||v==null) return `<c r="${ref}"${st}/>`;
-      const isNum = typeof v==='number' || (/^-?\d+(\.\d+)?$/.test(String(v)) && String(v).length<12 && !/^\d{4}-\d{2}-\d{2}$/.test(String(v)));
-      if(isNum) return `<c r="${ref}"${st}><v>${v}</v></c>`;
+function sheetXml(sh) {
+  const widths = (sh.widths || []).map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('');
+  const rows = [sh.header].concat(sh.rows || []);
+  const body = rows.map((r, ri) => {
+    const cells = r.map((v, ci) => {
+      const ref = col(ci) + (ri + 1);
+      let st = ' s="4"';
+      if (ri === 0 && sh.header) {
+        const o = sh.owner ? sh.owner[ci] : 'main';
+        st = o === 'main' ? ' s="1"' : o === 'admin' ? ' s="2"' : o === 'self' ? ' s="3"' : ' s="5"';
+      }
+      if (v === '' || v == null) return `<c r="${ref}"${st}/>`;
+      const isNum = typeof v === 'number' || (/^-?\d+(\.\d+)?$/.test(String(v)) && String(v).length < 12 && !/^\d{4}-\d{2}-\d{2}$/.test(String(v)));
+      if (isNum) return `<c r="${ref}"${st}><v>${v}</v></c>`;
       return `<c r="${ref}"${st} t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`;
     }).join('');
-    return `<row r="${ri+1}"${ri===0&&sheet.header?' ht="24" customHeight="1"':''}>${cells}</row>`;
+    return `<row r="${ri + 1}"${ri === 0 && sh.header ? ' ht="26" customHeight="1"' : ''}>${cells}</row>`;
   }).join('');
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths}</cols><sheetData>${body}</sheetData></worksheet>`;
 }
 
-const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <fonts count="3"><font><sz val="10"/><name val="微软雅黑"/></font>
 <font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="微软雅黑"/></font>
@@ -179,75 +205,52 @@ const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center"/></xf>
 <xf numFmtId="0" fontId="1" fillId="5" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
 <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center"/></xf>
-</cellXfs></styleSheet>`;
+</cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
 
-const SHEETS=[
-  {name:'说明', widths:[16,92], rows:[
-    ['项目','说明'],
-    ['这张表是什么','今后唯一的人员资质主表。网页从这里取数，不再另外维护。'],
-    ['表头颜色','蓝=主键（不许改）；灰=管理员维护；绿=本人维护；红=系统计算（只读）。'],
-    ['本人怎么改','只改绿色列自己的那一行。灰色列发现不对，找管理员。'],
-    ['日期格式','2026-11-30（年-月-日）。不要写「11月30日」，也不要留 Excel 日期序列号。'],
-    ['小时/起落','纯数字，小时保留一位小数（1280.5），不带单位。'],
-    ['不知道怎么办','留空，不要猜；确实不涉及的填「—」。'],
-    ['更新时机','资质每次通过检查后一周内更新；基本信息半年一次。'],
-    ['系统视图','另一张表里是脚本算出来的阶段、进度、预警，只读，不要手填。'],
-    ['变更留痕','每次改完在「变更记录」里补一行，写清字段、旧值、新值。'],
-    ['运行资质','RNP、三类、昆明、大连、国际报务按「具备/无」填；跑不了的写「无」，不要留空。']
-  ]},
-  {name:'人员资质总表', owner:COLS.map(c=>c[1]), widths:COLS.map(c=>c[2]),
-   header:COLS.map(c=>c[0]), rows:mainRows},
-  {name:'系统视图(只读)', owner:['sys','sys','sys','sys','sys','sys'], widths:[12,10,16,14,22,26],
-   header:['员工号','姓名','当前阶段','状态','建经历判定','最近预警'], rows:SYS},
-  {name:'变更记录', widths:[12,10,12,18,18,14,14,26],
-   header:['日期','员工号','姓名','字段','旧值','新值','修改人','依据/备注'], rows:[]},
-  {name:'字段字典', widths:[20,10,10,22,40,20],
-   header:['字段','类型','谁能改','用来算什么','依据'],
-   rows:[
-    ['出生日期','日期','本人','45 周岁升级上限','3.4.4.5(2)a'],
-    ['ICAO等级','4/5/6','本人','升级训练准入','3.4.9.2(13)'],
-    ['英语到期日期','日期','本人','英语复测预警','3.4.9.2(9)'],
-    ['总经历时间/总起落','数字','本人','A2/B/C 晋级门槛','3.4.4.3'],
-    ['本机型机长经历/起落','数字','本人','C→D、D→E、E→F 门槛','3.4.4.8'],
-    ['A1–C 类生效日','日期','管理员','24 个月红线、建经历窗口','3.4.4.3'],
-    ['A类机长聘任日','日期','管理员','转 C 类 210 天期限起点','3.4.4.8(4)'],
-    ['执照到期日','日期','本人','资质预警','7.1.1'],
-    ['体检合格证到期日','日期','本人','资质预警','CCAR-67'],
-    ['熟练检查日期','日期','本人','12 个月周期','3.4'],
-    ['机长年度航线检查','日期','本人','12 个月周期','5.4.3.1'],
-    ['应急生存/危险品','日期','本人','24 个月周期','CCAR-121.417/415'],
-    ['近期经历(90天3起落)','是/否','本人','排班资格','CCAR-121.439'],
-    ['教员等级/聘任日','文本/日期','管理员','教员资格链与聘期','6.9'],
-    ['最近更新检查日','日期','本人','36 个月有效期','3.4.6']
-   ]}
+const widthOf = h => {
+  const s = String(h);
+  if (/时间|日期|备注|说明|对象|情况|结论|不通过|教员等级/.test(s)) return Math.max(14, Math.min(26, s.length * 2.4));
+  if (/姓名/.test(s)) return 10;
+  if (/员工号/.test(s)) return 9;
+  if (/技术等级|所属班组/.test(s)) return 12;
+  return Math.max(9, Math.min(18, s.length * 1.9 + 2));
+};
+
+const SHEETS = [
+  { name: '说明', widths: [18, 96], header: NOTE[0], rows: NOTE.slice(1), owner: ['main', 'admin'] },
+  { name: '人员资质总表', widths: HEAD.map(widthOf), header: HEAD, rows: BODY, owner: HEAD.map(h => MAIN.has(h) ? 'main' : 'admin') },
+  { name: '字段字典', widths: [22, 14, 16, 60], header: DICT[0], rows: DICT.slice(1), owner: ['main', 'admin', 'admin', 'admin'] }
 ];
 
-const files=[
-  {name:'[Content_Types].xml',data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+const files = [
+  { name: '[Content_Types].xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
 <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
 <Default Extension="xml" ContentType="application/xml"/>
 <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
 <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
-${SHEETS.map((s,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}
-</Types>`},
-  {name:'_rels/.rels',data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+${SHEETS.map((s, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}
+</Types>` },
+  { name: '_rels/.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
 <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
-</Relationships>`},
-  {name:'xl/workbook.xml',data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+</Relationships>` },
+  { name: 'xl/workbook.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-<sheets>${SHEETS.map((s,i)=>`<sheet name="${esc(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`},
-  {name:'xl/_rels/workbook.xml.rels',data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<sheets>${SHEETS.map((s, i) => `<sheet name="${esc(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>` },
+  { name: 'xl/_rels/workbook.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-${SHEETS.map((s,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}
-<Relationship Id="rId${SHEETS.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
-</Relationships>`},
-  {name:'xl/styles.xml',data:styles},
-  ...SHEETS.map((s,i)=>({name:`xl/worksheets/sheet${i+1}.xml`,data:sheetXml(s)}))
+${SHEETS.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}
+<Relationship Id="rId${SHEETS.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>` },
+  { name: 'xl/styles.xml', data: styles },
+  ...SHEETS.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, data: sheetXml(s) }))
 ];
 
-const out=zipStore(files);
-fs.writeFileSync(path.join(ROOT,'data','raw','人员资质总表.xlsx'),out);
-console.log('生成 人员资质总表.xlsx', out.length,'bytes');
-console.log('表:',SHEETS.map(s=>s.name+'('+(s.rows?s.rows.length:0)+')').join(' | '));
+const OUT = path.join(ROOT, 'data', 'raw', '人员资质总表.xlsx');
+fs.mkdirSync(path.dirname(OUT), { recursive: true });
+const buf = zipStore(files);
+fs.writeFileSync(OUT, buf);
+console.log('写入:', path.relative(ROOT, OUT), (buf.length / 1024).toFixed(1) + ' KB');
+console.log('工作表:', SHEETS.map(s => s.name + '(' + s.rows.length + ')').join(' | '));

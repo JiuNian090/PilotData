@@ -126,6 +126,8 @@ const Cc   = table('C类副驾驶');
 const ZJ   = table('深圳基地总经历') || table('基地总经历');   // 云端表名可改，两个名字都认
 
 function byId(arr){ const m=new Map(); arr.forEach(r=>{ const id=String(r['员工号']||'').trim(); if(id) m.set(id,r); }); return m; }
+// C 类表的列名在云端有两个写法（转C/D积累起落数 / 转D积累起落数），都认
+const cdLdg = r => r ? ((r['转C/D积累起落数']!==undefined && r['转C/D积累起落数']!=='') ? r['转C/D积累起落数'] : r['转D积累起落数']) : undefined;
 const M = {
   A1:byId(A1M), A2:byId(A2M), B:byId(BM), C:byId(CM),
   A2C:byId(A2C), LZ:byId(LZ), NJ:byId(NJ), D:byId(D2), E:byId(E2),
@@ -212,7 +214,7 @@ for(const r of base){
   if(st.key==='CP_B'||st.key==='CP_C'){
     const src = st.key==='CP_B'? b : c;
     const need = st.key==='CP_B'? 100 : 200;
-    const lg=num(src&&src['转C/D积累起落数']);
+    const lg=num(cdLdg(src));
     const hTot=num(src&&src['总经历时间']);
     const yt=String((src&&src['是否完成一体化培训'])||'');
     p.items.push(item(`转 ${st.key==='CP_B'?'C':'D'} 积累起落（需 ${need}）`, lg, need, '个', lg===null?null:lg>=need));
@@ -317,7 +319,7 @@ for(const r of base){
       let gapLdg=null, needLdg=null, gapTxt='';
       if(st.key==='CP_A2'){ needLdg=30; gapLdg = num(a2&&a2['转B积累起落数'])!=null ? Math.max(0,30-num(a2['转B积累起落数'])) : null; }
       if(st.key==='CP_B'){ needLdg=100; gapLdg = num(b&&b['转C/D积累起落数'])!=null ? Math.max(0,100-num(b['转C/D积累起落数'])) : null; }
-      if(st.key==='CP_C'){ needLdg=200; gapLdg = num(c&&c['转C/D积累起落数'])!=null ? Math.max(0,200-num(c['转C/D积累起落数'])) : null; }
+      if(st.key==='CP_C'){ needLdg=200; const cl=num(cdLdg(c)); gapLdg = cl!=null? Math.max(0,200-cl) : null; }
       if(st.key==='CP_D'){ gapLdg = num(d&&d['差起落数']); if(gapLdg===null) gapLdg = num(nj&&nj['还需补充起落数']); }
       if(st.key==='CP_E'){ const ll=num(e&&e['左坐累计起落']); gapLdg = ll!=null? Math.max(0,80-ll) : num(nj&&nj['还需补充起落数']); }
       if(st.key==='CP_A1'){ const h=num(a1&&a1['100小时已积累时间']); gapLdg = h!=null? Math.max(0,100-h):null; needLdg=100; }
@@ -346,7 +348,7 @@ for(const r of base){
       else if(st.key==='CP_E'){ curH = num(e&&e['左坐累计时间']); curLdg = num(e&&e['左坐累计起落']); }
       else {
         curH = (p.totalH!=null)? p.totalH : num(st.key==='CP_A2'?a2&&a2['总经历时间']:st.key==='CP_B'?b&&b['总经历时间']:c&&c['总经历时间']);
-        curLdg = num(st.key==='CP_A2'?a2&&a2['转B积累起落数']:st.key==='CP_B'?b&&b['转C/D积累起落数']:c&&c['转C/D积累起落数']);
+        curLdg = num(st.key==='CP_A2'?a2&&a2['转B积累起落数']:st.key==='CP_B'?b&&b['转C/D积累起落数']:cdLdg(c));
       }
       const doneH = bd.h==null ? true : (curH!=null && curH>=bd.h);
       const doneL = bd.ldg==null ? true : (curLdg!=null && curLdg>=bd.ldg);
@@ -554,10 +556,290 @@ const out={
   return out;
 }
 
+/* ---------- 单表模式：一张「人员资质总表」还原成多表结构 ----------
+   一张表一人一行，列名固定。这里把它拆回 computeEngine 认识的那十几张表，
+   这样浏览器里只导一张表也能算出全部视图。 */
+const M_HEAD = ['姓名','员工号','所属班组','技术等级','最后修改人','修改时间',
+  '出生日期','年龄','英语等级','英语到期日期','总经历时间','总起落',
+  'RNP资质','三类资质','昆明机场','大连机场','FBOP','ENEA','ESEA','RNEA','RSEA',
+  'A1生效日','A2生效日','B类生效日','C类生效日','进入D类日','进入E类日','A类机长聘任日','C类机长日',
+  '航线25小时经历','100小时已积累时间','阶段累计起落','阶段累计小时','跟班2个航段','100小时到期日期',
+  '报务培训','一体化培训','差起落数','升级次数',
+  '左座累计时间','左座累计起落','左座开始日','左座模拟机通过日','左座本场通过日',
+  '左座检查类型','左座检查日期','左座检查结果','机长答辩日期','答辩情况',
+  '二检通过日期','A类机长时间','A类机长起落','A转C评估日期','检查结论','机长情况备注',
+  '是否满足检查需求','首次满足报检条件日期','申请检查日期','等待检查天数','报检检查日期','带飞教员',
+  '升级-总时间','升级-总起落','升级-已补充时间','升级-已补充起落','升级-还需补充时间','升级-还需补充起落',
+  '升级-最近检查日','升级-不通过情况','升级-模拟机','升级-模拟机日期','升级-本场训练','升级-本场通过日','升级-情况备注',
+  '教员等级','带飞对象1','带飞对象2','带飞对象3','月均起落1','月均起落2','月均起落3'];
+
+function stageKeyOf(grade){
+  const g=String(grade||'');
+  const map=[[/学员/,'STU'],[/A1类副驾驶/,'CP_A1'],[/A2类副驾驶/,'CP_A2'],[/^B类副驾驶/,'CP_B'],
+    [/^C类副驾驶/,'CP_C'],[/^D类副驾驶/,'CP_D'],[/^E类副驾驶/,'CP_E'],[/Z类机长/,'CAP_Z'],
+    [/^A类机长/,'CAP_A'],[/^C类机长/,'CAP_C'],[/^D类机长/,'CAP_D'],[/^E类机长/,'CAP_E'],
+    [/^F类机长/,'CAP_F'],[/教员/,'INS']];
+  for(const [re,k] of map) if(re.test(g)) return k;
+  return 'UNK';
+}
+
+function masterToTables(rows){
+  const head=(rows[0]||[]).map(h=>String(h==null?'':h).trim());
+  const list=[];
+  for(const r of rows.slice(1)){
+    if(!r||!r.some(v=>v!==''&&v!==null&&v!==undefined)) continue;
+    const o={}; head.forEach((h,i)=>{ if(h) o[h]=r[i]===undefined?'':r[i]; });
+    if(String(o['姓名']||'').trim()) list.push(o);
+  }
+  const v=(o,k)=>{ const x=o[k]; return x===undefined||x===null?'':x; };
+  const s=(o,k)=>String(v(o,k)).trim();
+  const any=(o,ks)=>ks.some(k=>String(v(o,k)).trim()!=='');
+
+  const T={};
+  const put=(name,head_)=>{ T[name]=T[name]||[head_]; };
+  const add=(name,head_,row)=>{ put(name,head_); T[name].push(row); };
+  // 除了姓名/员工号以外一个字都没有的行就不写，避免凭空造出空行（会让「报检状态」从 null 变成空对象）
+  const addN=(name,head_,row)=>{
+    const has = row.some((v,i)=>{
+      const h=String(head_[i]);
+      if(h==='姓名'||h==='员工号') return false;
+      return String(v==null?'':v).trim()!=='';
+    });
+    if(has) add(name,head_,row);
+  };
+
+  const BASE_H=['姓名','员工号','技术等级','所属班组','出生日期','年龄','总经历时间','总起落','英语等级','英语到期日期',
+    'RNP资质','三类资质','昆明机场','大连机场','FBOP','ENEA','ESEA','RNEA','RSEA','最后修改人','修改时间',
+    'A1日期','A2日期','B类日期','C类日期','D类日期','A类机长日期','C类机长日期'];
+  const A1M_H=['姓名','员工号','A1资质生效日期','航线25小时经历','100小时已积累时间','总起落数','跟班2个航段','100小时到期日期'];
+  const MON_H=['姓名','员工号','是否满足检查需求','首次满足报检条件日期','申请检查日期','等待检查天数','检查日期','带飞教员',
+    '1月起落数','2月起落数','3月起落数'];
+
+  list.forEach(o=>{
+    const name=s(o,'姓名'), id=s(o,'员工号'), grade=s(o,'技术等级');
+    const st=stageKeyOf(grade);
+    add('人员基础信息',BASE_H,[name,id,grade,s(o,'所属班组'),s(o,'出生日期'),s(o,'年龄'),s(o,'总经历时间'),s(o,'总起落'),
+      s(o,'英语等级'),s(o,'英语到期日期'),s(o,'RNP资质'),s(o,'三类资质'),s(o,'昆明机场'),s(o,'大连机场'),s(o,'FBOP'),
+      s(o,'ENEA'),s(o,'ESEA'),s(o,'RNEA'),s(o,'RSEA'),s(o,'最后修改人'),s(o,'修改时间'),
+      s(o,'A1生效日'),s(o,'A2生效日'),s(o,'B类生效日'),s(o,'C类生效日'),s(o,'进入D类日'),s(o,'A类机长聘任日'),s(o,'C类机长日')]);
+
+    if(st==='CP_A1'){
+      addN('A1副驾驶资质监控',A1M_H,[name,id,s(o,'A1生效日'),s(o,'航线25小时经历'),s(o,'100小时已积累时间'),
+        s(o,'阶段累计起落'),s(o,'跟班2个航段'),s(o,'100小时到期日期')]);
+      addN('A1类副驾驶',MON_H,[name,id,s(o,'是否满足检查需求'),s(o,'首次满足报检条件日期'),s(o,'申请检查日期'),
+        s(o,'等待检查天数'),s(o,'报检检查日期'),s(o,'带飞教员'),s(o,'月均起落1'),s(o,'月均起落2'),s(o,'月均起落3')]);
+    }
+    if(st==='CP_A2'||st==='CP_B'||st==='CP_C'){
+      const SRC={CP_A2:['A2副驾驶资质监控','A2类副驾驶','A2生效日','转B积累起落数'],
+                 CP_B:['B类副驾驶监控','B类副驾驶','B类生效日','转C/D积累起落数'],
+                 CP_C:['C类副驾驶监控','C类副驾驶','C类生效日','转D积累起落数']}[st];
+      const monH=['姓名','员工号',SRC[2],SRC[3],'总经历时间','是否完成报务培训','是否完成一体化培训'];
+      addN(SRC[0],monH,[name,id,s(o,SRC[2]),s(o,'阶段累计起落'),s(o,'阶段累计小时'),s(o,'报务培训'),s(o,'一体化培训')]);
+      addN(SRC[1],MON_H,[name,id,s(o,'是否满足检查需求'),s(o,'首次满足报检条件日期'),s(o,'申请检查日期'),
+        s(o,'等待检查天数'),s(o,'报检检查日期'),s(o,'带飞教员'),s(o,'月均起落1'),s(o,'月均起落2'),s(o,'月均起落3')]);
+    }
+    if(st==='CP_D'){
+      addN('D类副驾驶',['姓名','员工号','进入D类时间','差起落数','升级次数'],
+        [name,id,s(o,'进入D类日'),s(o,'差起落数'),s(o,'升级次数')]);
+    }
+    if(st==='CP_E'){
+      addN('E类副驾驶',['姓名','员工号','进入E类时间','左坐累计时间','左坐累计起落'],
+        [name,id,s(o,'进入E类日'),s(o,'左座累计时间'),s(o,'左座累计起落')]);
+    }
+    if(st==='CAP_A'||any(o,['二检通过日期','A类机长时间','检查结论','机长情况备注'])){
+      addN('机长A转C',['员工号','姓名','二检通过日期','A类机长聘任日期','A转C评估日期','A类机长时间','A类机长起落','检查结论','情况备注'],
+        [id,name,s(o,'二检通过日期'),s(o,'A类机长聘任日'),s(o,'A转C评估日期'),s(o,'A类机长时间'),s(o,'A类机长起落'),s(o,'检查结论'),s(o,'机长情况备注')]);
+    }
+    if(st==='CAP_Z'||any(o,['左座累计时间','左座累计起落','左座开始日'])){
+      addN('左座人员监控',['员工号','姓名','模拟机通过日期','本场通过日期','左座开始日期','左座累计时间','左座累计起落',
+        '检查类型','检查日期','检查结果','机长答辩日期','答辩情况'],
+        [id,name,s(o,'左座模拟机通过日'),s(o,'左座本场通过日'),s(o,'左座开始日'),s(o,'左座累计时间'),s(o,'左座累计起落'),
+         s(o,'左座检查类型'),s(o,'左座检查日期'),s(o,'左座检查结果'),s(o,'机长答辩日期'),s(o,'答辩情况')]);
+    }
+    if(any(o,['升级-总时间','升级-总起落','升级-还需补充时间','升级-还需补充起落','升级-最近检查日','升级次数'])){
+      addN('拟升级人员监控',['员工号','姓名','技术等级','总时间','总起落','升级次数','最近一次升级检查日期','已补充时间','已补充起落',
+        '还需补充时间','还需补充起落数','情况备注','模拟机','本场训练','模拟机日期','本场训练通过日期','不通过情况'],
+        [id,name,grade,s(o,'升级-总时间'),s(o,'升级-总起落'),s(o,'升级次数'),s(o,'升级-最近检查日'),
+         s(o,'升级-已补充时间'),s(o,'升级-已补充起落'),s(o,'升级-还需补充时间'),s(o,'升级-还需补充起落'),
+         s(o,'升级-情况备注'),s(o,'升级-模拟机'),s(o,'升级-本场训练'),s(o,'升级-模拟机日期'),s(o,'升级-本场通过日'),s(o,'升级-不通过情况')]);
+    }
+    if(s(o,'教员等级')||any(o,['带飞对象1','带飞对象2','带飞对象3'])||/教员/.test(grade)){
+      addN('重点带飞名单',['姓名','员工号','教员等级','固定带飞对象1','固定带飞对象2','固定带飞对象3'],
+        [name,id,s(o,'教员等级')||grade,s(o,'带飞对象1'),s(o,'带飞对象2'),s(o,'带飞对象3')]);
+    }
+  });
+  return T;
+}
+
+/* ---------- 反向：把多表压成一张「人员资质总表」 ----------
+   给 tools/make-master.js 用：从现有的云端导出生成主表。
+   与 masterToTables 互为逆运算，互相校验（见 tools/check-master.js）。 */
+function tablesToMaster(data){
+  const T = n => {
+    const rows = (data && data[n]) || [];
+    const head = (rows[0]||[]).map(x=>String(x==null?'':x).trim());
+    const out = [];
+    for(const r of rows.slice(1)){
+      if(!r || !r.some(v=>v!=='' && v!==null && v!==undefined)) continue;
+      const o = {}; head.forEach((h,i)=>{ if(h) o[h] = r[i]===undefined?'':r[i]; });
+      out.push(o);
+    }
+    return out;
+  };
+  const S = (o,k)=> (o && o[k]!==undefined && o[k]!==null) ? String(o[k]).trim() : '';
+  const first = (...vals)=> { for(const v of vals){ if(v!==undefined && v!==null && String(v).trim()!=='') return String(v).trim(); } return ''; };
+
+  const map = rows => {
+    const m = { id:{}, name:{} };
+    rows.forEach(r=>{
+      const id = String(r['员工号']||'').trim();
+      if(id) m.id[id] = r;
+      const nm = String(r['姓名']||'').trim();
+      if(nm && !m.name[nm]) m.name[nm] = r;
+    });
+    return m;
+  };
+  const BASE = T('人员基础信息');
+  const A1M = map(T('A1副驾驶资质监控')), A2M = map(T('A2副驾驶资质监控')),
+        BM  = map(T('B类副驾驶监控')),    CM  = map(T('C类副驾驶监控')),
+        DM  = map(T('D类副驾驶')),        EM  = map(T('E类副驾驶')),
+        ZC  = map(T('机长A转C')),         ZUO = map(T('左座人员监控')),
+        UPG = map(T('拟升级人员监控')),    TCH = map(T('重点带飞名单'));
+  const C1 = map(T('A1类副驾驶')), C2 = map(T('A2类副驾驶')),
+        CB = map(T('B类副驾驶')),  CC = map(T('C类副驾驶'));
+  const find = (m, o) => m.id[String(o['员工号']||'').trim()] || m.name[String(o['姓名']||'').trim()] || null;
+
+  // 月均：源表里每张表的月份列名都不一样（4月起落数 / 26年6月起落数 …），
+  // 与引擎保持一致——取所有「起落数|经历时间」里数值 <200 的最后三个
+  const MONTHLY = cls => {
+    if(!cls) return [];
+    const v = [];
+    for(const k in cls){
+      if(!/起落数|经历时间/.test(k)) continue;
+      const n = Number(String(cls[k]==null?'':cls[k]).replace(/[^\d.\-]/g,''));
+      if(String(cls[k]).trim()!=='' && isFinite(n) && n<200) v.push(n);
+    }
+    return v.slice(-3).map(n=>String(n));
+  };
+
+  const out = [M_HEAD.slice()];
+  BASE.forEach(o=>{
+    if(!String(o['姓名']||'').trim()) return;   // 只有考核积分之类的残行，跳过
+    const stage = stageKeyOf(o['技术等级']);
+    const c1=find(C1,o), c2=find(C2,o), cb=find(CB,o), cc=find(CC,o);
+    const cls = stage==='CP_A1' ? (c1||c2||cb||cc)
+              : stage==='CP_A2' ? (c2||cb||cc||c1)
+              : stage==='CP_B'  ? (cb||cc||c2||c1)
+              : stage==='CP_C'  ? (cc||cb||c2||c1)
+              : (c1||c2||cb||cc);
+    const a1=find(A1M,o), a2=find(A2M,o), bb=find(BM,o), ccM=find(CM,o);
+    const dd=find(DM,o), ee=find(EM,o), zc=find(ZC,o), zuo=find(ZUO,o), up=find(UPG,o), tc=find(TCH,o);
+
+    const row = {
+      '姓名': S(o,'姓名'),
+      '员工号': S(o,'员工号'),
+      '所属班组': S(o,'所属班组'),
+      '技术等级': S(o,'技术等级'),
+      '最后修改人': S(o,'最后修改人'),
+      '修改时间': S(o,'修改时间'),
+      '出生日期': S(o,'出生日期'),
+      '年龄': S(o,'年龄'),
+      '英语等级': S(o,'英语等级'),
+      '英语到期日期': S(o,'英语到期日期'),
+      '总经历时间': S(o,'总经历时间'),
+      '总起落': S(o,'总起落'),
+      'RNP资质': S(o,'RNP资质'), '三类资质': S(o,'三类资质'),
+      '昆明机场': S(o,'昆明机场'), '大连机场': S(o,'大连机场'),
+      'FBOP': S(o,'FBOP'), 'ENEA': S(o,'ENEA'), 'ESEA': S(o,'ESEA'),
+      'RNEA': S(o,'RNEA'), 'RSEA': S(o,'RSEA'),
+      'A1生效日': first(a1&&a1['A1资质生效日期'], o['A1日期']),
+      'A2生效日': first(a2&&a2['A2生效日期'], o['A2日期']),
+      'B类生效日': first(bb&&bb['B类生效日期'], o['B类日期']),
+      'C类生效日': first(ccM&&ccM['C类生效日期'], o['C类日期']),
+      '进入D类日': first(dd&&dd['进入D类时间'], o['D类日期']),
+      '进入E类日': first(ee&&ee['进入E类时间']),
+      'A类机长聘任日': first(zc&&zc['A类机长聘任日期'], o['A类机长日期']),
+      'C类机长日': S(o,'C类机长日期'),
+      '航线25小时经历': S(a1,'航线25小时经历'),
+      '100小时已积累时间': S(a1,'100小时已积累时间'),
+      '阶段累计起落': first(a1&&a1['总起落数'], a2&&a2['转B积累起落数'],
+                     bb&&bb['转C/D积累起落数'], ccM&&ccM['转D积累起落数']),
+      '阶段累计小时': first(a2&&a2['总经历时间'], bb&&bb['总经历时间'], ccM&&ccM['总经历时间']),
+      '跟班2个航段': S(a1,'跟班2个航段'),
+      '100小时到期日期': S(a1,'100小时到期日期'),
+      '报务培训': first(a2&&a2['是否完成报务培训']),
+      '一体化培训': first(a2&&a2['是否完成一体化培训'], bb&&bb['是否完成一体化培训'], ccM&&ccM['是否完成一体化培训']),
+      '差起落数': S(dd,'差起落数'),
+      '升级次数': first(dd&&dd['升级次数'], up&&up['升级次数']),
+      '左座累计时间': first(zuo&&zuo['左座累计时间'], ee&&ee['左坐累计时间']),
+      '左座累计起落': first(zuo&&zuo['左座累计起落'], ee&&ee['左坐累计起落']),
+      '左座开始日': S(zuo,'左座开始日期'),
+      '左座模拟机通过日': S(zuo,'模拟机通过日期'),
+      '左座本场通过日': S(zuo,'本场通过日期'),
+      '左座检查类型': S(zuo,'检查类型'),
+      '左座检查日期': S(zuo,'检查日期'),
+      '左座检查结果': S(zuo,'检查结果'),
+      '机长答辩日期': S(zuo,'机长答辩日期'),
+      '答辩情况': S(zuo,'答辩情况'),
+      '二检通过日期': S(zc,'二检通过日期'),
+      'A类机长时间': S(zc,'A类机长时间'),
+      'A类机长起落': S(zc,'A类机长起落'),
+      'A转C评估日期': S(zc,'A转C评估日期'),
+      '检查结论': S(zc,'检查结论'),
+      '机长情况备注': S(zc,'情况备注'),
+      '是否满足检查需求': S(cls,'是否满足检查需求'),
+      '首次满足报检条件日期': S(cls,'首次满足报检条件日期'),
+      '申请检查日期': S(cls,'申请检查日期'),
+      '等待检查天数': S(cls,'等待检查天数'),
+      '报检检查日期': S(cls,'检查日期'),
+      '带飞教员': S(cls,'带飞教员'),
+      '升级-总时间': S(up,'总时间'),
+      '升级-总起落': S(up,'总起落'),
+      '升级-已补充时间': S(up,'已补充时间'),
+      '升级-已补充起落': S(up,'已补充起落'),
+      '升级-还需补充时间': S(up,'还需补充时间'),
+      '升级-还需补充起落': S(up,'还需补充起落数'),
+      '升级-最近检查日': S(up,'最近一次升级检查日期'),
+      '升级-不通过情况': S(up,'不通过情况'),
+      '升级-模拟机': S(up,'模拟机'),
+      '升级-模拟机日期': S(up,'模拟机日期'),
+      '升级-本场训练': S(up,'本场训练'),
+      '升级-本场通过日': S(up,'本场训练通过日期'),
+      '升级-情况备注': S(up,'情况备注'),
+      '教员等级': S(tc,'教员等级'),
+      '带飞对象1': S(tc,'固定带飞对象1'),
+      '带飞对象2': S(tc,'固定带飞对象2'),
+      '带飞对象3': S(tc,'固定带飞对象3'),
+      '月均起落1': (MONTHLY(cls)[0]||''), '月均起落2': (MONTHLY(cls)[1]||''), '月均起落3': (MONTHLY(cls)[2]||'')
+    };
+    out.push(M_HEAD.map(h => row[h]===undefined ? '' : row[h]));
+  });
+
+  // 只在「重点带飞名单」里出现、主档没有的人（例如还没建档的教员），也要收进主表，否则一进主表就消失
+  const have = new Set(out.slice(1).map(r=>String(r[M_HEAD.indexOf('姓名')]||'').trim()));
+  T('重点带飞名单').forEach(t=>{
+    const nm = String(t['姓名']||'').trim();
+    if(!nm || have.has(nm)) return;
+    have.add(nm);
+    const row = {};
+    row['姓名'] = nm;
+    row['员工号'] = String(t['员工号']||'').trim();
+    row['技术等级'] = String(t['教员等级']||'').trim();
+    row['教员等级'] = String(t['教员等级']||'').trim();
+    row['带飞对象1'] = String(t['固定带飞对象1']||'').trim();
+    row['带飞对象2'] = String(t['固定带飞对象2']||'').trim();
+    row['带飞对象3'] = String(t['固定带飞对象3']||'').trim();
+    out.push(M_HEAD.map(h => row[h]===undefined ? '' : row[h]));
+  });
+  return out;
+}
+
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { computeEngine: computeEngine };
+  module.exports = { computeEngine: computeEngine, masterToTables: masterToTables,
+    tablesToMaster: tablesToMaster, M_HEAD: M_HEAD };
 }
 if (typeof window !== "undefined") {
-  window.SZEngine = { computeEngine: computeEngine };
+  window.SZEngine = { computeEngine: computeEngine, masterToTables: masterToTables,
+    tablesToMaster: tablesToMaster, M_HEAD: M_HEAD };
 }
 })(typeof globalThis !== "undefined" ? globalThis : this);
