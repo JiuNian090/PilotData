@@ -380,6 +380,53 @@ footer{margin-top:40px; color:var(--muted); font-size:11.5px; line-height:1.9;
   .card td.m-hide::before{display:none !important}
 }
 
+.cfgwrap{display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:start}
+.cfg{display:flex; flex-direction:column; background:var(--card); border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--sh1); overflow:hidden}
+.cfgh{padding:12px 16px; border-bottom:1px solid var(--line); display:flex; align-items:baseline; gap:10px; flex-wrap:wrap}
+.cfgh h3{font-size:14px; font-weight:700}
+.cfgh .hint{font-size:11.5px; color:var(--muted)}
+.cfgb{padding:14px 16px; display:flex; flex-direction:column; gap:11px}
+.cfgrow{display:flex; flex-direction:column; gap:5px}
+.cfgrow label{font-size:12px; color:var(--muted)}
+.cfgrow input,.cfgrow select{font:inherit; font-size:13px; padding:8px 11px; border:1px solid var(--line);
+  border-radius:9px; background:#fff; width:100%; color:var(--ink)}
+.cfgrow input:focus,.cfgrow select:focus{outline:none; border-color:var(--brand); box-shadow:0 0 0 3px var(--brand-soft)}
+.cfgbtns{display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:2px}
+.btn{font:inherit; font-size:12.5px; padding:7px 14px; border-radius:9px; border:1px solid var(--line);
+  background:#fff; cursor:pointer; color:var(--ink2); white-space:nowrap}
+.btn:hover{background:#f6f9fc}
+.btn.primary{background:linear-gradient(135deg,var(--brand2),var(--brand)); border-color:transparent; color:#fff;
+  box-shadow:0 6px 16px -10px rgba(11,92,171,.9)}
+.btn.primary:hover{filter:brightness(1.05)}
+.srcstate{font-size:12px; color:var(--muted)}
+.srcstate.ok{color:var(--green)}
+.srcstate.bad{color:var(--red)}
+.srcgrid{display:grid; grid-template-columns:repeat(2,1fr); gap:8px 12px}
+.srcgrid .it{display:flex; justify-content:space-between; gap:8px; font-size:12.5px; padding:6px 0;
+  border-bottom:1px dashed var(--line2)}
+.srcgrid .it span{color:var(--muted)}
+.srcgrid .it b{font-weight:600}
+.drop{margin:2px 16px 16px; border:1.8px dashed #c6d6e6; border-radius:12px; padding:20px 14px; text-align:center;
+  color:var(--muted); font-size:12.5px; background:#fafcfe; cursor:pointer; transition:.15s}
+.drop:hover,.drop.over{border-color:var(--brand); background:var(--brand-soft); color:var(--brand)}
+.drop b{color:var(--brand)}
+.drop .big{font-size:13.5px; margin-bottom:4px}
+.cfgitem{display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:7px 16px; border-bottom:1px solid var(--line2);
+  font-size:12.5px; align-items:center}
+.cfgitem:last-child{border-bottom:none}
+.cfgitem .from{color:var(--muted); font-size:12px}
+.cfgitem input{font:inherit; font-size:12px; padding:5px 8px; border:1px solid var(--line); border-radius:7px; width:100%}
+.cfgitem input:focus{outline:none; border-color:var(--brand)}
+.impbox{padding:0 16px 14px; font-size:12.5px; color:var(--ink2); line-height:1.85}
+.impbox .ok{color:var(--green); font-weight:600}
+.impbox .warn{color:var(--amber); font-weight:600}
+.cfgsteps{margin:0; padding-left:18px; font-size:12.5px; color:var(--ink2); line-height:1.9}
+.cfgsteps code{background:#f2f6fa; padding:1px 6px; border-radius:5px; font-size:12px}
+@media (max-width:900px){
+  .cfgwrap{grid-template-columns:1fr}
+  .srcgrid{grid-template-columns:1fr}
+}
+
 </style>
 </head>
 <body>
@@ -483,6 +530,11 @@ footer{margin-top:40px; color:var(--muted); font-size:11.5px; line-height:1.9;
     <section class="view" id="v-audit">
       <div class="card"><div class="gaplist" id="gaps"></div></div>
       <p class="note" style="margin-top:14px">这里的每一项，都是"算不出来"而不是"不合格"。补上字段，对应的判定会自动出现，不需要改代码。</p>
+    </section>
+
+    <section class="view" id="v-config">
+      <div class="cfgwrap" id="cfgwrap"></div>
+      <p class="note" style="margin-top:14px">配置只存在这台电脑的浏览器里（localStorage）。换一台机器、或者清浏览器数据，需要重新绑定。</p>
     </section>
 
     <footer id="foot"></footer>
@@ -701,7 +753,8 @@ const ICON = {
   alert: SV('<path d="M12 4.5 3.8 19h16.4L12 4.5z"/><path d="M12 10v4"/><circle cx="12" cy="17" r=".9"/>'),
   clock: SV('<circle cx="12" cy="12" r="8.2"/><path d="M12 7.6V12l3 1.8"/>'),
   check: SV('<circle cx="12" cy="12" r="8.2"/><path d="m8.4 12.2 2.4 2.4 4.6-5"/>'),
-  file:  SV('<path d="M14 3.5H7.5A1.5 1.5 0 0 0 6 5v14a1.5 1.5 0 0 0 1.5 1.5h9A1.5 1.5 0 0 0 18 19V7.5L14 3.5z"/><path d="M14 3.8V8h4"/>')
+  file:  SV('<path d="M14 3.5H7.5A1.5 1.5 0 0 0 6 5v14a1.5 1.5 0 0 0 1.5 1.5h9A1.5 1.5 0 0 0 18 19V7.5L14 3.5z"/><path d="M14 3.8V8h4"/>'),
+  gear:  SV('<circle cx="12" cy="12" r="3.1"/><path d="M12 2.4v2.6M12 19v2.6M4.2 4.2l1.9 1.9M17.9 17.9l1.9 1.9M2.4 12H5M19 12h2.6M4.2 19.8l1.9-1.9M17.9 6.1l1.9-1.9"/>')
 };
 
 /* ---------- 导航与路由 ---------- */
@@ -712,7 +765,8 @@ const VIEWS = [
   {k:"cap",      g:"晋升监控", t:"机长晋升",   icon:"shield", s:"A 类 → C → D → E → F，含转类期限与经历门槛"},
   {k:"ins",      g:"晋升监控", t:"教员资格",   icon:"cap",    s:"资格链、带飞对象与资格期限"},
   {k:"roster",   g:"人员",     t:"全员台账",   icon:"list",   s:"筛选任意人员，点开看条件清单与原始字段"},
-  {k:"audit",    g:"数据",     t:"数据体检",   icon:"pulse",  s:"缺哪些字段，影响哪些判断"}
+  {k:"audit",    g:"数据",     t:"数据体检",   icon:"pulse",  s:"缺哪些字段，影响哪些判断"},
+  {k:"config",   g:"数据",     t:"配置",       icon:"gear",   s:"绑定数据源、导入表格、调整字段映射"}
 ];
 function labelCells(){
   document.querySelectorAll("table").forEach(tb=>{
@@ -733,6 +787,7 @@ function navCount(k){
   if(k==="ins")  return {v:D.people.filter(p=>p.isTeacher).length, hot:D.people.some(p=>p.isTeacher&&p.status.key==="missing")};
   if(k==="roster")return {v:D.meta.total};
   if(k==="audit") return {v:D.gaps.length};
+  if(k==="config") return null;
   return null;
 }
 function buildNav(){
@@ -775,7 +830,7 @@ const MNAV=[
   {k:"overview", t:"概览",     icon:"grid",   go:"overview"},
   {k:"promo",    t:"晋升",     icon:"rocket", items:PROMO_KEYS},
   {k:"roster",   t:"全员台账", icon:"list",   go:"roster"},
-  {k:"data",     t:"数据",     icon:"pulse",  items:["audit"]}
+  {k:"data",     t:"数据",     icon:"pulse",  items:["audit","config"]}
 ];
 function promoAlert(){
   const P=D.people;
@@ -852,6 +907,325 @@ function cardTrim(){
   });
 }
 
+/* ---------- 配置：数据源绑定、表格导入、字段映射 ---------- */
+const CFG_KEY="szw5_config_v1", IMP_KEY="szw5_import_v1";
+const FIELDS=[
+  ["id","员工号"],["name","姓名"],["unit","班组"],["grade","技术等级"],["birth","出生日期"],
+  ["enLevel","英语等级"],["enExp","英语到期日期"],["totalH","总经历时间"],["totalL","总起落"],
+  ["a1","A1生效日"],["a2","A2生效日"],["b","B类生效日"],["c","C类生效日"],["d","进入D类日"],
+  ["tLevel","教员等级"],["tDate","教员聘任日期"],["modBy","填表人"],["modAt","修改时间"]
+];
+const FIELDLABEL={id:"员工号",name:"姓名",unit:"班组",grade:"技术等级",birth:"出生日期",enLevel:"英语等级",
+  enExp:"英语到期",totalH:"总经历",totalL:"总起落",a1:"A1 生效日",a2:"A2 生效日",b:"B 类生效日",
+  c:"C 类生效日",d:"进入 D 类日",tLevel:"教员等级",tDate:"教员聘任日",modBy:"填表人",modAt:"修改时间"};
+
+function cfgLoad(){ try{ return JSON.parse(localStorage.getItem(CFG_KEY)||"{}"); }catch(e){ return {}; } }
+function cfgStore(o){ try{ localStorage.setItem(CFG_KEY, JSON.stringify(o)); }catch(e){} }
+function impLoad(){ try{ return JSON.parse(localStorage.getItem(IMP_KEY)||"null"); }catch(e){ return null; } }
+
+/* --- 极简 xlsx 读取：拆 zip + 解压 + 解析工作表 --- */
+async function inflateRaw(u8){
+  const ds=new DecompressionStream("deflate-raw");
+  const st=new Blob([u8]).stream().pipeThrough(ds);
+  return new Uint8Array(await new Response(st).arrayBuffer());
+}
+async function unzip(u8){
+  const dv=new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  let eocd=-1;
+  for(let i=u8.length-22; i>=0 && i>u8.length-66000; i--){
+    if(dv.getUint32(i,true)===0x06054b50){ eocd=i; break; }
+  }
+  if(eocd<0) throw new Error("不是有效的 xlsx");
+  const cnt=dv.getUint16(eocd+10,true), off=dv.getUint32(eocd+16,true);
+  const out={}; let p=off;
+  const dec=new TextDecoder();
+  for(let i=0;i<cnt;i++){
+    if(dv.getUint32(p,true)!==0x02014b50) break;
+    const method=dv.getUint16(p+10,true), csize=dv.getUint32(p+20,true);
+    const nlen=dv.getUint16(p+28,true), elen=dv.getUint16(p+30,true), clen=dv.getUint16(p+32,true);
+    const lho=dv.getUint32(p+42,true);
+    const name=dec.decode(u8.subarray(p+46,p+46+nlen));
+    const lnlen=dv.getUint16(lho+26,true), lelen=dv.getUint16(lho+28,true);
+    const start=lho+30+lnlen+lelen;
+    const raw=u8.subarray(start,start+csize);
+    out[name]= method===0 ? raw : await inflateRaw(raw);
+    p+=46+nlen+elen+clen;
+  }
+  return out;
+}
+function unescapeXml(s){ return String(s).replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"')
+  .replace(/&apos;/g,"'").replace(/&#(\d+);/g,(m,d)=>String.fromCharCode(+d)).replace(/&amp;/g,"&"); }
+function parseSharedXml(xml){
+  const out=[]; const re=/<si>([\s\S]*?)<\/si>/g; let m;
+  while((m=re.exec(xml))){
+    const parts=[]; const t=/<t[^>]*>([\s\S]*?)<\/t>/g; let q;
+    while((q=t.exec(m[1]))) parts.push(unescapeXml(q[1]));
+    out.push(parts.join(""));
+  }
+  return out;
+}
+function parseSheetXml(xml, shared){
+  const rows=[]; const rowRe=/<row[^>]*>([\s\S]*?)<\/row>/g; let rm;
+  while((rm=rowRe.exec(xml))){
+    const arr=[];
+    const cellRe=/<c([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g; let cm;
+    while((cm=cellRe.exec(rm[1]))){
+      const attrs=cm[1], body=cm[2]||"";
+      const refM=/r="([A-Z]+)\d+"/.exec(attrs);
+      let ci=0;
+      if(refM){ for(const ch of refM[1]) ci=ci*26+(ch.charCodeAt(0)-64); ci--; }
+      const tM=/t="([^"]+)"/.exec(attrs); const t=tM?tM[1]:"";
+      let v="";
+      if(t==="inlineStr"){ const im=/<t[^>]*>([\s\S]*?)<\/t>/.exec(body); v=im?unescapeXml(im[1]):""; }
+      else {
+        const vm=/<v[^>]*>([\s\S]*?)<\/v>/.exec(body); v=vm?vm[1]:"";
+        if(t==="s") v=shared[+v]||""; else v=unescapeXml(v);
+      }
+      arr[ci]=v;
+    }
+    rows.push(arr);
+  }
+  return rows;
+}
+async function readWorkbook(file){
+  const u8=new Uint8Array(await file.arrayBuffer());
+  const files=await unzip(u8);
+  const dec=new TextDecoder();
+  let shared=[];
+  if(files["xl/sharedStrings.xml"]) shared=parseSharedXml(dec.decode(files["xl/sharedStrings.xml"]));
+  return Object.keys(files).filter(k=>/^xl\/worksheets\/sheet\d+\.xml$/.test(k)).sort()
+    .map(k=>({file:k, rows:parseSheetXml(dec.decode(files[k]), shared)}));
+}
+function parseCsv(text){
+  const out=[]; let row=[], cell="", q=false;
+  for(let i=0;i<text.length;i++){
+    const ch=text[i];
+    if(q){ if(ch==='"'){ if(text[i+1]==='"'){ cell+='"'; i++; } else q=false; } else cell+=ch; }
+    else if(ch==='"') q=true;
+    else if(ch===","){ row.push(cell); cell=""; }
+    else if(ch==="\n"){ row.push(cell); out.push(row); row=[]; cell=""; }
+    else if(ch!=="\r") cell+=ch;
+  }
+  if(cell||row.length){ row.push(cell); out.push(row); }
+  return out;
+}
+function pickTable(rows){
+  let best=null, bestHit=-1;
+  for(const r of rows){
+    let hit=0;
+    for(const c of r) if(String(c).trim()==="员工号") hit++;
+    for(const c of r) if(String(c).trim()==="姓名") hit++;
+    if(hit>bestHit){ bestHit=hit; best=r; }
+  }
+  return best||[];
+}
+
+/* --- 导入结果摘要 --- */
+function impSummary(imp){
+  if(!imp) return "还没有导入过文件。";
+  const miss=imp.missing||[];
+  return '<div><span class="ok">已解析</span> ' + imp.rows + ' 行 · 识别 ' + imp.people + ' 人 · 匹配字段 ' +
+    imp.matched + '/' + FIELDS.length + '</div>' +
+    (miss.length? '<div><span class="warn">这些字段没匹配上：</span>'+miss.map(k=>FIELDLABEL[k]||k).join("、")+'</div>' : '<div>字段全部匹配。</div>') +
+    '<div class="cfgbtns" style="margin-top:8px">' +
+      '<button class="btn" id="impDown">下载导入结果 JSON</button>' +
+      '<button class="btn" id="impDrop">清除</button>' +
+      '<span class="srcstate">文件名：'+ (imp.file||"—") +'</span>' +
+    '</div>';
+}
+
+function renderConfig(){
+  const box=$("#cfgwrap"); if(!box) return;
+  const c=cfgLoad(), m=D.meta||{}, imp=impLoad();
+  const stale=D.people.filter(p=>p.staleDays!==null&&p.staleDays>90).length;
+  const mp=c.map||{};
+  box.innerHTML=
+  `<div class="cfg">
+    <div class="cfgh"><h3>数据源</h3><span class="hint">网页只认这里绑定的来源</span></div>
+    <div class="cfgb">
+      <div class="srcgrid">
+        <div class="it"><span>当前来源</span><b>${c.url?"在线表格":"本地生成文件"}</b></div>
+        <div class="it"><span>在册人数</span><b>${m.total||D.people.length} 人</b></div>
+        <div class="it"><span>数据更新</span><b>${m.updatedAt||"—"}</b></div>
+        <div class="it"><span>更新人</span><b>${m.updatedBy||"—"}</b></div>
+        <div class="it"><span>维护人</span><b>${m.updatedCount||0} 人</b></div>
+        <div class="it"><span>超 90 天未更新</span><b style="color:${stale?'var(--amber)':'inherit'}">${stale} 人</b></div>
+      </div>
+      <div class="cfgrow"><label>在线表格链接</label>
+        <input id="cfgUrl" type="url" placeholder="https://www.kdocs.cn/l/..." value="${c.url||""}"></div>
+      <div class="cfgrow"><label>表格类型</label>
+        <select id="cfgType">
+          <option value="kdocs"${c.type==="kdocs"?" selected":""}>金山文档 · 多维表格</option>
+          <option value="sheet"${c.type==="sheet"?" selected":""}>金山文档 · 表格</option>
+          <option value="local"${c.type==="local"?" selected":""}>本地文件</option>
+        </select></div>
+      <div class="cfgbtns">
+        <button class="btn primary" id="cfgSave">保存绑定</button>
+        <button class="btn" id="cfgClear">解除</button>
+        <span class="srcstate ${c.url?"ok":""}">${c.url?"已绑定":"未绑定，读本地 data.js"}</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="cfg">
+    <div class="cfgh"><h3>导入表格</h3><span class="hint">先在本机核对列名，再交给脚本生成</span></div>
+    <div class="drop" id="cfgDrop">
+      <div class="big">拖入 <b>.xlsx</b> 或 <b>.csv</b>，或点这里选择</div>
+      <div>只在本机解析，不会上传到任何服务器</div>
+    </div>
+    <input type="file" id="cfgFile" accept=".xlsx,.csv" style="display:none">
+    <div class="impbox" id="cfgImp">${impSummary(imp)}</div>
+  </div>
+
+  <div class="cfg">
+    <div class="cfgh"><h3>字段映射</h3><span class="hint">左边是台账内部字段，右边改成在线表里的实际列名</span></div>
+    <div class="cfgl">
+      ${FIELDS.map(([k,def])=>'<div class="cfgitem"><span class="from">'+(FIELDLABEL[k]||k)+
+        '</span><input data-k="'+k+'" value="'+(mp[k]!==undefined?mp[k]:def)+'"></div>').join("")}
+    </div>
+    <div class="cfgb" style="padding-top:10px">
+      <div class="cfgbtns">
+        <button class="btn" id="mapSave">保存映射</button>
+        <button class="btn" id="mapReset">恢复默认</button>
+        <span class="srcstate" id="mapState"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="cfg">
+    <div class="cfgh"><h3>更新数据</h3><span class="hint">网页不会自己改云端，生成这一步在电脑上跑</span></div>
+    <div class="cfgb">
+      <ol class="cfgsteps">
+        <li>把汇总好的表格放进 <code>台账</code> 目录</li>
+        <li>在电脑上运行 <code>更新台账.ps1</code></li>
+        <li>刷新这一页，页脚的数据更新时间和更新人会跟着变</li>
+      </ol>
+      <div class="cfgbtns">
+        <button class="btn primary" id="cmdCopy">复制更新命令</button>
+        <button class="btn" id="ovClear">清空本地演示</button>
+        <span class="srcstate" id="cmdState"></span>
+      </div>
+    </div>
+  </div>`;
+
+  /* 事件 */
+  $("#cfgSave").onclick=()=>{
+    const o=cfgLoad();
+    o.url=$("#cfgUrl").value.trim(); o.type=$("#cfgType").value; o.savedAt=fmtNow();
+    cfgStore(o); renderConfig();
+  };
+  $("#cfgClear").onclick=()=>{
+    const o=cfgLoad(); delete o.url; delete o.type; cfgStore(o); renderConfig();
+  };
+  $("#mapSave").onclick=()=>{
+    const o=cfgLoad(); o.map={};
+    [].forEach.call(box.querySelectorAll(".cfgitem input"), i=>{ o.map[i.dataset.k]=i.value.trim(); });
+    cfgStore(o);
+    const s=$("#mapState"); if(s){ s.textContent="已保存 "+fmtNow(); s.className="srcstate ok"; }
+  };
+  $("#mapReset").onclick=()=>{
+    const o=cfgLoad(); delete o.map; cfgStore(o); renderConfig();
+  };
+  $("#cmdCopy").onclick=async()=>{
+    const txt="cd "+'"'+location.pathname.replace(/\/[^\/]*$/,"")+'"'+"\npowershell -ExecutionPolicy Bypass -File .\\更新台账.ps1";
+    try{ await navigator.clipboard.writeText(txt); $("#cmdState").textContent="命令已复制"; }
+    catch(e){ $("#cmdState").textContent="浏览器不允许复制，手动执行更新台账.ps1 即可"; }
+  };
+  $("#ovClear").onclick=()=>{
+    if(typeof resetOverrides==="function"){ resetOverrides(); }
+    $("#cmdState").textContent="演示推进已清空";
+  };
+
+  const drop=$("#cfgDrop"), file=$("#cfgFile");
+  drop.onclick=()=>file.click();
+  drop.ondragover=e=>{ e.preventDefault(); drop.classList.add("over"); };
+  drop.ondragleave=()=>drop.classList.remove("over");
+  drop.ondrop=e=>{ e.preventDefault(); drop.classList.remove("over");
+    if(e.dataTransfer.files[0]) importFile(e.dataTransfer.files[0]); };
+  file.onchange=()=>{ if(file.files[0]) importFile(file.files[0]); };
+
+  bindImpButtons();
+}
+
+function bindImpButtons(){
+  const d=$("#impDown");
+  if(d) d.onclick=()=>{
+    const imp=impLoad(); if(!imp) return;
+    const blob=new Blob([JSON.stringify({source:imp.file,importedAt:imp.at,records:imp.data},null,1)],{type:"application/json"});
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);
+    a.download="总表导入_"+(imp.at||"").replace(/[^0-9]/g,"").slice(0,12)+".json";
+    a.click();
+  };
+  const x=$("#impDrop");
+  if(x) x.onclick=()=>{ localStorage.removeItem(IMP_KEY); renderConfig(); };
+}
+
+function fmtNow(){
+  const n=new Date(), z=v=>String(v).padStart(2,"0");
+  return n.getFullYear()+"-"+z(n.getMonth()+1)+"-"+z(n.getDate())+" "+z(n.getHours())+":"+z(n.getMinutes());
+}
+
+async function importFile(f){
+  const box=$("#cfgImp");
+  if(box) box.innerHTML="正在解析 "+f.name+" …";
+  try{
+    let rows;
+    if(/\.csv$/i.test(f.name)) rows=parseCsv(await f.text());
+    else {
+      const sheets=await readWorkbook(f);
+      let best=null, bestHit=0;
+      for(const s of sheets){
+        const head=pickTable(s.rows);
+        const hit=head.filter(c=>String(c).trim()).length;
+        if(hit>bestHit){ bestHit=hit; best=s; }
+      }
+      if(!best) throw new Error("表里没找到工作表");
+      rows=best.rows;
+    }
+    const c=cfgLoad(), mp=c.map||{};
+    if(!rows.length) throw new Error("表是空的");
+    let hi=0;
+    for(let i=0;i<Math.min(6,rows.length);i++){
+      const line=rows[i].map(x=>String(x).trim());
+      if(line.indexOf("员工号")>=0 || line.indexOf("姓名")>=0){ hi=i; break; }
+    }
+    const head=rows[hi].map(x=>String(x||"").trim());
+    const ALIAS={enLevel:["ICAO等级","ICAO 等级","英语等级"],modBy:["填表人","修改人","最后修改人"],
+      modAt:["修改时间","填表时间","更新时间"],tDate:["教员聘任日期","聘任日期"],tLevel:["教员等级"],
+      a1:["A1生效日","A1 生效日"],a2:["A2生效日","A2 生效日"],b:["B类生效日","B 类生效日"],
+      c:["C类生效日","C 类生效日"],d:["进入D类日","进入 D 类日","进入D类"],
+      unit:["班组","所属班组"],grade:["技术等级","等级"]};
+    const colOf={}; const missing=[];
+    FIELDS.forEach(([k,def])=>{
+      const want=(mp[k]!==undefined? mp[k]:def);
+      const cands=[want].concat(ALIAS[k]||[]);
+      let ci=-1;
+      for(const w of cands){
+        ci=head.indexOf(w);
+        if(ci<0) ci=head.findIndex(h=>h && (h.indexOf(w)>=0 || w.indexOf(h)>=0));
+        if(ci>=0) break;
+      }
+      if(ci<0) missing.push(k); else colOf[k]=ci;
+    });
+    const data=[];
+    for(let i=hi+1;i<rows.length;i++){
+      const r=rows[i]; if(!r) continue;
+      const rec={};
+      for(const k in colOf){ const v=r[colOf[k]]; rec[k]= v===undefined||v===null? "": String(v).trim(); }
+      if(!rec.id && !rec.name) continue;
+      data.push(rec);
+    }
+    const imp={file:f.name, at:fmtNow(), rows:rows.length-hi-1, people:data.length,
+      matched:FIELDS.length-missing.length, missing, data};
+    localStorage.setItem(IMP_KEY, JSON.stringify(imp));
+    renderConfig();
+  }catch(err){
+    if(box) box.innerHTML='<span class="warn">解析失败：</span>'+err.message;
+  }
+}
+
+renderConfig();
 buildMNav();
 buildNav();
 route();
