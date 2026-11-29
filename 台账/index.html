@@ -342,6 +342,37 @@ footer{margin-top:40px; color:var(--muted); font-size:11.5px; line-height:1.9;
     .chain{flex-direction:column}
     .carrow{align-self:center; transform:rotate(90deg)}
   }
+#mnav{display:none}
+#moreSheet{position:fixed; inset:0; z-index:120; display:none}
+#moreSheet.on{display:block}
+#moreSheet .msmask{position:absolute; inset:0; background:rgba(9,26,42,.45)}
+#moreSheet .msp{position:absolute; left:0; right:0; bottom:0; background:#fff; border-radius:18px 18px 0 0;
+  padding:14px 14px calc(16px + env(safe-area-inset-bottom)); box-shadow:0 -14px 44px -18px rgba(9,26,42,.55);
+  animation:msUp .22s ease}
+@keyframes msUp{from{transform:translateY(18px);opacity:.6}to{transform:translateY(0);opacity:1}}
+#moreSheet .msh{font-size:13px; font-weight:700; color:var(--ink2); padding:2px 6px 10px}
+#moreSheet .msi{display:flex; align-items:center; gap:12px; width:100%; padding:12px 12px; border:none;
+  background:#f7fafd; border-radius:12px; margin-bottom:8px; font:inherit; text-align:left; cursor:pointer}
+#moreSheet .msi:active{background:#eef4fb}
+#moreSheet .msi .ic{width:34px; height:34px; border-radius:10px; background:var(--brand-soft);
+  color:var(--brand); display:grid; place-items:center; flex:0 0 auto}
+#moreSheet .msi .ic svg{width:17px; height:17px}
+#moreSheet .msi .mt{display:flex; flex-direction:column; gap:2px; min-width:0}
+#moreSheet .msi .mt b{font-size:13.5px; color:var(--ink)}
+#moreSheet .msi .mt i{font-size:11px; color:var(--muted); font-style:normal; overflow:hidden;
+  text-overflow:ellipsis; white-space:nowrap}
+#moreSheet .msi .mc{margin-left:auto; font-size:11px; font-weight:700; color:var(--brand);
+  background:var(--brand-soft); padding:2px 8px; border-radius:999px; flex:0 0 auto}
+#moreSheet .msi .mc.hot{color:#fff; background:var(--red)}
+
+@media (max-width:900px){
+  #nav{display:none}
+  #mnav{display:flex; align-items:stretch; gap:2px; width:100%}
+  #mnav .navi{flex:1 1 0; min-width:0}
+  .card td.m-hide{display:none !important}
+  .card td.m-hide::before{display:none !important}
+}
+
 </style>
 </head>
 <body>
@@ -351,6 +382,7 @@ footer{margin-top:40px; color:var(--muted); font-size:11.5px; line-height:1.9;
       <div class="txt">飞行分部<span>飞行员技术管理台账</span></div>
     </div>
     <nav id="nav"></nav>
+    <nav id="mnav"></nav>
     <div class="sidefoot">
       <div>数据更新 <b id="updatedAt"></b></div>
       <div>更新人 <b id="updatedBy"></b></div>
@@ -683,6 +715,7 @@ function labelCells(){
         if(hs[i] && !td.getAttribute("data-label")) td.setAttribute("data-label", hs[i]);
       });
     });
+    cardTrim();
   });
 }
 function navCount(k){
@@ -717,16 +750,85 @@ function route(){
   VIEWS.forEach(v=>{
     const sec=document.querySelector("#v-"+v.k);
     if(sec) sec.classList.toggle("on", v.k===k);
-    const btn=document.querySelector('#nav .navi[data-k="'+v.k+'"]');
-    if(btn) btn.classList.toggle("on", v.k===k);
+    [].forEach.call(document.querySelectorAll('.navi[data-k="'+v.k+'"]'), b=>b.classList.toggle("on", v.k===k));
   });
   const cur=VIEWS.filter(v=>v.k===k)[0];
   document.querySelector("#viewTitle").textContent=cur.t;
   document.querySelector("#viewSub").textContent=cur.s;
+  const mm=document.querySelector("#mMore");
+  if(mm) mm.classList.toggle("on", PRIMARY.indexOf(k)<0);
+  closeMore();
   labelCells();
   window.scrollTo({top:0});
   document.title=cur.t+" · 飞行员资质台账";
 }
+/* ---------- 手机端底部导航：4 个主入口 + 更多 ---------- */
+const PRIMARY=["overview","fo","cap","roster"];
+function buildMNav(){
+  const bar=document.querySelector("#mnav");
+  if(!bar||bar.children.length) return;
+  PRIMARY.forEach(k=>{
+    const v=VIEWS.filter(x=>x.k===k)[0]; if(!v) return;
+    const c=navCount(k);
+    const b=el("button","navi",
+      '<span class="ic">'+(ICON[v.icon]||ICON.grid)+'</span>'+
+      '<span class="tx">'+v.t.replace("阶段","")+'</span>'+
+      (c&&c.v?'<span class="b'+(c.hot&&c.v>0?" hot":"")+'">'+c.v+'</span>':""));
+    b.dataset.k=k;
+    b.onclick=()=>{ location.hash="#/"+k; };
+    bar.appendChild(b);
+  });
+  const mb=el("button","navi",
+    '<span class="ic">'+ICON.list+'</span><span class="tx">更多</span>');
+  mb.id="mMore"; mb.onclick=openMore;
+  bar.appendChild(mb);
+}
+function openMore(){
+  let sh=document.querySelector("#moreSheet");
+  if(!sh){ sh=el("div",""); sh.id="moreSheet"; document.body.appendChild(sh); }
+  const rest=VIEWS.filter(v=>PRIMARY.indexOf(v.k)<0);
+  sh.innerHTML='<div class="msmask"></div><div class="msp"><div class="msh">更多板块</div>'+
+    rest.map(v=>{
+      const c=navCount(v.k);
+      return '<button class="msi" data-k="'+v.k+'">'+
+        '<span class="ic">'+(ICON[v.icon]||ICON.grid)+'</span>'+
+        '<span class="mt"><b>'+v.t+'</b><i>'+v.s+'</i></span>'+
+        (c&&c.v?'<span class="mc'+(c.hot&&c.v>0?" hot":"")+'">'+c.v+'</span>':"")+
+      '</button>';
+    }).join("")+'</div>';
+  sh.classList.add("on");
+  const mask=sh.querySelector(".msmask"); if(mask) mask.onclick=closeMore;
+  [].forEach.call(sh.querySelectorAll(".msi"),b=>{
+    b.onclick=()=>{ location.hash="#/"+b.dataset.k; closeMore(); };
+  });
+}
+function closeMore(){ const sh=document.querySelector("#moreSheet"); if(sh) sh.classList.remove("on"); }
+
+/* ---------- 手机端卡片瘦身：只留与状态有关的三条 ---------- */
+function cardTrim(){
+  [].forEach.call(document.querySelectorAll(".card table tbody tr"),tr=>{
+    const tds=[].slice.call(tr.children);
+    if(tds.length<4) return;
+    const rank=td=>{
+      const l=td.getAttribute("data-label")||"";
+      if(/操作|展开/.test(l)) return -1;
+      if(/状态|预警等级/.test(l)) return 0;
+      if(/期限|剩余|缺口|到期|超期|内控线/.test(l)) return 1;
+      if(/完成度|下一阶段|进度|建经历|下一步|预计达标|已用天数/.test(l)) return 2;
+      if(/等级|阶段|职务|机型|升级次数|不通过/.test(l)) return 3;
+      return 9;
+    };
+    const body=tds.slice(1);
+    const cand=body.map((td,i)=>({i,r:rank(td),txt:(td.textContent||"").replace(/\s+/g,"").trim()}))
+      .filter(x=>x.txt && x.txt!=="—" && x.txt!=="-");
+    cand.sort((a,b)=> a.r-b.r || a.i-b.i);
+    const keep={};
+    cand.slice(0,4).forEach(x=>{ keep[x.i]=1; });
+    body.forEach((td,i)=>{ td.classList.toggle("m-hide", !keep[i]); });
+  });
+}
+
+buildMNav();
 buildNav();
 route();
 if(window.addEventListener) window.addEventListener("hashchange", route);
