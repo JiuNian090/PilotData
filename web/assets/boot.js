@@ -149,6 +149,7 @@
         how = "多表 " + sheets.list.length + " 张";
       } else {
         state("这份表里既没有「" + MASTER + "」也没有「" + REQUIRED + "」工作表。" +
+          "读到的表是：" + sheets.list.join("、") + "。" +
           "如果你刚生成过主表，确认第一行是表头、第二行开始是人。", "err");
         return;
       }

@@ -1,0 +1,7 @@
+# Cloudflare Pages 缓存策略
+# 这个站很小（几百 KB），宁可每次都回源，也不要让人看到上一版的脚本。
+# 症状：改了 boot.js / engine.js，用户那边还报旧提示。
+
+/*
+  Cache-Control: no-cache, must-revalidate
+  X-Content-Type-Options: nosniff
