@@ -88,8 +88,9 @@ powershell -ExecutionPolicy Bypass -File .\tools\更新台账.ps1 -Local -Xlsx "
 3. **人工自查**（每次 push 前 10 秒）：
 
 ```powershell
-git ls-files | Select-String -Pattern '\.(xlsx|xls|csv|dbt)$|^data/'
-# 输出为空 = 干净
+git ls-files | Select-String -Pattern '^data/|\.(xlsx|xls|csv|dbt|pdf|doc|docx)$' |
+  Select-String -NotMatch '^data[\\/]README\.md$'
+# 输出为空 = 干净（data/README.md 是唯一允许留在库里的 data 文件）
 ```
 
 启用钩子（一次性，每个克隆都要做一遍）：
