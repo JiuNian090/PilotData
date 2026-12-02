@@ -1,208 +1,181 @@
-# 飞行员资质台账 · Pilot Qualification Ledger
+# 深圳飞行五分部 · 飞行员资质台账
 
-一个**离线可用**的单页看板：把飞行员资质表里的原始字段，按全生命周期阶段推算成「当前阶段 → 下一阶段的条件清单 → 缺口 → 到期预警」，给中队和训练管理看。
+一个**纯静态、无后端、无构建**的网页工具：把金山多维表格导出的整份 Excel 拖进浏览器，就地算出每个人的**技术阶段、训练缺口、资质到期与预警**，并给出规章依据。数据不上传、不联网、只存在本机浏览器里。
 
-不做数据录入，也不改云端表格：**只把已有字段算成缺口和剩余天数**，算不出来的诚实标成「数据缺口」。
+> 现在处于 P4：导入（P2）与规则层（P3）已完成，六屏新壳的**驾驶舱 + 预警中心**已上线；人员、训练管道、资质矩阵、队伍事务四屏为 P5 建设中的占位页。
 
 ---
 
-## 它管什么
+## 快速开始
 
-### 全生命周期阶段链
+1. 双击 `web/index.html`（Chrome/Edge）。
+2. 把从多维表格导出的**整份工作簿**（48 张工作表）拖进页面，或点"选择 Excel"。
+3. 首次进来没有数据时，页面会停在引导页；导入后看板自动打开，刷新也不会丢（浏览器本地缓存）。
 
-```
-学员 ─▶ A1 类副驾驶 ─▶ A2 类副驾驶 ─▶ B 类副驾驶 ─▶ C 类副驾驶 ─▶ D 类副驾驶 ─▶ E 类副驾驶
-                                     └─▶ 巡航机长(Z) ─▶ A 类机长 ─▶ C 类机长 ─▶ D 类机长 ─▶ E 类机长 ─▶ F 类机长
-                                                                                              └─▶ 教员
-```
-
-每条边都带三样东西：
-
-| 维度 | 含义 | 例子 |
-| --- | --- | --- |
-| 进入条件 | 数值项（小时数、起落数、月数、检查项） | 本机型机长经历 ≥ 100 h |
-| 内控线 | 内部把控的提前量，早于法定线 | 二检后 180 天内转 C 类 |
-| 法定红线 | 规章/手册的硬期限，过了就必须处理 | 二检后 210 天内未转 C 类，退出该岗位 |
-
-### 四个监控面
-
-- **概览**：在册人数、红/橙/黄三级预警、阶段分布、待办提醒台
-- **晋升监控**：副驾驶阶段晋升、拟升级机长、机长等级晋升、教员资格链
-- **人员台账**：全员检索 + 单人档案（晋级条件清单、关键期限、运行资质、预警与建议动作）
-- **数据体检**：把「缺字段导致算不出来」的项单列，补数据后判定自动出现
-
-### 口径约定
-
-- 只认表内字段：没有出生日期就不猜年龄，明确标成缺口
-- 年龄、剩余天数按「表内最后修改时间」推算，不是当天
-- 未补录 ≠ 不合格。缺字段一律显示「数据缺口 / 待回填」，不做否定判断
-- 页面上的「晋级」按钮只写浏览器本地存储，属于演示，不回写任何表格
-
-## 设计约束
-
-这几条决定了代码为什么长这样，改之前先读：
-
-1. **无后端、无框架、无构建**：双击 `web/index.html` 就能用，断网也能看。
-2. **数据与代码彻底分离**：`data/` 整目录被 `.gitignore` 忽略，克隆仓库拿不到任何人员信息。
-3. **规则只有一份**：`web/assets/engine.js` 同时被 Node 脚本和浏览器引用，线上线下不会算出两个答案。
-4. **能在浏览器里算，就不上传**：导入的表格在本机解析、本机计算，结果只存 `localStorage`。
-
-## 目录结构
-
-```
-.
-├─ web/                       前端（可公开）
-│  ├─ index.html              页面骨架
-│  └─ assets/
-│     ├─ app.css              全部样式
-│     ├─ app.js               视图与交互
-│     ├─ engine.js            规则引擎：阶段 / 缺口 / 预警（Node 与浏览器共用）
-│     ├─ xlsx.js              浏览器内解 xlsx（拆 zip + DecompressionStream）
-│     └─ boot.js              数据来源引导：data.js / 浏览器缓存 / 现场导入
-├─ tools/                     数据管道与构建脚本
-│  ├─ 更新台账.ps1            一键更新：拉取 → 合并 → 计算 → 出 data.js
-│  ├─ pull-cloud.ps1          从云端多维表格拉全部分页
-│  ├─ build-dump.js           合并分页 → dump.json
-│  ├─ parse.js                本地 xlsx → 解包解析
-│  ├─ gen.js                  调引擎 → data.js
-│  ├─ make-master.js          生成汇总表 xlsx
-│  ├─ make-collect.js         生成补录表 xlsx
-│  └─ hooks/pre-commit        提交前拦截数据文件
-├─ data/                      ❗全部忽略，不进 Git（只留 README.md 与配置示例）
-│  ├─ local.json              本地配置：云端表链接（自己建，永不入库）
-│  ├─ raw/                    原始 xlsx
-│  ├─ work/                   中间产物（dump.json、云端分页、解包目录）
-│  └─ build/data.js           前端读取的成品
-├─ docs/                      说明文档
-└─ .github/workflows/         CI：发现数据文件进入仓库即失败
-```
-
-## 数据怎么到页面
-
-两条路，用同一套规则。
-
-**路线一 · 本机生成**
-
-```
-云端多维表格 ──pull-cloud.ps1──▶ data/work/cloud/*.json ──build-dump.js──▶ data/work/dump.json
-本地 xlsx ──parse.js──▶ data/work/unz/ + dump.json
-                                        └──gen.js──▶ data/build/data.js ──▶ web/index.html
-```
-
-**路线二 · 浏览器现算**
-
-```
-《人员资质总表》.xlsx ──拖进页面──▶ assets/xlsx.js 解开 ──▶ engine.js 计算 ──▶ localStorage ──▶ 看板
-```
-
-第二条路全程在本机完成，页面没有后端、也没有任何接口调用。结果只存在当前浏览器，换机器或清缓存需重新导入。
-
-### 单表模式：《人员资质总表.xlsx》
-
-十几张分表是为了从云端同步才存在的中间形态，日常维护不需要。`tools/make-master.js` 把它们压成**一张表、一人一行、81 列**：
-
-```
-data/work/dump.json（或云端导出）──tablesToMaster()──▶ 人员资质总表（81 列）──make-master.js──▶ data/raw/人员资质总表.xlsx
-                                                              ▲
-                                         浏览器拖进来 ──masterToTables()──▶ 引擎认识的多表 ──▶ 实时计算
-```
-
-- 表里三张工作表：`说明`（怎么填）、`人员资质总表`（数据）、`字段字典`（每一列算什么）。
-- 列名和顺序由 `web/assets/engine.js` 里的 `M_HEAD` 定义，**不要手动增删列**；要加字段先改引擎再重新生成。
-- `masterToTables()` 与 `tablesToMaster()` 互为逆运算，`node tools/check-master.js` 会做往返比对，算出的结果必须与多表路径一致。
-- 浏览器优先认 `人员资质总表`，找不到才退回旧的多表工作簿（`人员基础信息`）。
-
-## 日常使用
-
-**看台账**：双击 `web/index.html`（Chrome / Edge）。
-
-**首次配置**（每个人一次）：把 `data/local.example.json` 复制成 `data/local.json`，填上云端表链接：
-
-```json
-{ "cloudUrl": "<你的在线表格链接>" }
-```
-
-`data/local.json` 被 `.gitignore` 忽略，不会进 Git。链接等同于数据访问凭据，不要写进 README、代码或群里。
-
-**更新数据**（在仓库根目录）：
+命令行/离线方式：
 
 ```powershell
-# 从云端多维表格拉取（链接来自 data/local.json）
+# 从云端多维表格拉取最新数据，生成 data/build/data.js，再刷新网页
 powershell -ExecutionPolicy Bypass -File .\tools\更新台账.ps1
 
-# 临时换一张表
-powershell -ExecutionPolicy Bypass -File .\tools\更新台账.ps1 -Url "https://..."
-
-# 用本地导出的 xlsx
-powershell -ExecutionPolicy Bypass -File .\tools\更新台账.ps1 -Local -Xlsx "D:\导出.xlsx"
+# 用一份本地导出的 xlsx（离线）
+.\tools\更新台账.ps1 -Local -Xlsx "D:\导出的台账.xlsx"
 ```
 
-跑完刷新页面，页脚会显示新的更新时间与更新人。
+---
 
-## 装成应用（PWA）
+## 数据从哪来
 
-页面带 `manifest.webmanifest` 和一个只缓存骨架的 Service Worker（`web/sw.js`），装到桌面/手机后是一个独立窗口的应用：
+| 来源 | 用途 | 说明 |
+|---|---|---|
+| 金山多维表格《深圳飞行五分部》 | **唯一真源** | 48 张工作表、约 123 人、1130 数据行 |
+| 导出的 `.xlsx` | 网页导入 | 必须导出全部工作表，表头在第一行 |
+| 《飞行技术管理手册》CSN-FLT-02 R08-28 | 规则与条款依据 | PDF 已转成知识库 `docs/kb/`，不用再翻原页 |
 
-| 平台 | 怎么装 |
-| --- | --- |
-| Chrome / Edge 桌面 | 地址栏右侧「安装」图标，或菜单 → 应用 → 安装此网站 |
-| Android Chrome | 菜单 → 添加到主屏幕 |
-| iPhone / iPad Safari | 分享 → 添加到主屏幕（用的是 `apple-touch-icon.png`） |
+**只读约定**：云端那张多维表格只读，任何脚本/页面都不得写入、增删或改结构。`tools/pull-cloud.ps1` 只拉分页数据。
 
-装好后**不会连着服务器**：数据仍然要自己拖进去，存在各自浏览器的 localStorage 里。Service Worker 只缓存 html/css/js/图标，`data/build/data.js` 明确排除在外。离线打开会显示上次导入的数据。
+---
 
-图标在 `web/assets/`：`icon.svg`（矢量源）、`icon-192.png`、`icon-512.png`、`icon-maskable-512.png`（安卓自适应，内容在 80% 安全区）、`apple-touch-icon.png`（180）、`favicon-32.png`（32，两道人字纹，避免小尺寸糊掉）。改图标重画后，记得把 `manifest.webmanifest` 里的引用和 `sw.js` 的 `CACHE` 版本号一起改。
+## 目录
 
-## 只发布网页，不发布数据
+```
+web/              发布物（可直接静态托管）
+  index.html      外壳：脚本顺序（xlsx→schema→ingest→engine→rules→boot→ui→views→app2）
+  assets/
+    app2.js       应用外壳：导航、路由、数据页（导入/报告/规则说明）、P5 占位
+    views/
+      cockpit.js  驾驶舱：四级 KPI、阶段态势、班组对比、今日必办、数据缺口
+      alerts.js   预警中心：四级看板、筛选（进 URL）、抽屉、CSV 导出
+    ui.js         共享小件：元素工厂、级别语义、抽屉、标签
+    v2.css        设计系统 v2：机身深蓝 + 状态语义色（状态色只表示状态）
+    engine.js     ★ 事实计算：阶段、剩余天数、缺口（Node 与浏览器共用）
+    rules.js      ★ 规则判定：40 条可执行规则 + 条款/证据/动作（P3）
+    rules-catalog.js  规则说明页目录（267 条，生成物）
+    clauses-lite.js   规则引用的条款原文（生成物，抽屉里展示）
+    ingest.js     48 表导入、清洗、校验
+    schema.js     48 表字段字典（生成物）
+    xlsx.js       工作簿解析（零依赖）
+    boot.js       数据来源选择与引导页
+  sw.js / manifest.webmanifest / _headers   PWA 与部署头
+tools/            本机脚本（不进网页，全部可提交）
+  更新台账.ps1    一键：云端或本地 → dump → data.js
+  pull-cloud.ps1  云端分页拉取（只读）
+  build-dump.js / parse.js / gen.js
+  kb.py           条款查询：python tools\kb.py 3.4.4.8
+  kb/             手册 → 知识库抽取管线 + 规则库生成 + 条款/同步回查
+  test_ingest.mjs / test_rules.mjs   导入与规则回归（末行 PASS 才算过）
+  gate_test.mjs  部署密码门自测（10 组用例）
+  make_datajs.cjs 从整份 xlsx 重新生成 data/build/data.js
+  gen_schema.py + live-schema.json   重新生成 web/assets/schema.js
+  ego-smoke.mjs   ego-browser 页面冒烟（需 danger-full-access）
+  icons/          PWA 图标生成
+  hooks/          pre-commit：拦截数据文件入库
+worker/           部署密码门（Cloudflare Worker，读环境变量 SITE_PASSWORD）
+functions/        Pages 版适配器：_middleware.js 把请求转发给 worker/gate.js
+docs/             方案、数据解剖、手册知识库、原件 PDF（PDF 不入库）
+data/             全部 gitignore：raw 导出、work 中间产物、build/data.js
+（无临时目录：开发脚本在 tools/，测试数据在 data/）
+```
 
-发布目标：`web/` 一个目录。静态托管（Cloudflare Pages / Vercel / 任意对象存储）都适用。
+---
 
-| 设置项 | 值 |
-| --- | --- |
-| Framework preset | None |
-| Build command | 留空 |
-| Build output directory | `web` |
-
-命令行也可以：
+## 常用命令
 
 ```powershell
-npx wrangler pages deploy web --project-name pilot-qual-ledger
+# 1. 回归（改 ingest/engine/rules 后必跑，末行要 PASS）
+node tools\test_ingest.mjs
+node tools\test_rules.mjs
+node tools\gate_test.mjs          # 部署密码门：10 组用例
+node tools\kb\clause_check.js     # 代码里的条款号是否真在手册正文
+node tools\kb\sync_check.js       # 知识库与网页发布物是否一致（部署前必跑）
+
+# 2. 手册条款查询（规则写进代码前先查原文）
+python tools\kb.py 3.4.4.8
+python tools\kb.py 90个连续日历日
+python tools\kb.py --list
+
+# 3. 手册换版后重建知识库（4 步，见 docs/kb/README.md）
+python tools\kb\extract_flat.py
+python tools\kb\tocparse.py
+python tools\kb\anchors2.py
+python tools\kb\build_kb4.py
+    # 规则表有改动时，再补两步
+    python tools\kb\gen_rules_json.py
+    python tools\kb\gen_catalog_js.py
 ```
 
-线上行为：
+> Windows 提示：不要用管道接 `node`/`git` 的输出（本机沙箱会报 named pipe 拒绝）；中文乱码时先 `$env:PYTHONIOENCODING='utf-8'`。
 
-1. 打开先看到**引导页**（线上没有 `data.js`）。
-2. 拖入多表工作簿 → 本机解析计算 → 直接进看板。
-3. 也可以选本机生成的 `data.js`。
-4. 之后刷新仍可用（缓存在浏览器）；配置页「换一份数据」可清掉重来。
+---
 
-> 线上控制台会出现一条 `../data/build/data.js` 的 404，属预期：该文件本就不该发布，页面对它做了容错。
+## 设计约束（不要破）
 
-## 数据安全：三道闸
+1. **无后端、无框架、无构建**：双击可用、断网可看。改代码不需要 `npm`。
+2. **数据不出本机**：解析与计算都在浏览器；仓库里 `data/**` 整目录忽略，`*.xlsx/*.csv/*.pdf` 全局忽略，另有 pre-commit 与 CI 双闸。
+3. **规则只有一份**：事实与阈值写在 `web/assets/engine.js`（算）与 `web/assets/rules.js`（判），页面里出现 `120`/`210`/`45` 这类数字就是 bug。
+4. **每条预警可解释**：必须带条款号、算式、建议动作（见 `docs/架构-v2-确认.md` §7）。
+5. **手册是权威**：判定口径以 R08-28 为准；存疑条款按更严一侧实现并标"待确认"。
 
-1. **`.gitignore`**：`data/**` 整目录忽略，外加 `*.xlsx / *.xls / *.csv / *.dbt / *.pdf / *.docx` 兜底——改名也进不来。
-2. **pre-commit 钩子**：扫描暂存区，发现 `data/` 或表格文件即中止提交。
-3. **CI 守卫**：`.github/workflows/guard-data.yml` 在 GitHub 侧再拦一次，推上去带了数据文件就标红。
+---
 
-启用钩子（每个克隆一次）：
+## 隐私
+
+`人员综合信息`、`健康信息收集_月度` 含身份证、家庭、健康等信息。页面默认遮蔽敏感字段，导出前弹确认；不要把这些数据发给外部工具或粘贴到网上。
+
+---
+
+## 部署
+
+`web/` 目录即发布物（`wrangler.jsonc` 的 `assets.directory` 就是 `./web`，实测整个目录 23 个文件 0.43MB）。也可直接丢到任意静态服务器或共享盘。
+
+### 部署密码门（可选，只在云端生效）
+
+`worker/gate.js` 是 Cloudflare Worker：**环境变量 `SITE_PASSWORD` 设了就要输密码，不设就直通**。本地双击 `index.html`（`file://`）没有服务端，永远不需要密码。
 
 ```powershell
-git config core.hooksPath tools/hooks
+npx wrangler secret put SITE_PASSWORD    # 交互输入，密码不进仓库也不进命令行历史
+npx wrangler deploy
 ```
 
-自查（每次 push 前 10 秒）：
+项目是 **Pages**（Git 自动部署）而不是 Worker 时：同一份逻辑由 `functions/_middleware.js` 转发，密码在 Dashboard → Pages 项目 → Settings → Environment variables（Production，选 Encrypt）里加，加完必须 **Retry deployment** 才生效。两种类型的分步截图级说明见 `docs/部署-密码门.md`。
 
-```powershell
-git ls-files | Select-String -Pattern '^data/|\.(xlsx|xls|csv|dbt|pdf|doc|docx)$' |
-  Select-String -NotMatch '^data[\\/](README\.md|local\.example\.json)$'
-# 输出为空 = 干净
-```
+行为：未登录时所有路径（包括 `/assets/clauses-lite.js`）返回 401 登录页，连条款原文都取不到；登录后发 12 小时的 `HttpOnly; Secure; SameSite=Lax` cookie（HMAC 签名，不含明文密码）；改密码后旧 cookie 全部失效；访问 `/?logout=1` 可主动退出；被 401 过之后 Service Worker 会清缓存，避免断网时翻出旧外壳。
 
-> 钩子只管本机提交；网页端直接上传会绕过它，所以还有 CI 那一道。
+`sync_check.js` 会检查 `run_worker_first: true`、`ASSETS` 绑定、以及代码里有没有写死密码；`node tools\gate_test.mjs` 有 10 组用例。细节见 `docs/部署-密码门.md`。
 
-## 约定
+> 说明：这是门锁不是堡垒（密码共享即谁都能进）。要按内部资料级别保护，用 Cloudflare Access 或内网托管；`worker/gate.js` 与 Access 可以并存，也可以只要 Access。
 
-- 页面数据来源按优先级：`data/build/data.js` → 浏览器缓存 → 引导页现场导入。**不要手改** `data.js`，每次更新都会被覆盖。
-- 判定规则只在 `web/assets/engine.js` 一处，改完跑更新脚本或重新导入表格，页面自动跟着变。
-- 页面上的「晋级 / 确认晋级」只写 `localStorage`，不写回表格。
-- 涉及具体判定依据的字段改动，先跟训练管理口径对一遍再改代码。
+**知识库与部署的关系（容易踩的坑）**
+
+| 在哪 | 是什么 | 会不会上线 |
+|---|---|---|
+| `docs/kb/*.json`、`*.md` | 知识库的**结构化源文件**（740 条款、267 条规则、条款索引） | 不会。只发布 `web/`，`docs/` 不参与 |`
+| `web/assets/rules.js` | 40 条可执行规则的**代码**（手写） | 会 |
+| `web/assets/rules-catalog.js` | 267 条规则表的**发布副本**（`tools/kb/gen_catalog_js.py` 生成） | 会 |
+| `web/assets/clauses-lite.js` | 规则会用到的条款原文子集（当前 138 条，`tools/kb/gen_clauses_lite.js` 生成） | 会 |
+| `docs/.../手册 R08-28 正文.pdf` | 手册原件 | **从不入库**（`.gitignore` 里的 `*.pdf`） |
+| `docs/kb/manual*.txt` | 手册正文的纯文本副本 | **不入库**（`.gitignore` 已忽略），本地生成 |
+
+所以：浏览器**不读** `docs/kb`，条款原文与规则表都在上面三个 js 里；`docs/kb` 的结构化产物（`clauses.json`、`rules*.json/md`）应提交，手册正文副本与 PDF 不提交；改了源文件后必须重新生成发布副本，否则线上还是旧条款——这正是 `node tools\kb\sync_check.js` 要拦的事（比对条数、条款覆盖、`docs/` 引用、体积预算）。
+
+手册换版时，PDF 只存在于本地：把新 PDF 放到 `docs/`，按"四条命令"第 3 步重跑，再重生成两个 js，最后跑一遍 `sync_check.js` 与三套回归。
+
+发布前确认：仓库里没有 `data/`，`sw.js` 的缓存版本号已随资源更新，`sync_check.js` 末行 PASS；要开密码门就先 `wrangler secret put SITE_PASSWORD` 再部署。
+
+> 公开站提示：`web/` 里的 267 条规则与 138 条条款原文会随站点公开（人员数据始终不进站点）。要么开上面那个密码门，要么用 Cloudflare Access，要么内网托管。
+
+---
+
+## 文档
+
+| 文件 | 内容 |
+|---|---|
+| `docs/架构-v2-确认.md` | **当前架构基准**：分层、数据契约、规则层、6 屏 IA、设计系统、路线图、待拍板项 |
+| `docs/数据解剖与字段映射-v1.md` | 48 表角色判定、实体字段映射、规范化规则、导入契约 |
+| `docs/P2-导入引擎-实现说明.md` | 导入器分层、17 类校验码、实测数据、已知限制 |
+| `docs/P3-规则层-实现说明.md` | 规则对象、40 条规则分布、实测计数、沉默原因、回归命令 |
+| `docs/P4-骨架与驾驶舱-实现说明.md` | 六屏外壳、驾驶舱/预警中心、数据流、视觉规范、实测与已知问题 |
+| `docs/部署-密码门.md` | 环境变量 `SITE_PASSWORD` 密码门：原理、配置、行为、自测、局限 |
+| `docs/kb/README.md` | 手册知识库：抽取原理、文件说明、查询方式、重生成步骤 |
+| `docs/kb/rules-train.md` / `rules-qual.md` | 267 条规则表（训练章 166 / 资格章 101）与存疑清单 |
+| `docs/kb/rules-v2.json` | 规则库机器可读版（规则代码与说明页的数据源） |
