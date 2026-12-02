@@ -102,7 +102,7 @@
 
       const card = U.el("div", "card");
       const box = U.el("div", "tblwrap");
-      const tbl = U.el("table", "tbl sticky");
+      const tbl = U.el("table", "tbl sticky team");
       tbl.innerHTML = "<thead><tr>" + cols.map(function (c) { return "<th>" + U.esc(c.n) + "</th>"; }).join("") + "</tr></thead>";
       const tb = U.el("tbody");
       tbl.appendChild(tb);
@@ -113,8 +113,8 @@
 
       function cell(col, v) {
         const s = fmtCell(col, v);
+        if (col.indexOf("关注级别") >= 0) return '<td><span class="chip ' + levelCls(s) + '">' + U.esc(s || "未定级") + "</span></td>";
         if (!s) return "<td>—</td>";
-        if (col.indexOf("关注级别") >= 0) return '<td><span class="chip ' + levelCls(s) + '">' + U.esc(s) + "</span></td>";
         if (col === "是否关闭") {
           const done = /是|已|true|关闭/.test(s);
           return '<td><span class="chip ' + (done ? "green" : "red") + '">' + U.esc(s) + "</span></td>";
