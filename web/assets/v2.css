@@ -607,3 +607,19 @@ body.tv .filters,body.tv .fchip,body.tv .filters input,body.tv .filters select{b
   .mnav .ngroup{display:block;font-size:10.5px;letter-spacing:.14em;font-weight:700;color:rgba(255,255,255,.72)}
 }
 
+
+/* 抽屉收窄：刚好一行放得下文字 */
+@media (max-width:900px), (orientation: portrait){
+  .mnav{width:204px;max-width:72vw;padding:14px 0 10px}
+  .mnav .mh{padding:0 12px 12px;gap:8px}
+  .mnav .mh b{font-size:14px}
+  .mnav .mx{width:28px;height:28px;font-size:16px}
+  .mnav .ngroup{padding:10px 12px 4px;font-size:10px}
+  .mnav .navi{margin:0 6px;padding:9px 10px;font-size:13px;gap:7px}
+  .mnav .navi .ic{width:15px !important}
+  .mnav .navi .tx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mnav .navi .n{font-size:10.5px;padding:0 6px}
+  .mnav .foot{padding:12px;font-size:10.5px;line-height:1.55}
+}
+
+.mnav .foot{word-break:keep-all}

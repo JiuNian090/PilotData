@@ -115,8 +115,9 @@
     head.appendChild(x);
     mnavEl.appendChild(head);
     mnavEl.appendChild(navButtons(view, closeMNav));
-    mnavEl.appendChild(U.el("div", "foot", "规则 40 条 · 手册 " +
-      (root.SZRules ? root.SZRules.meta.manual : "R08-28") + "<br>数据不出本机"));
+    const manual = (root.SZRules && root.SZRules.meta && root.SZRules.meta.manual) || "R08-28";
+    mnavEl.appendChild(U.el("div", "foot", "规则 40 条 · 手册 " + String(manual).replace("CSN-FLT-02 ", "") +
+      "<br>数据不出本机"));
     document.body.appendChild(mmaskEl);
     document.body.appendChild(mnavEl);
   }
@@ -349,6 +350,7 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })(typeof globalThis !== "undefined" ? globalThis : this);
+
 
 
 
