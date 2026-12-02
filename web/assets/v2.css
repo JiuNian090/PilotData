@@ -560,3 +560,13 @@ body.tv .filters,body.tv .fchip,body.tv .filters input,body.tv .filters select{b
 /* 标签紧跟标题右侧，表格/卡片切换靠最右 */
 .stabs{margin-left:12px;max-width:70%;justify-content:flex-start}
 .modebtn{margin-left:auto}
+
+/* 竖屏：看板标题栏两行——第一行标题+切换，第二行标签 */
+@media (orientation: portrait){
+  .card>header.board-h{flex-wrap:wrap;row-gap:8px}
+  .board-h h3{order:1;flex:0 0 auto}
+  .board-h .modebtn{order:2;margin-left:auto}
+  .board-h .stabs{order:3;flex-basis:100%;margin-left:0;margin-top:2px;max-width:100%;justify-content:flex-start}
+}
+/* 表格/卡片当前态 */
+.modebtn .btn.on{background:var(--navy-900);border-color:var(--navy-900);color:#fff;font-weight:600}

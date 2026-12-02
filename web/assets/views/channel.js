@@ -230,6 +230,7 @@
     const MODE_KEY = "szx_channel_mode_v1";
     const kc = U.el("div", "card");
     const kh = header("阶段看板");
+    kh.classList.add("board-h");
     const tabs = U.el("div", "stabs");
     kh.appendChild(tabs);
     const ctl = U.el("div", "modebtn");
@@ -330,16 +331,33 @@
       });
     }
 
+    const MQ_PORTRAIT = root.matchMedia ? root.matchMedia("(orientation: portrait)") : null;
+    function userMode() {
+      try { return localStorage.getItem(MODE_KEY); } catch (e) { return null; }
+    }
     function getMode() {
-      try { return localStorage.getItem(MODE_KEY) || "table"; } catch (e) { return "table"; }
+      const m = userMode();
+      if (m) return m;
+      return MQ_PORTRAIT && MQ_PORTRAIT.matches ? "card" : "table";  // 竖屏默认卡片，横屏默认表格
+    }
+    function syncModeBtns() {
+      const m = getMode();
+      [].slice.call(ctl.querySelectorAll("button")).forEach(function (b) {
+        b.classList.toggle("on", b.getAttribute("data-m") === m);
+      });
+    }
+    if (MQ_PORTRAIT && MQ_PORTRAIT.addEventListener) {
+      MQ_PORTRAIT.addEventListener("change", function () { if (!userMode()) { syncModeBtns(); paint(); } });
     }
     [].slice.call(ctl.querySelectorAll("button")).forEach(function (b) {
       b.onclick = function () {
         try { localStorage.setItem(MODE_KEY, b.getAttribute("data-m")); } catch (e) {}
+        syncModeBtns();
         paint();
       };
     });
     buildTabs();
+    syncModeBtns();
     paint();
     /* 4. 卡点 + 待动作 */
     const hasGap = people.some(function (p) { return unmet(p).length > 0; });
