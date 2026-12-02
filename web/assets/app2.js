@@ -6,8 +6,9 @@
   const NAV = [
     { g: "总览", items: [{ k: "overview", t: "驾驶舱", ic: "◎" }, { k: "alerts", t: "预警中心", ic: "⚠" }] },
     { g: "人员", items: [{ k: "people", t: "人员名册", ic: "☰" }, { k: "quals", t: "资质矩阵", ic: "▤" }] },
+    { g: "人员管理", items: [{ k: "health", t: "健康与体检", ic: "♥" }, { k: "team", t: "队伍与事务", ic: "❖" }] },
     { g: "晋升通道", items: [{ k: "fo", t: "副驾驶晋升", ic: "⇉" }, { k: "cap", t: "机长晋升", ic: "✈" }, { k: "ins", t: "教员资格", ic: "✎" }] },
-    { g: "队伍", items: [{ k: "team", t: "队伍与事务", ic: "❖" }] },
+
     { g: "数据", items: [{ k: "data", t: "数据与规则", ic: "⚙" }] }
   ];
   const TITLES = {
@@ -18,6 +19,7 @@
     cap: ["机长晋升", "Z → A → C → D → E → F · 分控线与拟升级"],
     ins: ["教员资格", "教员等级 · 带飞学员 · 36 个月更新"],
     quals: ["资质矩阵", "九类运行资质 · 到期与缺口"],
+    health: ["健康与体检", "月度 BMI · 血压 · 锻炼/饮酒/抽烟 · 与体检结论相关"],
     team: ["队伍与事务", "谈心 · 检查 · 整改 · 任务"],
     data: ["数据与规则", "导入整份台账 · 查看校验报告 · 规则说明"]
   };
@@ -258,7 +260,7 @@
     const C = (k) => ({ render: (w) => root.SZChannel.render(w, { D: root.DATA, alerts: state.alerts }, k) });
     const view = {
       overview: root.SZCockpit, alerts: root.SZAlerts,
-      people: root.SZRoster, quals: root.SZMatrix, team: root.SZTeam,
+      people: root.SZRoster, quals: root.SZMatrix, team: root.SZTeam, health: root.SZHealth,
       fo: C("fo"), cap: C("cap"), ins: C("ins")
     }[key];
     if (key === "data") dataPage(wrap);
@@ -292,5 +294,6 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })(typeof globalThis !== "undefined" ? globalThis : this);
+
 
 

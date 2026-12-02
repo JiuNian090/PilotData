@@ -405,3 +405,11 @@ body.tv .filters,body.tv .fchip,body.tv .filters input,body.tv .filters select{b
 .tbl.ch th:first-child,.tbl.ch td:first-child{width:96px}
 .tbl.ch th:nth-child(2),.tbl.ch td:nth-child(2){width:76px}
 .tbl.ch td:first-child,.tbl.ch td:nth-child(2){white-space:nowrap}
+
+/* 健康与体检 */
+.tbl.health td{white-space:nowrap}
+.tbl.health th{white-space:nowrap}
+.tbl.health .chip{font-variant-numeric:tabular-nums}
+
+/* 队伍表：姓名列不换行 */
+.tbl.team th:first-child,.tbl.team td:first-child{width:74px;white-space:nowrap}

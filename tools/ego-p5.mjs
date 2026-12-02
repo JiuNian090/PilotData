@@ -109,6 +109,33 @@ console.log("TEAM", JSON.stringify(await page.evaluate(() => ({
 }))));
 await page.screenshot({ path: DIR + "/p5-5-team.png" });
 
+/* 健康与体检（人员管理） */
+await go("#/health", 900);
+console.log("HEALTH", JSON.stringify(await page.evaluate(() => ({
+  kpis: [...document.querySelectorAll(".kpi .vv")].map((n) => n.textContent.trim()),
+  rows: document.querySelectorAll(".tbl.health tbody tr").length,
+  heads: [...document.querySelectorAll(".tbl.health thead th")].map((n) => n.textContent.trim()),
+  red: document.querySelectorAll(".tbl.health .chip.red").length,
+  amber: document.querySelectorAll(".tbl.health .chip.amber").length,
+  first: (document.querySelector(".tbl.health tbody tr") || {}).innerText?.replace(/\s+/g, " ").slice(0, 90),
+}))));
+await page.screenshot({ path: DIR + "/p5-7-health.png" });
+await page.evaluate(() => { const r = document.querySelector(".tbl.health tbody tr"); if (r) r.click(); });
+await page.waitForTimeout(400);
+console.log("HEALTH_DRAWER", JSON.stringify(await page.evaluate(() => ({
+  title: (document.querySelector("#dwTitle") || {}).textContent,
+  secs: [...document.querySelectorAll(".drawer .sec h4")].map((h) => h.textContent),
+}))));
+await page.screenshot({ path: DIR + "/p5-8-health-drawer.png" });
+await page.evaluate(() => { const x = document.querySelector("#dwX"); if (x) x.click(); });
+
+/* 队伍与事务：确认表单元数据列被过滤 */
+await go("#/team", 900);
+console.log("TEAM_COLS", JSON.stringify(await page.evaluate(() => ({
+  heads: [...document.querySelectorAll(".tbl thead th")].map((n) => n.textContent.trim()),
+  hasMeta: [...document.querySelectorAll(".tbl thead th")].some((n) => /提交时间|答题时间|填写ID|数据源/.test(n.textContent)),
+  first: (document.querySelector(".tbl tbody tr") || {}).innerText?.replace(/\s+/g, " ").slice(0, 90),
+}))));
 // 切一个页签，确认表头跟着换
 await page.evaluate(() => {
   const t = [...document.querySelectorAll(".kpi")].find((n) => n.innerText.indexOf("谈心谈话记录") >= 0);
@@ -147,6 +174,7 @@ try {
 
 console.log("ERRORS", JSON.stringify(await page.evaluate(() => window.__errs || [])));
 await task.finish({ keep: [] });
+
 
 
 

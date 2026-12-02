@@ -1,18 +1,22 @@
-/* 原始工作表抽取：只挑"队伍与事务"用得到的几张表，压成紧凑结构随 DATA 一起存。
-   目的：页面不再回头读 xlsx，也不必把 48 张表整份塞进 localStorage。 */
+/* 原始工作表抽取：只挑"人员管理 / 队伍与事务"用得到的几张表，压成紧凑结构随 DATA 一起存。
+   目的：页面不再回头读 xlsx，也不必把 48 张表整份塞进 localStorage。
+   规则：先剔掉表单元数据列（提交时间/答题时间/填写ID/数据源 等），再按原文顺序取列。 */
 (function (root) {
   "use strict";
   const WHITE = [
-    ["重点人员管控", 9],
-    ["检查计划", 8],
-    ["谈心谈话记录", 8],
-    ["学习记录", 6],
-    ["健康信息收集_月度", 8],
-    ["分部工作任务", 8],
-    ["分部整改帮扶记录", 8],
-    ["事件复盘", 8]
+    "重点人员管控",
+    "检查计划",
+    "谈心谈话记录",
+    "学习记录",
+    "健康信息收集_月度",
+    "分部工作任务",
+    "分部整改帮扶记录",
+    "事件复盘"
   ];
   const MAX_ROWS = 120;
+  const MAX_COLS = 14;
+  // 表单/系统列：对业务无意义，不进 raw
+  const DROP = /^(提交时间|答题时间.*|提交人|填写人|答题人|填写ID|填写人ID|数据源|来源链接|创建时间|更新时间|修改时间|记录ID|序号|ID)$/;
 
   function cell(v) {
     if (v === null || v === undefined) return "";
@@ -23,13 +27,15 @@
   function pick(tables) {
     const out = {};
     if (!tables) return out;
-    WHITE.forEach(function (spec) {
-      const name = spec[0], cap = spec[1];
+    WHITE.forEach(function (name) {
       const rows = tables[name];
       if (!rows || rows.length < 2) return;
       const head = (rows[0] || []).map(function (h) { return cell(h).replace(/\s+/g, " ").trim(); });
       const idx = [];
-      head.forEach(function (h, i) { if (h && idx.length < cap) idx.push(i); });
+      head.forEach(function (h, i) {
+        if (!h || DROP.test(h)) return;
+        if (idx.length < MAX_COLS) idx.push(i);
+      });
       if (!idx.length) return;
       const body = [];
       for (let r = 1; r < rows.length && body.length < MAX_ROWS; r++) {
@@ -47,3 +53,4 @@
   root.SZRaw = { pick: pick, WHITE: WHITE };
   if (typeof module !== "undefined" && module.exports) module.exports = root.SZRaw;
 })(typeof globalThis !== "undefined" ? globalThis : this);
+

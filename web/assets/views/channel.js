@@ -220,7 +220,7 @@
     /* 3. 阶段看板：每段一条区，可切换「表格 / 卡片」 */
     const MODE_KEY = "szx_channel_mode_v1";
     const kc = U.el("div", "card");
-    const kh = header("阶段看板", "点行或卡片看依据");
+    const kh = header("阶段看板", "按完成度排序 · 点行或卡片看依据");
     const ctl = U.el("div", "modebtn");
     ctl.innerHTML = '<button type="button" class="btn tiny" data-m="table">表格</button>' +
       '<button type="button" class="btn tiny" data-m="card">卡片</button>';
@@ -276,7 +276,14 @@
         b.className = "btn tiny" + (b.getAttribute("data-m") === mode ? " on" : "");
       });
       cfg.stages.forEach(function (s) {
-        const list = people.filter(function (p) { return p.stage === s; });
+        const list = people.filter(function (p) { return p.stage === s; }).slice().sort(function (a, b) {
+          const ra = ratio(a), rb = ratio(b);
+          const x = ra === null ? -1 : ra, y = rb === null ? -1 : rb;
+          if (y !== x) return y - x;                                   // 完成度高的在前
+          const la = a.pipe ? a.pipe.ctlLeft : null, lb = b.pipe ? b.pipe.ctlLeft : null;
+          if (la !== null && lb !== null && la !== lb) return la - lb; // 同样完成度，临期/超期的在前
+          return 0;
+        });
         const label = list.length ? list[0].stageLabel : stageLabel(s);
         const ratios = list.map(ratio).filter(function (x) { return x !== null; });
         const avg = ratios.length ? Math.round(ratios.reduce(function (a, b) { return a + b; }, 0) / ratios.length) : null;
@@ -444,6 +451,7 @@
 
   root.SZChannel = { render: render, CH: CH };
 })(typeof globalThis !== "undefined" ? globalThis : this);
+
 
 
 
