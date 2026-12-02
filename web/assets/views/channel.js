@@ -188,6 +188,8 @@
     kpis.appendChild(U.kpi({ label: "数据不全", value: unknown, level: unknown ? "gray" : "", sub: "补数据才能判进度" }));
     wrap.appendChild(kpis);
 
+    let stageFilter = null;
+
     /* 2. 阶段漏斗 */
     const fc = U.el("div", "card");
     fc.appendChild(header("阶段漏斗", people.length + " 人 · 拖到下一段要补什么"));
@@ -211,6 +213,13 @@
         '<span class="fv">' + list.length + "</span>" +
         '<span class="fp">' + (avg === null ? "—" : "均 " + avg + "%") + "</span>" +
         '<span class="fo' + (od ? " hot" : "") + '">' + (od ? "超 " + od : "—") + "</span>";
+      row.style.cursor = "pointer";
+      row.onclick = function () {
+        stageFilter = stageFilter === s ? null : s;
+        buildTabs();
+        paint();
+        kc.scrollIntoView({ block: "start", behavior: "smooth" });
+      };
       funnel.appendChild(row);
     });
     fb.appendChild(funnel);
@@ -220,7 +229,9 @@
     /* 3. 阶段看板：每段一条区，可切换「表格 / 卡片」 */
     const MODE_KEY = "szx_channel_mode_v1";
     const kc = U.el("div", "card");
-    const kh = header("阶段看板", "按完成度排序 · 点行或卡片看依据");
+    const kh = header("阶段看板", "按完成度排序 · 点阶段标签只看该段 · 点行或卡片看依据");
+    const tabs = U.el("div", "stabs");
+    kh.appendChild(tabs);
     const ctl = U.el("div", "modebtn");
     ctl.innerHTML = '<button type="button" class="btn tiny" data-m="table">表格</button>' +
       '<button type="button" class="btn tiny" data-m="card">卡片</button>';
@@ -275,7 +286,8 @@
       [].slice.call(ctl.querySelectorAll("button")).forEach(function (b) {
         b.className = "btn tiny" + (b.getAttribute("data-m") === mode ? " on" : "");
       });
-      cfg.stages.forEach(function (s) {
+      const stages = stageFilter ? cfg.stages.filter(function (s) { return s === stageFilter; }) : cfg.stages;
+      stages.forEach(function (s) {
         const list = people.filter(function (p) { return p.stage === s; }).slice().sort(function (a, b) {
           const ra = ratio(a), rb = ratio(b);
           const x = ra === null ? -1 : ra, y = rb === null ? -1 : rb;
@@ -302,6 +314,22 @@
       });
     }
 
+    function shortStage(s) {
+      return stageLabel(s).replace(" 类副驾驶", "").replace("（高阶）", "");
+    }
+    function buildTabs() {
+      tabs.innerHTML = "";
+      const all = U.el("button", "stab" + (stageFilter === null ? " on" : ""), "全部 " + people.length);
+      all.onclick = function () { stageFilter = null; buildTabs(); paint(); };
+      tabs.appendChild(all);
+      cfg.stages.forEach(function (s) {
+        const n = people.filter(function (p) { return p.stage === s; }).length;
+        const b = U.el("button", "stab" + (stageFilter === s ? " on" : ""), U.esc(shortStage(s)) + " " + n);
+        b.onclick = function () { stageFilter = stageFilter === s ? null : s; buildTabs(); paint(); };
+        tabs.appendChild(b);
+      });
+    }
+
     function getMode() {
       try { return localStorage.getItem(MODE_KEY) || "table"; } catch (e) { return "table"; }
     }
@@ -311,6 +339,7 @@
         paint();
       };
     });
+    buildTabs();
     paint();
     /* 4. 卡点 + 待动作 */
     const hasGap = people.some(function (p) { return unmet(p).length > 0; });

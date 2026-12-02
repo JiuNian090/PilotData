@@ -413,3 +413,11 @@ body.tv .filters,body.tv .fchip,body.tv .filters input,body.tv .filters select{b
 
 /* 队伍表：姓名列不换行 */
 .tbl.team th:first-child,.tbl.team td:first-child{width:74px;white-space:nowrap}
+/* 阶段标签条：一行小胶囊，点一下只看该阶段 */
+.stabs{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto;max-width:64%}
+.stab{padding:4px 10px;border-radius:999px;border:1px solid var(--line);
+  background:#fff;color:var(--ink2);font-size:12px;font-family:inherit;cursor:pointer;white-space:nowrap}
+.stab:hover{border-color:var(--navy-500);color:var(--navy-700)}
+.stab.on{background:var(--navy-900);border-color:var(--navy-900);color:#fff;font-weight:600}
+@media (max-width:820px){ .stabs{margin-left:0;max-width:100%} }
+
