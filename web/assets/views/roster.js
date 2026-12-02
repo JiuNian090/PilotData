@@ -2,7 +2,7 @@
 (function (root) {
   "use strict";
   const U = root.SZUI;
-  const S = { q: "", stage: "all", unit: "all", status: "all", hot: false };
+  const S = { q: "", stage: "all", unit: "all", status: "all", hot: false, sort: "stage", dir: 1 };
 
   function short(v) { return v === null || v === undefined || v === "" ? "—" : String(v); }
   function pct(p) {
@@ -87,13 +87,41 @@
     bar.appendChild(exp);
     main.appendChild(bar);
 
-    /* 表格 */
+    /* 表格：列顺序固定，点表头排序 */
+    const COLS = [
+      { k: "name", t: "姓名 / 工号", cls: "nm" },
+      { k: "unit", t: "班组", cls: "" },
+      { k: "stage", t: "阶段", cls: "" },
+      { k: "since", t: "阶段起始", cls: "dt" },
+      { k: "pct", t: "本阶段", cls: "" },
+      { k: "totalH", t: "经历 / 起落", cls: "h" },
+      { k: "en", t: "英语", cls: "" },
+      { k: "age", t: "年龄", cls: "n" },
+      { k: "alert", t: "预警", cls: "n" },
+      { k: "stale", t: "更新", cls: "dt" }
+    ];
+
     const card = U.el("div", "card");
+    const khead = U.el("div", "cardhead");
+    khead.innerHTML = '<h3>全员名册</h3><span class="hint">点表头排序 · 点行看档案</span>';
+    card.appendChild(khead);
     const box = U.el("div", "tblwrap");
-    const tbl = U.el("table", "tbl sticky");
-    tbl.innerHTML = "<thead><tr>" +
-      "<th>姓名</th><th>员工号</th><th>班组</th><th>阶段</th><th>阶段起始</th><th>本阶段</th>" +
-      "<th>总经历</th><th>总起落</th><th>英语</th><th>年龄</th><th>预警</th><th>最后更新</th></tr></thead>";
+    const tbl = U.el("table", "tbl sticky roster");
+    const thead = U.el("thead");
+    const htr = U.el("tr");
+    COLS.forEach(function (c) {
+      const th = U.el("th", c.cls, U.esc(c.t));
+      th.setAttribute("data-k", c.k);
+      if (c.k === S.sort) th.className = c.cls + " on " + (S.dir > 0 ? "asc" : "desc");
+      th.onclick = function () {
+        if (S.sort === c.k) S.dir = -S.dir;
+        else { S.sort = c.k; S.dir = 1; }
+        paint();
+      };
+      htr.appendChild(th);
+    });
+    thead.appendChild(htr);
+    tbl.appendChild(thead);
     const tb = U.el("tbody");
     tbl.appendChild(tb);
     box.appendChild(tbl);
@@ -112,33 +140,86 @@
     }
     function rowsNow() { return D.people.filter(match); }
 
+    function sortVal(p, k) {
+      const list = byPid[p.id] || [];
+      if (k === "name") return p.name;
+      if (k === "unit") return p.unit || "";
+      if (k === "stage") return (p.order || 0) * 1000 + (p.name ? 0 : 0);
+      if (k === "since") return p.stageSince || "";
+      if (k === "pct") { const v = pct(p); return v === null ? -1 : v; }
+      if (k === "totalH") return p.totalH || 0;
+      if (k === "ldg") return p.totalLdg || 0;
+      if (k === "en") { const lv = { "ICAO 4": 4, "ICAO 5": 5, "ICAO 6": 6, "ICAO 3": 3 }; return p.enLeft === null || p.enLeft === undefined ? 999999 : p.enLeft; }
+      if (k === "age") return p.age || 0;
+      if (k === "alert") { const c = levelCount(list); return c.red * 1000 + c.amber * 100 + c.yellow * 10 + c.gray; }
+      if (k === "stale") return p.staleDays === null || p.staleDays === undefined ? -1 : p.staleDays;
+      return 0;
+    }
+
+    function enChip(p) {
+      const lv = p.enLevel || "";
+      if (!lv) return '<span class="chip gray">未填</span>';
+      const left = p.enLeft;
+      const cls = left === null || left === undefined ? "gray" : left < 0 ? "red" : left <= 60 ? "amber" : left <= 90 ? "yellow" : "green";
+      const txt = lv.replace("ICAO ", "ICAO ").replace("级", "") + (left === null || left === undefined ? "" : " · " + U.daysText(left));
+      return '<span class="chip ' + cls + '">' + U.esc(txt) + "</span>";
+    }
+
+    function alertDot(list) {
+      const c = levelCount(list);
+      if (!list.length) return '<span class="mini gray">—</span>';
+      const w = worst(c) || "gray";
+      const parts = [];
+      if (c.red) parts.push("红 " + c.red);
+      if (c.amber) parts.push("橙 " + c.amber);
+      if (c.yellow) parts.push("黄 " + c.yellow);
+      if (c.gray) parts.push("灰 " + c.gray);
+      return '<span class="adot ' + w + '" title="' + parts.join(" · ") + '"></span><b>' + list.length + "</b>";
+    }
+
     function paint() {
-      const rows = rowsNow();
+      const rows = rowsNow().slice().sort(function (a, b) {
+        const x = sortVal(a, S.sort), y = sortVal(b, S.sort);
+        let d;
+        if (typeof x === "string" || typeof y === "string") d = String(x).localeCompare(String(y), "zh-Hans-CN");
+        else d = (x || 0) - (y || 0);
+        if (!d) d = String(a.name).localeCompare(String(b.name), "zh-Hans-CN");
+        return d * S.dir;
+      });
       cnt.textContent = "命中 " + rows.length + " / " + D.people.length + " 人";
+      [].slice.call(htr.children).forEach(function (th) {
+        const k = th.getAttribute("data-k");
+        th.className = COLS.filter(function (c) { return c.k === k; })[0].cls + (k === S.sort ? " on " + (S.dir > 0 ? "asc" : "desc") : "");
+      });
       tb.innerHTML = "";
       rows.forEach(function (p) {
         const list = byPid[p.id] || [];
-        const c = levelCount(list);
-        const w = worst(c);
         const pr = pct(p);
         const tr = U.el("tr");
         tr.style.cursor = "pointer";
-        tr.innerHTML = "<td><b>" + U.esc(p.name) + "</b></td>" +
-          '<td class="num">' + U.esc(short(p.id)) + "</td>" +
-          "<td>" + U.esc(short(p.unit)) + "</td>" +
+        const en = enChip(p);
+        const pctCell = pr === null ? '<span class="mini gray">—</span>'
+          : '<div class="tprog"><div class="tr"><div class="fl lv-' + (pr >= 100 ? "green" : pr >= 60 ? "amber" : "red") +
+            '" style="width:' + pr + '%"></div></div><span>' + pr + "%</span></div>";
+        const stale = p.staleDays === null || p.staleDays === undefined ? ""
+          : '<span class="chip ' + (p.staleDays > 180 ? "red" : p.staleDays > 90 ? "amber" : "gray") + '">' +
+            (p.staleDays > 90 ? "超 " : "") + p.staleDays + " 天</span>";
+        tr.innerHTML =
+          '<td class="nm"><b>' + U.esc(p.name) + "</b><i>" + U.esc(short(p.id)) + "</i></td>" +
+          '<td><span class="chip gray">' + U.esc(short(p.unit)) + "</span></td>" +
           '<td><span class="tag navy">' + U.esc(p.stageLabel) + "</span></td>" +
-          '<td class="num">' + U.esc(short(p.stageSince)) + "</td>" +
-          '<td class="num">' + (pr === null ? "—" : pr + "%") + "</td>" +
-          '<td class="num">' + (p.totalH ? Math.round(p.totalH) + " h" : "—") + "</td>" +
-          '<td class="num">' + (p.totalLdg ? p.totalLdg + " 个" : "—") + "</td>" +
-          '<td class="num">' + U.esc(short(p.enLevel)) + (p.enLeft !== null && p.enLeft !== undefined ? ' <span class="mini ' + lvCls(p.enLeft) + '">' + U.daysText(p.enLeft) + "</span>" : "") + "</td>" +
-          '<td class="num">' + (p.age ? p.age + (p.ageEst ? "*" : "") : "—") + "</td>" +
-          '<td class="num">' + (list.length ? '<span class="dotdot ' + (w || "gray") + '"></span>' + list.length : "—") + "</td>" +
-          '<td class="num">' + U.esc(short(p.modifiedAt)) + (p.staleDays ? ' <span class="mini ' + (p.staleDays > 180 ? "red" : "gray") + '">' + p.staleDays + " 天</span>" : "") + "</td>";
+          '<td class="dt">' + U.esc(short(p.stageSince)) + "</td>" +
+          "<td>" + pctCell + "</td>" +
+          '<td class="h">' + (p.totalH ? Math.round(p.totalH).toLocaleString("en-US") + ' <span class="em">h</span>' : '<span class="mini gray">—</span>') +
+            ' <span class="em">/</span> ' + (p.totalLdg ? p.totalLdg.toLocaleString("en-US") : '<span class="mini gray">—</span>') + "</td>" +
+          "<td>" + en + "</td>" +
+          '<td class="n">' + (p.age ? p.age + (p.ageEst ? "*" : "") : '<span class="mini gray">—</span>') + "</td>" +
+          '<td class="n">' + alertDot(list) + "</td>" +
+          '<td class="dt" title="' + U.esc(short(p.modifiedAt)) + '">' + U.esc(short(p.modifiedAt).slice(5, 10)) + " " + stale + "</td>";
         tr.onclick = function () { personDrawer(p, list); };
         tb.appendChild(tr);
       });
-      if (!rows.length) tb.innerHTML = '<tr><td colspan="12"><div class="empty">没有匹配的人员</div></td></tr>';
+      if (!rows.length) tb.innerHTML = '<tr><td colspan="' + COLS.length + '"><div class="empty">没有匹配的人员</div></td></tr>';
     }
     paint();
 
