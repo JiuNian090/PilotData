@@ -40,15 +40,43 @@ console.log("PERSON_DRAWER", JSON.stringify(await page.evaluate(() => ({
 await page.screenshot({ path: DIR + "/p5-2-person.png" });
 await page.evaluate(() => { document.querySelector("#dwX").click(); });
 
-/* 训练管道 */
-await go("#/pipeline", 900);
-console.log("PIPELINE", JSON.stringify(await page.evaluate(() => ({
-  lanes: document.querySelectorAll(".kanban.lanes").length,
-  cols: [...document.querySelectorAll(".kanban.lanes")].map((k) => k.querySelectorAll(".col").length),
-  cards: document.querySelectorAll(".pcard").length,
-  firstCard: (document.querySelector(".pcard") || {}).innerText?.replace(/\s+/g, " ").slice(0, 60),
+/* 晋升通道（三页） */
+for (const k of ["fo", "cap", "ins"]) {
+  await go("#/" + k, 900);
+  console.log("CH_" + k.toUpperCase(), JSON.stringify(await page.evaluate(() => ({
+    kpis: [...document.querySelectorAll(".kpi .vv")].map((n) => n.textContent.trim()),
+    funnel: document.querySelectorAll(".fr").length,
+    cols: document.querySelectorAll(".kanban.lanes .col").length,
+    cards: [...document.querySelectorAll(".kanban.lanes .col")].map((c) => c.querySelectorAll(".ccard").length),
+    chips: document.querySelectorAll(".ccard .chip").length,
+    firstCard: (document.querySelector(".ccard") || {}).innerText?.replace(/\s+/g, " ").slice(0, 80),
+  }))));
+  await page.screenshot({ path: DIR + "/p5-3-" + k + ".png" });
+  if (k === "fo") {
+    await page.evaluate(() => { const b = document.querySelectorAll(".stageblock")[2]; if (b) b.scrollIntoView({ block: "start" }); });
+    await page.waitForTimeout(350);
+    await page.screenshot({ path: DIR + "/p5-3-fo-board.png" });
+    await page.evaluate(() => { const c = document.querySelectorAll(".card")[3]; if (c) c.scrollIntoView({ block: "start" }); });
+    await page.waitForTimeout(350);
+    await page.screenshot({ path: DIR + "/p5-3-fo-gap.png" });
+    await page.evaluate(() => window.scrollTo(0, 0));
+  }
+}
+
+/* 卡片抽屉 */
+await go("#/fo", 700);
+await page.evaluate(() => {
+  const list = [...document.querySelectorAll(".ccard")];
+  const c = list.find((n) => n.querySelector(".chip.red"));
+  (c || list[0]).click();
+});
+await page.waitForTimeout(400);
+console.log("CH_DRAWER", JSON.stringify(await page.evaluate(() => ({
+  title: (document.querySelector("#dwTitle") || {}).textContent,
+  secs: [...document.querySelectorAll(".drawer .sec h4")].map((h) => h.textContent),
 }))));
-await page.screenshot({ path: DIR + "/p5-3-pipeline.png", fullPage: true });
+await page.screenshot({ path: DIR + "/p5-3b-drawer.png" });
+await page.evaluate(() => { const x = document.querySelector("#dwX"); if (x) x.click(); });
 
 /* 资质矩阵 */
 await go("#/quals", 900);
@@ -109,5 +137,7 @@ try {
 
 console.log("ERRORS", JSON.stringify(await page.evaluate(() => window.__errs || [])));
 await task.finish({ keep: [] });
+
+
 
 

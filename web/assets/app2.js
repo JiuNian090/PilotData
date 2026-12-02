@@ -5,7 +5,8 @@
   const U = root.SZUI;
   const NAV = [
     { g: "总览", items: [{ k: "overview", t: "驾驶舱", ic: "◎" }, { k: "alerts", t: "预警中心", ic: "⚠" }] },
-    { g: "人员", items: [{ k: "people", t: "人员名册", ic: "☰" }, { k: "pipeline", t: "训练管道", ic: "⇉" }, { k: "quals", t: "资质矩阵", ic: "▤" }] },
+    { g: "人员", items: [{ k: "people", t: "人员名册", ic: "☰" }, { k: "quals", t: "资质矩阵", ic: "▤" }] },
+    { g: "晋升通道", items: [{ k: "fo", t: "副驾驶晋升", ic: "⇉" }, { k: "cap", t: "机长晋升", ic: "✈" }, { k: "ins", t: "教员资格", ic: "✎" }] },
     { g: "队伍", items: [{ k: "team", t: "队伍与事务", ic: "❖" }] },
     { g: "数据", items: [{ k: "data", t: "数据与规则", ic: "⚙" }] }
   ];
@@ -13,16 +14,18 @@
     overview: ["驾驶舱", "分部健康度 · 今日必办"],
     alerts: ["预警中心", "按剩余天数分四级 · 点任一条看依据"],
     people: ["人员名册", "全员档案 · 搜索与筛选"],
-    pipeline: ["训练管道", "从 A1 到机长 · 每阶段卡在哪"],
+    fo: ["副驾驶晋升", "A1 → A2 → B → C → D → E · 每段差什么"],
+    cap: ["机长晋升", "Z → A → C → D → E → F · 分控线与拟升级"],
+    ins: ["教员资格", "教员等级 · 带飞学员 · 36 个月更新"],
     quals: ["资质矩阵", "九类运行资质 · 到期与缺口"],
     team: ["队伍与事务", "谈心 · 检查 · 整改 · 任务"],
     data: ["数据与规则", "导入整份台账 · 查看校验报告 · 规则说明"]
   };
   const P5 = {
     people: ["人员名册", "全员 360 卡片：阶段、总经历、英语、资质、当前卡点、最近变动；支持姓名/员工号/班组/阶段筛选，点开看个人时间线。", (D) => D.people.length + " 人在册"],
-    pipeline: ["训练管道", "A1→A2→B→C→D→E→机长 的漏斗，每段显示人数、逾期数、平均停留天数；每个人一张卡，标出「差什么才能进下一段」。", (D) => {
-      const m = {}; D.people.forEach((p) => { m[p.stage] = (m[p.stage] || 0) + 1; }); return Object.keys(m).length + " 个阶段有在册人员";
-    }],
+    fo: ["副驾驶晋升", "A1→A2→B→C→D→E 每段人数与卡点。", (D) => D.people.filter((p) => /^CP_|^STU$/.test(p.stage)).length + " 人"],
+    cap: ["机长晋升", "Z→A→C→D→E→F 分控线与拟升级。", (D) => D.people.filter((p) => /^CAP_/.test(p.stage)).length + " 人"],
+    ins: ["教员资格", "教员等级与带飞学员。", (D) => D.people.filter((p) => p.teacher || p.stage === "INS").length + " 人"],
     quals: ["资质矩阵", "RNP / 三类 / 昆明 / 大连 / FBOP / ENEA / ESEA / RNEA / RSEA 九类，人×资质矩阵视图，空格=缺，颜色=到期远近。", (D) => {
       const n = D.people.filter((p) => p.quals && Object.keys(p.quals).some((k) => p.quals[k])).length; return n + " 人有资质记录";
     }],
@@ -252,10 +255,11 @@
     const wrap = U.el("div", "wrap");
     main.appendChild(wrap);
 
+    const C = (k) => ({ render: (w) => root.SZChannel.render(w, { D: root.DATA, alerts: state.alerts }, k) });
     const view = {
       overview: root.SZCockpit, alerts: root.SZAlerts,
-      people: root.SZRoster, pipeline: root.SZPipeline,
-      quals: root.SZMatrix, team: root.SZTeam
+      people: root.SZRoster, quals: root.SZMatrix, team: root.SZTeam,
+      fo: C("fo"), cap: C("cap"), ins: C("ins")
     }[key];
     if (key === "data") dataPage(wrap);
     else if (view) view.render(wrap, { D: root.DATA, alerts: state.alerts });
@@ -288,3 +292,5 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })(typeof globalThis !== "undefined" ? globalThis : this);
+
+
