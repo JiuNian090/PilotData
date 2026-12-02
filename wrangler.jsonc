@@ -1,8 +1,11 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "pilot-qual-ledger",
+  "main": "worker/gate.js",
   "compatibility_date": "2025-06-01",
   "assets": {
-    "directory": "./web"
+    "directory": "./web",
+    "binding": "ASSETS",
+    "run_worker_first": true
   }
 }
