@@ -217,48 +217,94 @@
     fc.appendChild(fb);
     wrap.appendChild(fc);
 
-    /* 3. 阶段看板：每段一条区，卡片三到四列，超出折叠 */
+    /* 3. 阶段看板：每段一条区，可切换「表格 / 卡片」 */
+    const MODE_KEY = "szx_channel_mode_v1";
     const kc = U.el("div", "card");
-    kc.appendChild(header("阶段看板", "点卡片看这个人的依据与预警"));
+    const kh = header("阶段看板", "点行或卡片看依据");
+    const ctl = U.el("div", "modebtn");
+    ctl.innerHTML = '<button type="button" class="btn tiny" data-m="table">表格</button>' +
+      '<button type="button" class="btn tiny" data-m="card">卡片</button>';
+    kh.appendChild(ctl);
+    kc.appendChild(kh);
     const kbody = U.el("div", "body");
+    kc.appendChild(kbody);
+    wrap.appendChild(kc);
+
     const open = function (p) {
       drawer(p, alerts.filter(function (a) { return a.pid === p.id; }));
     };
-    cfg.stages.forEach(function (s) {
-      const list = people.filter(function (p) { return p.stage === s; });
-      const label = list.length ? list[0].stageLabel : stageLabel(s);
-      const ratios = list.map(ratio).filter(function (x) { return x !== null; });
-      const avg = ratios.length ? Math.round(ratios.reduce(function (a, b) { return a + b; }, 0) / ratios.length) : null;
-      const blk = U.el("div", "stageblock");
-      const head = U.el("div", "sbhead");
-      head.innerHTML = "<b>" + U.esc(label) + '</b><span class="tag navy">' + list.length + " 人</span>" +
-        '<div class="sbprog"><div class="tr"><div class="fl" style="width:' + (avg || 0) + '%"></div></div><span>' +
-        (avg === null ? "—" : avg + "%") + "</span></div>" +
-        (list.length > 6 ? '<button type="button" class="btn tiny more">展开 ' + (list.length - 6) + " 人</button>" : "");
-      blk.appendChild(head);
-      const grid = U.el("div", "sbg");
-      list.slice(0, 6).forEach(function (p) { grid.appendChild(card(p, open)); });
-      if (!list.length) grid.appendChild(U.el("div", "empty", "—"));
-      blk.appendChild(grid);
-      const more = head.querySelector(".more");
-      if (more) {
-        let shown = false;
-        more.onclick = function () {
-          if (!shown) {
-            list.slice(6).forEach(function (p) { grid.appendChild(card(p, open)); });
-            more.textContent = "收起";
-            shown = true;
-          } else {
-            [].slice.call(grid.querySelectorAll(".ccard")).slice(6).forEach(function (n) { n.remove(); });
-            more.textContent = "展开 " + (list.length - 6) + " 人";
-            shown = false;
-          }
-        };
-      }
-      kbody.appendChild(blk);
+
+    function tableBlock(list) {
+      const tbl = U.el("table", "tbl ch");
+      tbl.innerHTML = "<thead><tr><th>姓名</th><th>班组</th><th>本阶段</th><th>进度</th><th>未达标项</th><th>分控线</th></tr></thead>";
+      const tbody = U.el("tbody");
+      list.forEach(function (p) {
+        const r = ratio(p);
+        const un = unmet(p);
+        const lv = levelOf(p);
+        const dd = days(p);
+        const chips = [];
+        un.slice(0, 2).forEach(function (i) { chips.push('<span class="chip red">缺 ' + U.esc(itemText(i)) + "</span>"); });
+        if (un.length > 2) chips.push('<span class="chip red">+ ' + (un.length - 2) + "</span>");
+        if (!un.length && hasItems(p)) chips.push('<span class="chip green">硬性项已齐</span>');
+        if (!hasItems(p)) chips.push('<span class="chip gray">未录入硬性项</span>');
+        const left = p.pipe && p.pipe.ctlLeft;
+        const line = left === null || left === undefined ? "—"
+          : left < 0 ? '<span class="chip red">超期 ' + (-left) + " 天</span>"
+          : left <= 60 ? '<span class="chip amber">剩 ' + left + " 天</span>"
+          : '<span class="chip gray">剩 ' + left + " 天</span>";
+        const tr = U.el("tr");
+        tr.innerHTML = '<td class="mname"><b>' + U.esc(p.name) + "</b></td>" +
+          "<td>" + U.esc(p.unit || "—") + "</td>" +
+          "<td>" + (dd === null ? "—" : dd + " 天") + "</td>" +
+          "<td>" + (r === null ? '<span class="mini gray">—</span>'
+            : '<div class="tprog"><div class="tr"><div class="fl lv-' + lv + '" style="width:' + r + '%"></div></div><span>' + r + "%</span></div>") + "</td>" +
+          '<td class="tgap">' + chips.join("") + "</td>" +
+          "<td>" + line + "</td>";
+        tr.style.cursor = "pointer";
+        tr.onclick = function () { open(p); };
+        tbody.appendChild(tr);
+      });
+      tbl.appendChild(tbody);
+      return tbl;
+    }
+
+    function paint() {
+      kbody.innerHTML = "";
+      const mode = getMode();
+      [].slice.call(ctl.querySelectorAll("button")).forEach(function (b) {
+        b.className = "btn tiny" + (b.getAttribute("data-m") === mode ? " on" : "");
+      });
+      cfg.stages.forEach(function (s) {
+        const list = people.filter(function (p) { return p.stage === s; });
+        const label = list.length ? list[0].stageLabel : stageLabel(s);
+        const ratios = list.map(ratio).filter(function (x) { return x !== null; });
+        const avg = ratios.length ? Math.round(ratios.reduce(function (a, b) { return a + b; }, 0) / ratios.length) : null;
+        const blk = U.el("div", "stageblock");
+        const head = U.el("div", "sbhead");
+        head.innerHTML = "<b>" + U.esc(label) + '</b><span class="tag navy">' + list.length + " 人</span>" +
+          '<div class="sbprog"><div class="tr"><div class="fl" style="width:' + (avg || 0) + '%"></div></div><span>' +
+          (avg === null ? "—" : avg + "%") + "</span></div>";
+        blk.appendChild(head);
+        const body = U.el("div", mode === "card" ? "sbg" : "tblwrap");
+        if (!list.length) body.appendChild(U.el("div", "empty", "—"));
+        else if (mode === "card") list.forEach(function (p) { body.appendChild(card(p, open)); });
+        else body.appendChild(tableBlock(list));
+        blk.appendChild(body);
+        kbody.appendChild(blk);
+      });
+    }
+
+    function getMode() {
+      try { return localStorage.getItem(MODE_KEY) || "table"; } catch (e) { return "table"; }
+    }
+    [].slice.call(ctl.querySelectorAll("button")).forEach(function (b) {
+      b.onclick = function () {
+        try { localStorage.setItem(MODE_KEY, b.getAttribute("data-m")); } catch (e) {}
+        paint();
+      };
     });
-    kc.appendChild(kbody);
-    wrap.appendChild(kc);
+    paint();
     /* 4. 卡点 + 待动作 */
     const hasGap = people.some(function (p) { return unmet(p).length > 0; });
     const hasAct = people.some(function (p) {
@@ -398,6 +444,8 @@
 
   root.SZChannel = { render: render, CH: CH };
 })(typeof globalThis !== "undefined" ? globalThis : this);
+
+
 
 
 

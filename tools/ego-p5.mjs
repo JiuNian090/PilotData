@@ -56,9 +56,18 @@ for (const k of ["fo", "cap", "ins"]) {
     await page.evaluate(() => { const b = document.querySelectorAll(".stageblock")[2]; if (b) b.scrollIntoView({ block: "start" }); });
     await page.waitForTimeout(350);
     await page.screenshot({ path: DIR + "/p5-3-fo-board.png" });
-    await page.evaluate(() => { const c = document.querySelectorAll(".card")[3]; if (c) c.scrollIntoView({ block: "start" }); });
+    // 切到卡片模式，看大卡片
+    await page.evaluate(() => { const b = document.querySelector('.modebtn [data-m="card"]'); if (b) b.click(); });
+    await page.waitForTimeout(450);
+    console.log("CH_FO_CARD", JSON.stringify(await page.evaluate(() => ({
+      cards: document.querySelectorAll(".ccard").length,
+      w: Math.round((document.querySelector(".ccard") || { getBoundingClientRect: () => ({ width: 0 }) }).getBoundingClientRect().width),
+    }))));
+    await page.screenshot({ path: DIR + "/p5-3-fo-card.png" });
+    await page.evaluate(() => { const b = document.querySelector('.modebtn [data-m="table"]'); if (b) b.click(); });
+    await page.evaluate(() => { const c = document.querySelectorAll(".stageblock")[2]; if (c) c.scrollIntoView({ block: "start" }); });
     await page.waitForTimeout(350);
-    await page.screenshot({ path: DIR + "/p5-3-fo-gap.png" });
+    await page.screenshot({ path: DIR + "/p5-3-fo-table.png" });
     await page.evaluate(() => window.scrollTo(0, 0));
   }
 }
@@ -66,9 +75,10 @@ for (const k of ["fo", "cap", "ins"]) {
 /* 卡片抽屉 */
 await go("#/fo", 700);
 await page.evaluate(() => {
-  const list = [...document.querySelectorAll(".ccard")];
-  const c = list.find((n) => n.querySelector(".chip.red"));
-  (c || list[0]).click();
+  const row = document.querySelector(".tbl.ch tbody tr");
+  if (row) { row.click(); return; }
+  const c = document.querySelector(".ccard");
+  if (c) c.click();
 });
 await page.waitForTimeout(400);
 console.log("CH_DRAWER", JSON.stringify(await page.evaluate(() => ({
@@ -137,6 +147,8 @@ try {
 
 console.log("ERRORS", JSON.stringify(await page.evaluate(() => window.__errs || [])));
 await task.finish({ keep: [] });
+
+
 
 
 
