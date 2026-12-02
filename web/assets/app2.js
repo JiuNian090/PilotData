@@ -7,7 +7,13 @@
     { g: "总览", items: [{ k: "overview", t: "驾驶舱", ic: "◎" }, { k: "alerts", t: "预警中心", ic: "⚠" }] },
     { g: "人员", items: [{ k: "people", t: "人员名册", ic: "☰" }, { k: "quals", t: "资质矩阵", ic: "▤" }] },
     { g: "人员管理", items: [{ k: "health", t: "健康与体检", ic: "♥" }, { k: "team", t: "队伍与事务", ic: "❖" }] },
-    { g: "晋升通道", items: [{ k: "fo", t: "副驾驶晋升", ic: "⇉" }, { k: "cap", t: "机长晋升", ic: "✈" }, { k: "ins", t: "教员资格", ic: "✎" }] },
+    { g: "晋升通道", items: [
+      { k: "fo", t: "副驾驶晋升", ic: "⇉" },
+      { k: "cap", t: "机长晋升", ic: "✈" },
+      { k: "ins", t: "教员资格", ic: "✎" },
+      { k: "upg", t: "拟升级监控", ic: "⇡" },
+      { k: "seat", t: "左座监控", ic: "▤" }
+    ] },
 
     { g: "数据", items: [{ k: "data", t: "数据与规则", ic: "⚙" }] }
   ];
@@ -18,6 +24,8 @@
     fo: ["副驾驶晋升", "A1 → A2 → B → C → D → E · 每段差什么"],
     cap: ["机长晋升", "Z → A → C → D → E → F · 分控线与拟升级"],
     ins: ["教员资格", "教员等级 · 带飞学员 · 36 个月更新"],
+    upg: ["拟升级监控", "晋升次数 · 还需补充 · 模拟机与本场"],
+    seat: ["左座监控", "左座 250 h / 80 起落 · 检查与结果"],
     quals: ["资质矩阵", "九类运行资质 · 到期与缺口"],
     health: ["健康与体检", "月度 BMI · 血压 · 锻炼/饮酒/抽烟 · 与体检结论相关"],
     team: ["队伍与事务", "谈心 · 检查 · 整改 · 任务"],
@@ -261,7 +269,9 @@
     const view = {
       overview: root.SZCockpit, alerts: root.SZAlerts,
       people: root.SZRoster, quals: root.SZMatrix, team: root.SZTeam, health: root.SZHealth,
-      fo: C("fo"), cap: C("cap"), ins: C("ins")
+      fo: C("fo"), cap: C("cap"), ins: C("ins"),
+      upg: { render: (w) => root.SZPromotion.renderUpg(w, { D: root.DATA, alerts: state.alerts }) },
+      seat: { render: (w) => root.SZPromotion.renderSeat(w, { D: root.DATA, alerts: state.alerts }) }
     }[key];
     if (key === "data") dataPage(wrap);
     else if (view) view.render(wrap, { D: root.DATA, alerts: state.alerts });

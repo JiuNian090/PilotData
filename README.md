@@ -49,7 +49,8 @@ web/              发布物（可直接静态托管）
       alerts.js   预警中心：四级看板、筛选（进 URL）、抽屉、CSV 导出
       roster.js   人员名册：筛选、全量表格、个人档案抽屉、CSV 导出
       health.js   健康与体检：BMI/血压/锻炼/抽烟标签、BMI 分布、历史抽屉
-      pipeline.js 训练管道：三通道看板、每卡"差什么"、全分部卡点
+      channel.js  晋升通道：副驾驶/机长/教员三页，阶段漏斗 + 看板 + 卡点
+      promotion.js 拟升级监控 / 左座监控：两道过渡关口的独立页
       matrix.js   资质矩阵：九类运行资质 × 人、英语到期着色、覆盖度
       team.js     队伍与事务：八类记录分页表、页内搜索、日期归一
     ui.js         共享小件：元素工厂、级别语义、抽屉、标签
@@ -186,6 +187,7 @@ npx wrangler deploy
 | `docs/kb/README.md` | 手册知识库：抽取原理、文件说明、查询方式、重生成步骤 |
 | `docs/kb/rules-train.md` / `rules-qual.md` | 267 条规则表（训练章 166 / 资格章 101）与存疑清单 |
 | `docs/kb/rules-v2.json` | 规则库机器可读版（规则代码与说明页的数据源） |
+
 
 
 
