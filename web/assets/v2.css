@@ -623,3 +623,6 @@ body.tv .filters,body.tv .fchip,body.tv .filters input,body.tv .filters select{b
 }
 
 .mnav .foot{word-break:keep-all}
+
+/* 抽屉右侧圆角，和卡片语言一致 */
+.mnav{border-radius:0 16px 16px 0}
