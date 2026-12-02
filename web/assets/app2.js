@@ -6,7 +6,6 @@
   const NAV = [
     { g: "总览", items: [{ k: "overview", t: "驾驶舱", ic: "◎" }, { k: "alerts", t: "预警中心", ic: "⚠" }] },
     { g: "人员", items: [{ k: "people", t: "人员名册", ic: "☰" }, { k: "quals", t: "资质矩阵", ic: "▤" }] },
-    { g: "人员管理", items: [{ k: "health", t: "健康与体检", ic: "♥" }, { k: "team", t: "队伍与事务", ic: "❖" }] },
     { g: "晋升通道", items: [
       { k: "fo", t: "副驾驶晋升", ic: "⇉" },
       { k: "cap", t: "机长晋升", ic: "✈" },
@@ -14,6 +13,7 @@
       { k: "upg", t: "拟升级监控", ic: "⇡" },
       { k: "seat", t: "左座监控", ic: "▤" }
     ] },
+    { g: "人员管理", items: [{ k: "health", t: "健康与体检", ic: "♥" }, { k: "team", t: "队伍与事务", ic: "❖" }] },
 
     { g: "数据", items: [{ k: "data", t: "数据与规则", ic: "⚙" }] }
   ];
