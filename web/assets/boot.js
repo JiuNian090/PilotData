@@ -45,7 +45,8 @@
   const cached = readCache();
   const cachedSrc = readSrc();
   // 用户刚导入的工作簿优先：否则刷新一下就被 data.js 盖回去，导入等于没做
-  if (cached && cached.people && cachedSrc && cachedSrc.kind === "xlsx") {
+  // 但 P5 起队伍页要用 raw（原始记录），老缓存没有 raw 时让 data.js 顶上
+  if (cached && cached.people && cachedSrc && cachedSrc.kind === "xlsx" && (cached.raw || !root.DATA)) {
     root.DATA = cached;
     return;
   }

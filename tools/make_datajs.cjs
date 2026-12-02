@@ -6,6 +6,7 @@ const ROOT = path.join(__dirname, "..");
 const XLSX = require(path.join(ROOT, "web", "assets", "xlsx.js"));
 const ING = require(path.join(ROOT, "web", "assets", "ingest.js"));
 const ENG = require(path.join(ROOT, "web", "assets", "engine.js"));
+const RAW = require(path.join(ROOT, "web", "assets", "raw.js"));
 
 const src = path.join(ROOT, "data", "深圳飞行五分部.xlsx");
 const out = path.join(ROOT, "data", "build", "data.js");
@@ -19,10 +20,13 @@ const out = path.join(ROOT, "data", "build", "data.js");
   const sheets = await XLSX.readSheets(file);
   const res = ING.run(sheets.list, { file: "深圳飞行五分部.xlsx" });
   const data = ENG.computeEngine(res.tables);
+  data.raw = RAW.pick(res.tables);
   data.meta = data.meta || {};
   data.meta.builtAt = new Date().toISOString().slice(0, 16).replace("T", " ");
   data.meta.source = "data/深圳飞行五分部.xlsx";
   fs.writeFileSync(out, "window.DATA = " + JSON.stringify(data) + ";", "utf8");
+  console.log("raw", Object.keys(data.raw || {}).length, "tables");
   console.log("people", data.people.length, "alertsAll", data.alertsAll.length, "issues", res.issues.length);
   console.log("stage", JSON.stringify(data.stageCount));
 })();
+

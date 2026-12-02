@@ -213,6 +213,7 @@
       if (!res.ok) { say("没解析出人员，检查「人员基础信息」表头是否在首行。", true); return; }
       say("解析完成（" + sheets.list.length + " 张表 / " + res.stats.people + " 人），正在计算 …");
       const data = root.SZEngine.computeEngine(res.tables);
+      if (root.SZRaw) data.raw = root.SZRaw.pick(res.tables);
       if (!data.people || !data.people.length) { say("没算出人员。", true); return; }
       try {
         localStorage.setItem("szw5_data_v1", JSON.stringify(data));
@@ -251,9 +252,13 @@
     const wrap = U.el("div", "wrap");
     main.appendChild(wrap);
 
-    if (key === "overview" && root.SZCockpit) root.SZCockpit.render(wrap, { D: root.DATA, alerts: state.alerts });
-    else if (key === "alerts" && root.SZAlerts) root.SZAlerts.render(wrap, { D: root.DATA, alerts: state.alerts });
-    else if (key === "data") dataPage(wrap);
+    const view = {
+      overview: root.SZCockpit, alerts: root.SZAlerts,
+      people: root.SZRoster, pipeline: root.SZPipeline,
+      quals: root.SZMatrix, team: root.SZTeam
+    }[key];
+    if (key === "data") dataPage(wrap);
+    else if (view) view.render(wrap, { D: root.DATA, alerts: state.alerts });
     else if (P5[key]) placeholder(wrap, key);
     else { location.hash = "#/overview"; return; }
 
