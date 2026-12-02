@@ -20,6 +20,10 @@ data/**
 *.doc
 *.docx
 
+# 手册正文的纯文本副本（由 PDF 抽取而来），属于内部规章原文：
+# 只在本地生成，供重建 clauses.json 使用，不进仓库
+docs/kb/manual*.txt
+
 # 办公软件的临时锁文件（Excel 打开文件时会生成 ~$xxx.xlsx）
 ~$*
 *.bak
