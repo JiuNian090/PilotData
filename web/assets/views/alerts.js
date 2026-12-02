@@ -1,13 +1,21 @@
-/* 预警中心：四级分列、可筛选、可下钻、可导出。 */
+/* 预警中心：按级别分板块；横屏表格、竖屏卡片；顶部两级快筛；筛选写入 URL。 */
 (function (root) {
   "use strict";
   const U = root.SZUI;
-  const COLS = [
-    { lv: "red", t: "红色 · 逾期 / 30 天内" },
-    { lv: "amber", t: "橙色 · 31–60 天" },
-    { lv: "yellow", t: "黄色 · 61–90 天" },
-    { lv: "gray", t: "灰色 · 数据缺口" }
+
+  const SECTIONS = [
+    { lv: "red", title: "红色 · 逾期或 30 天内", desc: "逾期未完成或 30 天内到期，先处理这些。", empty: "这一级暂时没有" },
+    { lv: "amber", title: "橙色 · 31–60 天", desc: "31–60 天内到期，排进近期计划。", empty: "这一级暂时没有" },
+    { lv: "yellow", title: "黄色 · 61–90 天", desc: "61–90 天内到期，提前准备检查与材料。", empty: "这一级暂时没有" },
+    { lv: "gray", title: "灰色 · 数据缺口", desc: "补数据才能判定，不会误报；先补齐字段再看结论。", empty: "这一级暂时没有" }
   ];
+  const LV_KEYS = SECTIONS.map((s) => s.lv);
+  const LV_TABS = [{ k: "all", t: "全部" }].concat(SECTIONS.map((s) => ({ k: s.lv, t: U.LEVEL[s.lv].t })));
+  const KIND_TABS = [{ k: "all", t: "全部" }].concat(Object.keys(U.KIND).map((k) => ({ k: k, t: U.KIND[k] })));
+
+  /* 横竖屏监听只保留一份，避免路由重绘时重复注册。 */
+  let boundMq = null;
+  let boundHandler = null;
 
   function qs() {
     const h = location.hash || "";
@@ -16,14 +24,290 @@
     if (i < 0) return o;
     h.slice(i + 1).split("&").forEach((kv) => {
       if (!kv) return;
-      const [k, v] = kv.split("=");
-      o[decodeURIComponent(k)] = decodeURIComponent(v || "");
+      const p = kv.split("=");
+      o[decodeURIComponent(p[0])] = decodeURIComponent((p[1] || "").replace(/\+/g, " "));
     });
     return o;
   }
-  function setQ(o) {
-    const parts = Object.keys(o).filter((k) => o[k] && o[k] !== "all").map((k) => encodeURIComponent(k) + "=" + encodeURIComponent(o[k]));
-    location.hash = "#/alerts" + (parts.length ? "?" + parts.join("&") : "");
+
+  function readState(all) {
+    const q = qs();
+    const units = Array.from(new Set(all.map((a) => a.unit).filter(Boolean))).sort();
+    let level = q.level || "all";
+    if (level !== "all" && LV_KEYS.indexOf(level) < 0) level = "all";
+    let kind = q.kind || "all";
+    if (kind !== "all" && !U.KIND[kind]) kind = "all";
+    let unit = q.unit || "all";
+    if (unit !== "all" && units.indexOf(unit) < 0) unit = "all";
+    return { level: level, kind: kind, unit: unit, text: q.q || "", units: units };
+  }
+
+  function hashFor(st) {
+    const parts = [];
+    ["level", "kind", "unit"].forEach((k) => {
+      if (st[k] && st[k] !== "all") parts.push(encodeURIComponent(k) + "=" + encodeURIComponent(st[k]));
+    });
+    if (st.text) parts.push("q=" + encodeURIComponent(st.text));
+    return "#/alerts" + (parts.length ? "?" + parts.join("&") : "");
+  }
+
+  function syncHash(st) {
+    const h = hashFor(st);
+    if (location.hash === h) return;
+    try {
+      history.replaceState(null, "", h);
+    } catch (e) {
+      location.hash = h;
+    }
+  }
+
+  function hay(a) {
+    return [a.who, a.grade, a.unit, a.topic, a.clause, a.ruleId, a.evidence]
+      .map((x) => x || "").join(" ").toLowerCase();
+  }
+
+  /* skip 用于计算某一维度的分面计数：忽略该维度自身的筛选。 */
+  function matches(a, st, skip) {
+    if (skip !== "level" && st.level !== "all" && a.level !== st.level) return false;
+    if (skip !== "kind" && st.kind !== "all" && a.kind !== st.kind) return false;
+    if (skip !== "unit" && st.unit !== "all" && a.unit !== st.unit) return false;
+    if (skip !== "text" && st.text && hay(a).indexOf(st.text.toLowerCase()) < 0) return false;
+    return true;
+  }
+
+  function byDays(a, b) {
+    const av = a.days === null || a.days === undefined ? 99999 : a.days;
+    const bv = b.days === null || b.days === undefined ? 99999 : b.days;
+    if (av !== bv) return av - bv;
+    return String(a.who || "").localeCompare(String(b.who || ""), "zh");
+  }
+
+  function dayClass(a) {
+    if (a.days === null || a.days === undefined) return "gray";
+    if (a.days < 0) return "red";
+    return U.LEVEL[a.level] ? a.level : "gray";
+  }
+
+  function gapReason(a) {
+    if (a.needs) return "缺 " + a.needs;
+    return a.evidence || "字段缺失，无法判定";
+  }
+
+  function daysHtml(a) {
+    if (a.days === null || a.days === undefined) {
+      if (a.level === "gray") {
+        return '<span class="chip gray">数据缺口</span><div class="mini">' + U.esc(gapReason(a)) + "</div>";
+      }
+      return '<span class="mini">—</span>';
+    }
+    return '<span class="chip ' + dayClass(a) + '">' + U.esc(U.daysText(a.days)) + "</span>";
+  }
+
+  function clip(s, n) {
+    const t = String(s || "").replace(/\s+/g, " ").trim();
+    return t.length > n ? t.slice(0, n) + "…" : t;
+  }
+
+  function alertCard(a) {
+    const n = U.el("div", "ac " + a.level);
+    n.innerHTML =
+      '<div class="who">' + U.esc(a.who) +
+      (a.unit ? ' <span class="chip navy">' + U.esc(a.unit) + "</span>" : "") +
+      (a.grade ? " <small>" + U.esc(a.grade) + "</small>" : "") +
+      "</div>" +
+      '<div class="tp">' + U.esc(a.topic) + "</div>" +
+      '<div class="mt">' + (a.clause ? U.clauseTag(a.clause) : "") +
+      (a.confidence === "doubt" ? U.doubtTag() : "") +
+      '<span class="days">' + daysHtml(a) + "</span></div>";
+    n.onclick = () => U.alertDrawer(a);
+    return n;
+  }
+
+  function alertTable(list) {
+    const box = U.el("div", "tblwrap");
+    /* 不设固定高度、不内部纵向滚动：整页滚动即可。 */
+    box.style.maxHeight = "none";
+    box.style.overflowY = "visible";
+    box.style.overflowX = "auto";
+
+    const tbl = U.el("table", "tbl");
+    tbl.innerHTML = "<thead><tr><th>姓名</th><th>班组</th><th>阶段</th><th>事项</th>" +
+      "<th>条款</th><th>到期</th><th>剩余天数</th><th>动作摘要</th></tr></thead>";
+    const tb = U.el("tbody");
+    list.forEach((a) => {
+      const tr = U.el("tr");
+      tr.style.cursor = "pointer";
+      tr.title = "点击查看依据与下一步";
+      tr.innerHTML =
+        "<td><b>" + U.esc(a.who) + "</b></td>" +
+        "<td>" + U.esc(a.unit || "—") + "</td>" +
+        "<td>" + U.esc(a.grade || "—") + "</td>" +
+        "<td>" + U.esc(a.topic) + (a.confidence === "doubt" ? " " + U.doubtTag() : "") + "</td>" +
+        '<td class="c">' + (a.clause ? U.clauseTag(a.clause) : "—") + "</td>" +
+        "<td>" + U.esc(a.due || "—") + "</td>" +
+        "<td>" + daysHtml(a) + "</td>" +
+        '<td title="' + U.esc(a.action || "") + '">' + U.esc(clip(a.action, 56)) + "</td>";
+      tr.onclick = () => U.alertDrawer(a);
+      tb.appendChild(tr);
+    });
+    tbl.appendChild(tb);
+    /* 本页表格不吸顶，避免和固定顶栏叠在一起。 */
+    [].slice.call(tbl.querySelectorAll("thead th")).forEach((th) => { th.style.position = "static"; });
+    box.appendChild(tbl);
+    return box;
+  }
+
+  function section(def, list, portrait) {
+    const sec = U.el("div", "card");
+    const h = U.el("header");
+    h.style.flexWrap = "wrap";
+    h.innerHTML = U.levelTag(def.lv) +
+      "<h3>" + U.esc(def.title) + "</h3>" +
+      '<span class="mini">' + list.length + " 条</span>" +
+      '<span class="hint">' + U.esc(def.desc) + "</span>";
+    sec.appendChild(h);
+
+    if (!list.length) {
+      sec.appendChild(U.el("div", "empty", def.empty));
+      return sec;
+    }
+
+    const body = U.el("div", "body");
+    if (portrait) {
+      const grid = U.el("div", "sbg");
+      list.forEach((a) => grid.appendChild(alertCard(a)));
+      body.appendChild(grid);
+    } else {
+      body.appendChild(alertTable(list));
+    }
+    sec.appendChild(body);
+    return sec;
+  }
+
+  function bindOrientation(host, ctx, media) {
+    if (boundMq && boundHandler) {
+      boundMq.removeEventListener("change", boundHandler);
+      boundMq = null;
+      boundHandler = null;
+    }
+    if (!media || !media.addEventListener) return;
+    boundMq = media;
+    boundHandler = () => {
+      if (!host.isConnected) {
+        media.removeEventListener("change", boundHandler);
+        if (boundMq === media) { boundMq = null; boundHandler = null; }
+        return;
+      }
+      render(host, ctx); // 切屏后整页重绘：横屏表格 ↔ 竖屏卡片
+    };
+    media.addEventListener("change", boundHandler);
+  }
+
+  function render(host, ctx) {
+    const all = (ctx.alerts || []).slice();
+    const st = readState(all);
+    const media = root.matchMedia ? root.matchMedia("(orientation: portrait)") : null;
+    const portrait = media ? media.matches : (root.innerHeight >= root.innerWidth);
+    const lvBtns = {};
+    const kindBtns = {};
+    let current = [];
+
+    host.innerHTML = "";
+
+    /* ---------- 顶部快筛：第一行级别，第二行类别，第三行检索/班组/计数/导出 ---------- */
+    const bar = U.el("div", "filters");
+    bar.style.flexDirection = "column";
+    bar.style.alignItems = "stretch";
+
+    const lvRow = U.el("div", "stabs");
+    lvRow.style.marginLeft = "0";
+    lvRow.style.maxWidth = "none";
+    lvRow.style.justifyContent = "flex-start";
+    LV_TABS.forEach((d) => {
+      const b = U.el("button", "stab" + (st.level === d.k ? " on" : ""), U.esc(d.t) + " <b>0</b>");
+      b.onclick = () => { if (!host.isConnected) return; st.level = d.k; apply(); };
+      lvBtns[d.k] = b;
+      lvRow.appendChild(b);
+    });
+    bar.appendChild(lvRow);
+
+    const kindRow = U.el("div");
+    kindRow.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center";
+    KIND_TABS.forEach((d) => {
+      const b = U.el("button", "fchip" + (st.kind === d.k ? " on" : ""), U.esc(d.t));
+      b.onclick = () => { if (!host.isConnected) return; st.kind = d.k; apply(); };
+      kindBtns[d.k] = b;
+      kindRow.appendChild(b);
+    });
+    bar.appendChild(kindRow);
+
+    const ctlRow = U.el("div");
+    ctlRow.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center";
+
+    const search = U.el("input");
+    search.type = "search";
+    search.placeholder = "搜姓名 / 事项 / 条款 / 依据";
+    search.value = st.text;
+    let timer = null;
+    search.oninput = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (!host.isConnected) return;
+        st.text = search.value.trim();
+        apply();
+      }, 260);
+    };
+    ctlRow.appendChild(search);
+
+    const usel = U.el("select");
+    usel.innerHTML = '<option value="all">全部班组</option>' + st.units.map((u) =>
+      '<option value="' + U.esc(u) + '">' + U.esc(u) + "组</option>").join("");
+    usel.value = st.unit;
+    usel.onchange = () => { if (!host.isConnected) return; st.unit = usel.value; apply(); };
+    ctlRow.appendChild(usel);
+
+    ctlRow.appendChild(U.el("span", "sp"));
+    const cnt = U.el("span", "cnt", "");
+    ctlRow.appendChild(cnt);
+
+    const exp = U.el("button", "btn", "导出 CSV");
+    exp.onclick = () => download("预警清单-" + new Date().toISOString().slice(0, 10) + ".csv", csv(current));
+    ctlRow.appendChild(exp);
+    bar.appendChild(ctlRow);
+    host.appendChild(bar);
+
+    const body = U.el("div", "grid");
+    body.style.marginTop = "14px";
+    body.style.gap = "14px";
+    host.appendChild(body);
+
+    function refreshCounts() {
+      const base = all.filter((a) => matches(a, st, "level"));
+      LV_TABS.forEach((d) => {
+        const n = d.k === "all" ? base.length : base.filter((a) => a.level === d.k).length;
+        lvBtns[d.k].innerHTML = U.esc(d.t) + " <b>" + n + "</b>";
+      });
+    }
+
+    function apply() {
+      if (!host.isConnected) return;
+      current = all.filter((a) => matches(a, st));
+      refreshCounts();
+      LV_TABS.forEach((d) => { lvBtns[d.k].classList.toggle("on", st.level === d.k); });
+      KIND_TABS.forEach((d) => { kindBtns[d.k].classList.toggle("on", st.kind === d.k); });
+      cnt.textContent = "命中 " + current.length + " 条 / 共 " + all.length + " 条";
+      syncHash(st);
+
+      body.innerHTML = "";
+      const shown = SECTIONS.filter((s) => st.level === "all" || s.lv === st.level);
+      shown.forEach((def) => {
+        const list = current.filter((a) => a.level === def.lv).sort(byDays);
+        body.appendChild(section(def, list, portrait));
+      });
+    }
+
+    apply();
+    bindOrientation(host, ctx, media);
   }
 
   function csv(alerts) {
@@ -40,6 +324,7 @@
     });
     return lines.join("\r\n");
   }
+
   function download(name, text) {
     const blob = new Blob(["\ufeff" + text], { type: "text/csv;charset=utf-8" });
     const a = U.el("a");
@@ -48,100 +333,6 @@
     document.body.appendChild(a);
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800);
-  }
-
-  function card(a) {
-    const n = U.el("div", "ac " + a.level);
-    n.innerHTML =
-      '<div class="who">' + U.esc(a.who) + ' <small>' + U.esc(a.grade || "") + (a.unit ? " · " + U.esc(a.unit) + "组" : "") + "</small></div>" +
-      '<div class="tp">' + U.esc(a.topic) + "</div>" +
-      '<div class="mt">' + U.clauseTag(a.clause) +
-      (a.confidence === "doubt" ? U.doubtTag() : "") +
-      '<span class="days' + (a.days < 0 ? " neg" : "") + '">' + U.esc(U.daysText(a.days)) + "</span></div>";
-    n.onclick = () => U.alertDrawer(a);
-    return n;
-  }
-
-  function render(root, ctx) {
-    const all = (ctx.alerts || []).slice();
-    const q = qs();
-    const st = {
-      level: q.level || "all",
-      kind: q.kind || "all",
-      unit: q.unit || "all",
-      text: q.q || ""
-    };
-    const units = Array.from(new Set(all.map((a) => a.unit).filter(Boolean))).sort();
-
-    const bar = U.el("div", "filters");
-    const lvDefs = [["all", "全部"], ["red", "红"], ["amber", "橙"], ["yellow", "黄"], ["gray", "灰"]];
-    lvDefs.forEach(([k, t]) => {
-      const b = U.el("button", "fchip" + (k === st.level ? " on" : "") + (k !== "all" ? " " + k : ""), t +
-        (k !== "all" ? ' <span style="opacity:.75">' + all.filter((a) => a.level === k).length + "</span>" : ""));
-      b.onclick = () => setQ(Object.assign({}, st, { level: k }));
-      bar.appendChild(b);
-    });
-    const ksel = U.el("select");
-    ksel.innerHTML = '<option value="all">全部类别</option>' + Object.keys(U.KIND).map((k) =>
-      '<option value="' + k + '">' + U.KIND[k] + "</option>").join("");
-    ksel.value = st.kind;
-    ksel.onchange = () => setQ(Object.assign({}, st, { kind: ksel.value }));
-    bar.appendChild(ksel);
-
-    const usel = U.el("select");
-    usel.innerHTML = '<option value="all">全部班组</option>' + units.map((u) =>
-      '<option value="' + U.esc(u) + '">' + U.esc(u) + "组</option>").join("");
-    usel.value = st.unit;
-    usel.onchange = () => setQ(Object.assign({}, st, { unit: usel.value }));
-    bar.appendChild(usel);
-
-    const search = U.el("input");
-    search.type = "search";
-    search.placeholder = "搜姓名 / 事项 / 条款";
-    search.value = st.text;
-    let timer = null;
-    search.oninput = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => setQ(Object.assign({}, st, { q: search.value.trim() })), 260);
-    };
-    bar.appendChild(search);
-
-    const matched = all.filter((a) => {
-      if (st.level !== "all" && a.level !== st.level) return false;
-      if (st.kind !== "all" && a.kind !== st.kind) return false;
-      if (st.unit !== "all" && a.unit !== st.unit) return false;
-      if (st.text) {
-        const hay = (a.who + " " + a.topic + " " + a.clause + " " + (a.evidence || "")).toLowerCase();
-        if (hay.indexOf(st.text.toLowerCase()) < 0) return false;
-      }
-      return true;
-    });
-
-    bar.appendChild(U.el("span", "sp"));
-    bar.appendChild(U.el("span", "cnt", "命中 " + matched.length + " 条 / 共 " + all.length + " 条"));
-    const exp = U.el("button", "btn", "导出 CSV");
-    exp.onclick = () => download("预警清单-" + new Date().toISOString().slice(0, 10) + ".csv", csv(matched));
-    bar.appendChild(exp);
-
-    root.appendChild(bar);
-
-    const kb = U.el("div", "kanban");
-    kb.style.marginTop = "14px";
-    COLS.forEach((c) => {
-      const col = U.el("div", "col");
-      const h = U.el("header");
-      h.innerHTML = U.levelTag(c.lv) +
-        '<span class="n">' + matched.filter((a) => a.level === c.lv).length + "</span>";
-      col.appendChild(h);
-      const cl = U.el("div", "cl");
-      const list = matched.filter((a) => a.level === c.lv)
-        .sort((a, b) => (a.days ?? 99999) - (b.days ?? 99999));
-      if (!list.length) cl.appendChild(U.el("div", "empty", "—"));
-      list.forEach((a) => cl.appendChild(card(a)));
-      col.appendChild(cl);
-      kb.appendChild(col);
-    });
-    root.appendChild(kb);
   }
 
   root.SZAlerts = { render };

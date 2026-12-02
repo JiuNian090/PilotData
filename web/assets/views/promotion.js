@@ -17,7 +17,8 @@
       h: "基本信息",
       html: "员工号 <b>" + U.esc(p.id || "—") + "</b>　" + U.esc(p.unit || "未分组") + " 班组<br>" +
         "技术阶段 <b>" + U.esc(p.stageLabel || "—") + "</b>　" +
-        (p.stageSince ? "本阶段自 <b>" + U.esc(p.stageSince) + "</b>（" + U.esc(U.daysText(p.pipe ? p.pipe.usedDays : null)) + "）" : "本阶段起始日未填")
+        (p.stageSince ? "本阶段自 <b>" + U.esc(p.stageSince) + "</b>" +
+          (p.pipe && p.pipe.used != null ? "（已 " + p.pipe.used + " 天）" : "") : "本阶段起始日未填")
     });
     if (p.upg) {
       const u = p.upg;
@@ -51,7 +52,7 @@
         }).join("")
       }
       : { h: "预警", text: "当前没有预警" });
-    U.openDrawer({ title: p.name + " · " + (p.stageLabel || ""), sub: (p.unit || "") + " 班组 · " + (p.id || ""), secs: secs });
+    U.openDrawer({ title: p.name + " · " + (p.stageLabel || ""), sub: (p.unit || "") + " 班组 · " + (p.id || ""), sections: secs });
   }
 
   function kpiRow(items) {
@@ -187,5 +188,7 @@
 
   root.SZPromotion = { renderUpg: renderUpg, renderSeat: renderSeat };
 })(window);
+
+
 
 

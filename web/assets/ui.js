@@ -134,8 +134,59 @@
     });
   }
 
+  /* 竖屏：把 .tblwrap 里的表格转成卡片；横屏则还原。
+     行上的 onclick 是属性赋值，直接搬到卡片上即可保留点击行为。 */
+  const MQ_PORTRAIT = root.matchMedia ? root.matchMedia("(orientation: portrait)") : null;
+  function isPortrait() { return MQ_PORTRAIT ? MQ_PORTRAIT.matches : false; }
+
+  function adaptTables(scope) {
+    const host = scope || document;
+    const portrait = isPortrait();
+    host.querySelectorAll(".tblwrap").forEach(function (w) {
+      const tbl = w.querySelector("table.tbl");
+      if (!tbl) return;
+      const old = w.nextElementSibling;
+      const had = old && old.classList && old.classList.contains("mcards");
+      if (had) old.remove();
+      if (!portrait) {
+        w.classList.remove("tblhide");
+        return;
+      }
+      const heads = Array.prototype.map.call(tbl.querySelectorAll("thead th"), function (th) {
+        return (th.textContent || "").trim();
+      });
+      const rows = Array.prototype.filter.call(tbl.querySelectorAll("tbody tr"), function (tr) {
+        return !tr.querySelector(".empty");
+      });
+      if (!rows.length) return;
+      const box = el("div", "mcards");
+      rows.forEach(function (tr) {
+        const tds = Array.prototype.slice.call(tr.children);
+        if (!tds.length) return;
+        const c = el("div", "mcard");
+        let html = '<div class="mct">' + tds[0].innerHTML + "</div>";
+        const bits = [];
+        tds.slice(1).forEach(function (td, i) {
+          const txt = (td.textContent || "").trim();
+          if (!txt || txt === "—") return;
+          bits.push('<div class="mcr"><span class="mcl">' + esc(heads[i + 1] || "") +
+            '</span><span class="mcv">' + td.innerHTML + "</span></div>");
+        });
+        if (bits.length) html += '<div class="mcb">' + bits.join("") + "</div>";
+        c.innerHTML = html;
+        if (typeof tr.onclick === "function") {
+          c.classList.add("clickable");
+          c.onclick = tr.onclick;
+        }
+        box.appendChild(c);
+      });
+      w.parentNode.insertBefore(box, w.nextSibling);
+      w.classList.add("tblhide");
+    });
+  }
+
   root.SZUI = {
     el, $, $$, esc, LEVEL, KIND, daysText, kpi, card,
-    levelTag, clauseTag, doubtTag, openDrawer, closeDrawer, alertDrawer
+    levelTag, clauseTag, doubtTag, openDrawer, closeDrawer, alertDrawer, adaptTables
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);

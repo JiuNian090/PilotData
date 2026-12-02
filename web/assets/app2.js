@@ -61,12 +61,11 @@
     bar.appendChild(burger);
     const ttl = U.el("div", "ttl");
     ttl.innerHTML = "<h1>" + U.esc(t[0]) + '</h1><div class="sub">' + U.esc(t[1]) + "</div>";
+    ttl.title = "双击回到顶部";
+    ttl.ondblclick = function () { window.scrollTo({ top: 0, behavior: "smooth" }); };
     bar.appendChild(ttl);
     bar.appendChild(U.el("span", "sp"));
     const D = root.DATA;
-    bar.appendChild(U.el("span", "pill", "数据更新 <b>" + U.esc((D.meta && D.meta.updatedAt) || "—") + "</b>"));
-    bar.appendChild(U.el("span", "pill", "在册 <b>" + (D.people || []).length + "</b> 人"));
-    bar.appendChild(U.el("span", "pill", "数据源 <b>" + U.esc(src ? (src.kind === "xlsx" ? "导入的 Excel" : "data.js") : "—") + "</b>"));
     const tv = U.el("button", "btn", "投屏");
     tv.onclick = () => { location.href = location.pathname + "?tv=1#/overview"; };
     bar.appendChild(tv);
@@ -90,12 +89,25 @@
     return frag;
   }
 
+  function footInfo() {
+    const D = root.DATA || {};
+    const src = srcInfo();
+    const srcTxt = src ? (src.kind === "xlsx" ? "导入的 Excel" : "data.js") : "—";
+    const up = (D.meta && D.meta.updatedAt) || "—";
+    return '<div class="fi">' +
+      '<span class="fl">数据源</span><span class="fv">' + U.esc(srcTxt) + "</span>" +
+      '<span class="fl">数据更新</span><span class="fv">' + U.esc(up) + "</span>" +
+      '<span class="fl">在册</span><span class="fv">' + ((D.people || []).length) + " 人</span>" +
+      "</div>";
+  }
+
   function side(view) {
     const el = U.el("aside", "side");
     el.innerHTML = '<div class="brand"><div class="mk">SZ</div><div><b>飞行技术台账</b><small>深圳飞行五分部</small></div></div>';
     el.appendChild(navButtons(view));
-    el.appendChild(U.el("div", "foot", "规则 40 条 · 手册 " +
-      (root.SZRules ? root.SZRules.meta.manual : "R08-28") + "<br>数据不出本机"));
+    el.appendChild(U.el("div", "foot", footInfo() + '<div class="fr">规则 40 条 · 手册 ' +
+      String((root.SZRules && root.SZRules.meta.manual) || "R08-28").replace("CSN-FLT-02 ", "") +
+      "</div><div class=\"fr\">数据不出本机</div>"));
     return el;
   }
 
@@ -116,8 +128,8 @@
     mnavEl.appendChild(head);
     mnavEl.appendChild(navButtons(view, closeMNav));
     const manual = (root.SZRules && root.SZRules.meta && root.SZRules.meta.manual) || "R08-28";
-    mnavEl.appendChild(U.el("div", "foot", "规则 40 条 · 手册 " + String(manual).replace("CSN-FLT-02 ", "") +
-      "<br>数据不出本机"));
+    mnavEl.appendChild(U.el("div", "foot", footInfo() + '<div class="fr">规则 40 条 · 手册 ' +
+      String(manual).replace("CSN-FLT-02 ", "") + '</div><div class="fr">数据不出本机</div>'));
     document.body.appendChild(mmaskEl);
     document.body.appendChild(mnavEl);
   }
@@ -223,8 +235,7 @@
       bar.appendChild(U.el("span", "cnt", "共 " + ((cat.counts && cat.counts.total) || (cat.rows || []).length) + " 条 · 其中 " + ((cat.counts && cat.counts.doubt) || 0) + " 条口径待确认"));
       rw.appendChild(bar);
 
-      const box = U.el("div");
-      box.style.cssText = "max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:10px";
+      const box = U.el("div", "tblwrap");
       const tbl = U.el("table", "tbl");
       tbl.innerHTML = "<thead><tr><th>条款</th><th>主题</th><th>判定条件</th><th>阈值</th><th>对象</th><th>后果</th></tr></thead>";
       const tbody = U.el("tbody");
@@ -326,6 +337,9 @@
     app.appendChild(sideEl);
     app.appendChild(main);
     buildMNav(key);
+    const tb = document.querySelector(".topbar");
+    if (tb) document.documentElement.style.setProperty("--top-h", tb.offsetHeight + "px");
+    if (U.adaptTables) U.adaptTables(document);
     document.title = (TITLES[key] || TITLES.overview)[0] + " · 飞行技术台账";
   }
 
@@ -344,6 +358,17 @@
     document.body.appendChild(app);
     route();
     window.addEventListener("hashchange", route);
+    window.addEventListener("resize", function () {
+      const tb = document.querySelector(".topbar");
+      if (tb) document.documentElement.style.setProperty("--top-h", tb.offsetHeight + "px");
+      if (U.adaptTables) U.adaptTables(document);
+    });
+    if (root.matchMedia) {
+      const mq = root.matchMedia("(orientation: portrait)");
+      const onTurn = function () { route(); };
+      if (mq.addEventListener) mq.addEventListener("change", onTurn);
+      else if (mq.addListener) mq.addListener(onTurn);
+    }
     if (/[?&]tv=1/.test(location.search)) document.body.classList.add("tv");
   }
 
