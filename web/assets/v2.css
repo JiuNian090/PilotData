@@ -570,3 +570,40 @@ body.tv .filters,body.tv .fchip,body.tv .filters input,body.tv .filters select{b
 }
 /* 表格/卡片当前态 */
 .modebtn .btn.on{background:var(--navy-900);border-color:var(--navy-900);color:#fff;font-weight:600}
+
+/* ---------- 竖屏抽屉导航 ---------- */
+.mnav-btn{display:none}
+.mnav,.mnav-mask{display:none}
+@media (max-width:900px), (orientation: portrait){
+  .app{grid-template-columns:1fr}
+  .side{display:none!important}
+  .mnav-btn{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;
+    border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);
+    font-size:18px;line-height:1;cursor:pointer;flex:0 0 auto}
+  .mnav-btn:hover{border-color:var(--navy-500);color:var(--navy-700)}
+  .mnav-mask{display:block;position:fixed;inset:0;background:rgba(6,14,30,.5);z-index:70;
+    opacity:0;pointer-events:none;transition:opacity .18s}
+  .mnav-mask.on{opacity:1;pointer-events:auto}
+  .mnav{display:flex;flex-direction:column;position:fixed;top:0;bottom:0;left:0;width:280px;max-width:84vw;z-index:71;
+    background:linear-gradient(180deg,#0a6cbb 0%,#00538e 100%);padding:16px 0 12px;overflow:auto;
+    transform:translateX(-102%);transition:transform .22s ease;box-shadow:0 0 40px rgba(0,0,0,.35)}
+  .mnav.on{transform:none}
+  .mnav .mh{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:0 14px 14px;color:#fff}
+  .mnav .mh b{font-size:15px}
+  .mnav .mx{width:32px;height:32px;border-radius:9px;border:1px solid rgba(255,255,255,.35);
+    background:transparent;color:#fff;font-size:18px;line-height:1;cursor:pointer;flex:0 0 auto}
+  .mnav .ngroup{color:#fff;opacity:.9;padding:12px 16px 6px}
+  .mnav .navi{color:rgba(255,255,255,.86);margin:0 8px;padding:10px 12px;border-radius:9px;font-size:14px}
+  .mnav .navi:hover{background:rgba(255,255,255,.14);color:#fff}
+  .mnav .navi.on{background:#fff;color:var(--navy-700);font-weight:600}
+  .mnav .navi.on .n{background:rgba(0,91,170,.12);color:var(--navy-700)}
+  .mnav .navi .n{background:rgba(255,255,255,.18);color:#fff}
+  .mnav .navi .n.hot{background:var(--red);color:#fff}
+  .mnav .foot{margin-top:auto;padding:16px;font-size:11px;color:rgba(255,255,255,.72);line-height:1.6}
+}
+
+/* 修复：窄屏全局隐藏 .ngroup 会连带抽屉分组标题 */
+@media (max-width:900px), (orientation: portrait){
+  .mnav .ngroup{display:block;font-size:10.5px;letter-spacing:.14em;font-weight:700;color:rgba(255,255,255,.72)}
+}
+

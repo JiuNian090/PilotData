@@ -55,7 +55,13 @@
     const t = TITLES[view] || TITLES.overview;
     const src = srcInfo();
     const bar = U.el("div", "topbar");
-    bar.innerHTML = '<div><h1>' + U.esc(t[0]) + '</h1><div class="sub">' + U.esc(t[1]) + "</div></div>";
+    const burger = U.el("button", "mnav-btn", "\u2630");
+    burger.setAttribute("aria-label", "\u6253\u5f00\u5bfc\u822a");
+    burger.onclick = function () { openMNav(); };
+    bar.appendChild(burger);
+    const ttl = U.el("div", "ttl");
+    ttl.innerHTML = "<h1>" + U.esc(t[0]) + '</h1><div class="sub">' + U.esc(t[1]) + "</div>";
+    bar.appendChild(ttl);
     bar.appendChild(U.el("span", "sp"));
     const D = root.DATA;
     bar.appendChild(U.el("span", "pill", "数据更新 <b>" + U.esc((D.meta && D.meta.updatedAt) || "—") + "</b>"));
@@ -67,26 +73,64 @@
     return bar;
   }
 
-  function side(view) {
-    const g = root.SZRules ? null : null;
-    const el = U.el("aside", "side");
-    el.innerHTML = '<div class="brand"><div class="mk">SZ</div><div><b>飞行技术台账</b><small>深圳飞行五分部</small></div></div>';
+  function navButtons(view, onPick) {
     const hot = state.alerts.filter((a) => a.level === "red").length;
+    const frag = document.createDocumentFragment();
     NAV.forEach((group) => {
-      el.appendChild(U.el("div", "ngroup", group.g));
+      frag.appendChild(U.el("div", "ngroup", group.g));
       group.items.forEach((it) => {
         const b = U.el("button", "navi" + (it.k === view ? " on" : ""),
           '<span class="ic" style="width:16px;text-align:center;opacity:.9">' + it.ic + "</span><span class=\"tx\">" + it.t + "</span>" +
           (it.k === "alerts" && hot ? '<span class="n hot">' + hot + "</span>" :
             it.k === "people" ? '<span class="n">' + root.DATA.people.length + "</span>" : ""));
-        b.onclick = () => { location.hash = "#/" + it.k; };
-        el.appendChild(b);
+        b.onclick = () => { if (onPick) onPick(); location.hash = "#/" + it.k; };
+        frag.appendChild(b);
       });
     });
+    return frag;
+  }
+
+  function side(view) {
+    const el = U.el("aside", "side");
+    el.innerHTML = '<div class="brand"><div class="mk">SZ</div><div><b>飞行技术台账</b><small>深圳飞行五分部</small></div></div>';
+    el.appendChild(navButtons(view));
     el.appendChild(U.el("div", "foot", "规则 40 条 · 手册 " +
       (root.SZRules ? root.SZRules.meta.manual : "R08-28") + "<br>数据不出本机"));
     return el;
   }
+
+  /* 竖屏抽屉导航（与桌面侧栏同一套分组） */
+  let mnavEl = null, mmaskEl = null;
+  function buildMNav(view) {
+    if (mnavEl) { mnavEl.remove(); mnavEl = null; }
+    if (mmaskEl) { mmaskEl.remove(); mmaskEl = null; }
+    mmaskEl = U.el("div", "mnav-mask");
+    mmaskEl.onclick = closeMNav;
+    mnavEl = U.el("aside", "mnav");
+    const head = U.el("div", "mh");
+    head.innerHTML = '<div><b>飞行技术台账</b><div style="font-size:11.5px;opacity:.75;margin-top:2px">深圳飞行五分部</div></div>';
+    const x = U.el("button", "mx", "\u00d7");
+    x.setAttribute("aria-label", "\u5173\u95ed\u5bfc\u822a");
+    x.onclick = closeMNav;
+    head.appendChild(x);
+    mnavEl.appendChild(head);
+    mnavEl.appendChild(navButtons(view, closeMNav));
+    mnavEl.appendChild(U.el("div", "foot", "规则 40 条 · 手册 " +
+      (root.SZRules ? root.SZRules.meta.manual : "R08-28") + "<br>数据不出本机"));
+    document.body.appendChild(mmaskEl);
+    document.body.appendChild(mnavEl);
+  }
+  function openMNav() {
+    if (!mnavEl) return;
+    mmaskEl.classList.add("on");
+    mnavEl.classList.add("on");
+  }
+  function closeMNav() {
+    if (!mnavEl) return;
+    mmaskEl.classList.remove("on");
+    mnavEl.classList.remove("on");
+  }
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeMNav(); });
 
   /* ---------------- 数据页 ---------------- */
   function dataPage(main) {
@@ -280,6 +324,7 @@
 
     app.appendChild(sideEl);
     app.appendChild(main);
+    buildMNav(key);
     document.title = (TITLES[key] || TITLES.overview)[0] + " · 飞行技术台账";
   }
 
