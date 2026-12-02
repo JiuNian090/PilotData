@@ -229,7 +229,7 @@
     /* 3. 阶段看板：每段一条区，可切换「表格 / 卡片」 */
     const MODE_KEY = "szx_channel_mode_v1";
     const kc = U.el("div", "card");
-    const kh = header("阶段看板", "按完成度排序 · 点阶段标签只看该段 · 点行或卡片看依据");
+    const kh = header("阶段看板");
     const tabs = U.el("div", "stabs");
     kh.appendChild(tabs);
     const ctl = U.el("div", "modebtn");
@@ -480,6 +480,7 @@
 
   root.SZChannel = { render: render, CH: CH };
 })(typeof globalThis !== "undefined" ? globalThis : this);
+
 
 
 

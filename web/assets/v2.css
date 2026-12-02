@@ -556,3 +556,7 @@ body.tv .filters,body.tv .fchip,body.tv .filters input,body.tv .filters select{b
 
 /* 表格/卡片切换与被放大的标签分隔 */
 .modebtn{margin-left:12px;flex:0 0 auto}
+
+/* 标签紧跟标题右侧，表格/卡片切换靠最右 */
+.stabs{margin-left:12px;max-width:70%;justify-content:flex-start}
+.modebtn{margin-left:auto}
