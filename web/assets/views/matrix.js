@@ -6,7 +6,7 @@
     ["rnp", "RNP"], ["c3", "三类"], ["km", "昆明"], ["dl", "大连"], ["fbop", "FBOP"],
     ["enea", "ENEA"], ["esea", "ESEA"], ["rnea", "RNEA"], ["rsea", "RSEA"]
   ];
-  const S = { unit: "all", stage: "all", lack: false };
+  const S = { unit: "all", stage: "all", lack: false, sort: "lack", dir: -1 };
 
   function cellOf(v) {
     if (v === "具备") return { cls: "on", t: "●", tip: "具备" };
@@ -20,6 +20,12 @@
     if (left <= 60) return "amber";
     if (left <= 90) return "yellow";
     return "green";
+  }
+  function lackCount(p) {
+    return Q.filter(function (q) {
+      const v = (p.quals || {})[q[0]];
+      return v !== "具备" && v !== "不涉及";
+    }).length;
   }
 
   function render(main, ctx) {
@@ -53,6 +59,7 @@
       cov.appendChild(it);
     });
     main.appendChild(cov);
+
     /* 筛选 */
     const bar = U.el("div", "filters");
     const su = U.el("select");
@@ -74,33 +81,75 @@
     bar.appendChild(lg);
     main.appendChild(bar);
 
+    /* 表格 */
     const card = U.el("div", "card");
+    const khead = U.el("div", "cardhead");
+    khead.innerHTML = '<h3>全员资质矩阵</h3><span class="hint">默认按缺项数排序 · 点表头换排序 · 点行看档案</span>';
+    card.appendChild(khead);
     const box = U.el("div", "tblwrap");
-    const tbl = U.el("table", "tbl matrix");
+    const tbl = U.el("table", "tbl matrix2");
     const head = U.el("thead");
-    head.innerHTML = "<tr><th class='mname'>姓名 / 班组</th><th>阶段</th>" +
-      Q.map(function (q) { return "<th class='mt'>" + q[1] + "</th>"; }).join("") +
-      "<th class='mt'>英语</th><th class='mt'>预警</th></tr>";
+    const htr = U.el("tr");
+    const HCOLS = [{ k: "name", t: "姓名 / 工号", cls: "mx-nm" }, { k: "stage", t: "阶段", cls: "mx-st" }]
+      .concat(Q.map(function (q) { return { k: "q_" + q[0], t: q[1], cls: "mx-q" }; }))
+      .concat([
+        { k: "lack", t: "缺项", cls: "mx-lack" },
+        { k: "en", t: "英语", cls: "mx-en" },
+        { k: "alert", t: "预警", cls: "mx-al" }
+      ]);
+    HCOLS.forEach(function (c) {
+      const th = U.el("th", c.cls, U.esc(c.t));
+      th.setAttribute("data-k", c.k);
+      th.onclick = function () {
+        if (S.sort === c.k) S.dir = -S.dir;
+        else { S.sort = c.k; S.dir = c.k === "lack" ? -1 : 1; }
+        paint();
+      };
+      htr.appendChild(th);
+    });
+    head.appendChild(htr);
     tbl.appendChild(head);
     const tb = U.el("tbody");
     tbl.appendChild(tb);
     box.appendChild(tbl);
     card.appendChild(box);
     main.appendChild(card);
-    const idx = card.appendChild ? null : null;
 
     function rowsNow() {
       return D.people.filter(function (p) {
         if (S.unit !== "all" && p.unit !== S.unit) return false;
         if (S.stage !== "all" && p.stage !== S.stage) return false;
         if (!S.lack) return true;
-        return Q.some(function (q) { const v = (p.quals || {})[q[0]]; return v !== "具备" && v !== "不涉及"; });
+        return lackCount(p) > 0;
       });
     }
 
+    function sortVal(p, k) {
+      if (k === "name") return p.name;
+      if (k === "stage") return (p.order || 0) * 1000;
+      if (k === "lack") return lackCount(p);
+      if (k === "en") return p.enLeft === null || p.enLeft === undefined ? 999999 : p.enLeft;
+      if (k === "alert") return (byPid[p.id] || []).length;
+      if (k.indexOf("q_") === 0) {
+        const v = (p.quals || {})[k.slice(2)];
+        return v === "具备" ? 0 : v === "不涉及" ? 1 : v ? 2 : 3;
+      }
+      return 0;
+    }
+
     function paint() {
-      const rows = rowsNow();
+      const rows = rowsNow().slice().sort(function (a, b) {
+        const x = sortVal(a, S.sort), y = sortVal(b, S.sort);
+        let d = (typeof x === "string") ? String(x).localeCompare(String(y), "zh-Hans-CN") : (x || 0) - (y || 0);
+        if (!d) d = String(a.name).localeCompare(String(b.name), "zh-Hans-CN");
+        return d * S.dir;
+      });
       cnt.textContent = "命中 " + rows.length + " / " + D.people.length + " 人";
+      [].slice.call(htr.children).forEach(function (th) {
+        const k = th.getAttribute("data-k");
+        const c = HCOLS.filter(function (x) { return x.k === k; })[0];
+        th.className = c.cls + (k === S.sort ? " on " + (S.dir > 0 ? "asc" : "desc") : "");
+      });
       tb.innerHTML = "";
       rows.forEach(function (p) {
         const list = byPid[p.id] || [];
@@ -110,17 +159,22 @@
           const c = cellOf((p.quals || {})[q[0]]);
           return '<td class="mc"><span class="qc ' + c.cls + '" title="' + U.esc(q[1] + "：" + c.tip) + '">' + c.t + "</span></td>";
         }).join("");
-        const en = p.enExp
-          ? '<span class="mini ' + enClass(p.enLeft) + '">' + U.esc(p.enLevel || "") + " 级 · " + U.esc(U.daysText(p.enLeft)) + "</span>"
-          : '<span class="mini gray">未填</span>';
-        tr.innerHTML = '<td class="mname"><b>' + U.esc(p.name) + '</b><div class="mini gray">' + U.esc(p.unit) + "</div></td>" +
-          '<td class="mini">' + U.esc(p.stageLabel) + "</td>" + cells +
-          '<td class="mc">' + en + "</td>" +
-          '<td class="mc">' + (list.length ? '<span class="mini ' + list[0].level + '">' + list.length + " 条</span>" : "—") + "</td>";
+        const lack = lackCount(p);
+        const lackCell = lack ? '<span class="chip ' + (lack >= 3 ? "red" : "amber") + '">' + lack + "</span>"
+          : '<span class="chip green">齐</span>';
+        const en = p.enExp || p.enLeft !== null && p.enLeft !== undefined
+          ? '<span class="chip ' + enClass(p.enLeft) + '">' + U.esc((p.enLevel || "—").replace("ICAO ", "")) + " · " + U.esc(U.daysText(p.enLeft)) + "</span>"
+          : '<span class="chip gray">未填</span>';
+        const w = list.length ? '<span class="adot ' + list[0].level + '"></span>' + list.length : '<span class="mini gray">—</span>';
+        tr.innerHTML = '<td class="mx-nm" title="' + U.esc((p.unit || "") + " 组 · " + (p.id || "")) + '"><b>' + U.esc(p.name) + '</b><i>' + U.esc(p.id || "") + "</i></td>" +
+          '<td class="mx-st"><span class="tag navy">' + U.esc(p.stageLabel) + "</span></td>" + cells +
+          '<td class="mx-lack">' + lackCell + "</td>" +
+          '<td class="mx-en">' + en + "</td>" +
+          '<td class="mx-al">' + w + "</td>";
         tr.onclick = function () { detail(p, list); };
         tb.appendChild(tr);
       });
-      if (!rows.length) tb.innerHTML = '<tr><td colspan="13"><div class="empty">没有匹配的人员</div></td></tr>';
+      if (!rows.length) tb.innerHTML = '<tr><td colspan="' + HCOLS.length + '"><div class="empty">没有匹配的人员</div></td></tr>';
     }
     paint();
 
@@ -157,5 +211,3 @@
 
   root.SZMatrix = { render: render };
 })(typeof globalThis !== "undefined" ? globalThis : this);
-
-
