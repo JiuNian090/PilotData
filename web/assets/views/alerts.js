@@ -17,6 +17,10 @@
   let boundMq = null;
   let boundHandler = null;
 
+  function dec(s) {
+    try { return decodeURIComponent(s); } catch (e) { return s; }
+  }
+
   function qs() {
     const h = location.hash || "";
     const i = h.indexOf("?");
@@ -24,8 +28,10 @@
     if (i < 0) return o;
     h.slice(i + 1).split("&").forEach((kv) => {
       if (!kv) return;
-      const p = kv.split("=");
-      o[decodeURIComponent(p[0])] = decodeURIComponent((p[1] || "").replace(/\+/g, " "));
+      const eq = kv.indexOf("=");
+      const k = eq < 0 ? kv : kv.slice(0, eq);
+      const v = eq < 0 ? "" : kv.slice(eq + 1);
+      o[dec(k)] = dec(v.replace(/\+/g, " "));
     });
     return o;
   }
@@ -96,7 +102,9 @@
   function daysHtml(a) {
     if (a.days === null || a.days === undefined) {
       if (a.level === "gray") {
-        return '<span class="chip gray">数据缺口</span><div class="mini">' + U.esc(gapReason(a)) + "</div>";
+        const reason = gapReason(a);
+        return '<span class="chip gray">数据缺口</span>' +
+          '<span class="mini" title="' + U.esc(reason) + '"> ' + U.esc(clip(reason, 36)) + "</span>";
       }
       return '<span class="mini">—</span>';
     }
@@ -119,6 +127,13 @@
       '<div class="mt">' + (a.clause ? U.clauseTag(a.clause) : "") +
       (a.confidence === "doubt" ? U.doubtTag() : "") +
       '<span class="days">' + daysHtml(a) + "</span></div>";
+    if (a.level === "gray" && (a.days === null || a.days === undefined)) {
+      const days = n.querySelector(".days");
+      if (days) {
+        days.style.whiteSpace = "normal";
+        days.style.textAlign = "right";
+      }
+    }
     n.onclick = () => U.alertDrawer(a);
     return n;
   }
@@ -131,8 +146,12 @@
     box.style.overflowX = "auto";
 
     const tbl = U.el("table", "tbl");
-    tbl.innerHTML = "<thead><tr><th>姓名</th><th>班组</th><th>阶段</th><th>事项</th>" +
-      "<th>条款</th><th>到期</th><th>剩余天数</th><th>动作摘要</th></tr></thead>";
+    tbl.style.tableLayout = "fixed";
+    tbl.innerHTML = "<thead><tr>" +
+      '<th style="width:64px">姓名</th><th style="width:64px">班组</th><th style="width:104px">阶段</th>' +
+      "<th>事项</th>" +
+      '<th style="width:86px">条款</th><th style="width:96px">到期</th><th style="width:104px">剩余天数</th>' +
+      "<th>动作摘要</th></tr></thead>";
     const tb = U.el("tbody");
     list.forEach((a) => {
       const tr = U.el("tr");
@@ -142,17 +161,30 @@
         "<td><b>" + U.esc(a.who) + "</b></td>" +
         "<td>" + U.esc(a.unit || "—") + "</td>" +
         "<td>" + U.esc(a.grade || "—") + "</td>" +
-        "<td>" + U.esc(a.topic) + (a.confidence === "doubt" ? " " + U.doubtTag() : "") + "</td>" +
+        '<td title="' + U.esc(a.topic || "") + '">' + U.esc(a.topic) +
+        (a.confidence === "doubt" ? " " + U.doubtTag() : "") + "</td>" +
         '<td class="c">' + (a.clause ? U.clauseTag(a.clause) : "—") + "</td>" +
         "<td>" + U.esc(a.due || "—") + "</td>" +
         "<td>" + daysHtml(a) + "</td>" +
         '<td title="' + U.esc(a.action || "") + '">' + U.esc(clip(a.action, 56)) + "</td>";
+      [0, 1, 2, 3, 4, 5, 6, 7].forEach((i) => {
+        const td = tr.children[i];
+        if (!td) return;
+        td.style.whiteSpace = "nowrap";
+        td.style.overflow = "hidden";
+        td.style.textOverflow = "ellipsis";
+      });
       tr.onclick = () => U.alertDrawer(a);
       tb.appendChild(tr);
     });
     tbl.appendChild(tb);
-    /* 本页表格不吸顶，避免和固定顶栏叠在一起。 */
-    [].slice.call(tbl.querySelectorAll("thead th")).forEach((th) => { th.style.position = "static"; });
+    /* 本页表格不吸顶，避免和固定顶栏叠在一起；短列不换行。 */
+    [].slice.call(tbl.querySelectorAll("thead th")).forEach((th) => {
+      th.style.position = "static";
+      th.style.whiteSpace = "nowrap";
+      th.style.overflow = "hidden";
+      th.style.textOverflow = "ellipsis";
+    });
     box.appendChild(tbl);
     return box;
   }
@@ -161,7 +193,7 @@
     const sec = U.el("div", "card");
     const h = U.el("header");
     h.style.flexWrap = "wrap";
-    h.innerHTML = U.levelTag(def.lv) +
+    h.innerHTML = '<span class="adot ' + def.lv + '"></span>' +
       "<h3>" + U.esc(def.title) + "</h3>" +
       '<span class="mini">' + list.length + " 条</span>" +
       '<span class="hint">' + U.esc(def.desc) + "</span>";
@@ -175,6 +207,8 @@
     const body = U.el("div", "body");
     if (portrait) {
       const grid = U.el("div", "sbg");
+      /* v2.css 的 .sbg 固定 minmax(300px)，320px 窄屏会横向溢出；这里用 min() 兜底。 */
+      grid.style.gridTemplateColumns = "repeat(auto-fill, minmax(min(100%, 300px), 1fr))";
       list.forEach((a) => grid.appendChild(alertCard(a)));
       body.appendChild(grid);
     } else {
@@ -187,20 +221,29 @@
   function bindOrientation(host, ctx, media) {
     if (boundMq && boundHandler) {
       boundMq.removeEventListener("change", boundHandler);
-      boundMq = null;
-      boundHandler = null;
     }
+    boundMq = null;
+    boundHandler = null;
     if (!media || !media.addEventListener) return;
-    boundMq = media;
-    boundHandler = () => {
-      if (!host.isConnected) {
-        media.removeEventListener("change", boundHandler);
-        if (boundMq === media) { boundMq = null; boundHandler = null; }
-        return;
-      }
-      render(host, ctx); // 切屏后整页重绘：横屏表格 ↔ 竖屏卡片
+
+    const mq = media;
+    const handler = () => {
+      /* app2 切屏时也会整页重排；延后一拍，若本视图已被替换就不再重复渲染。 */
+      setTimeout(() => {
+        if (!host.isConnected) {
+          mq.removeEventListener("change", handler);
+          if (boundMq === mq && boundHandler === handler) {
+            boundMq = null;
+            boundHandler = null;
+          }
+          return;
+        }
+        render(host, ctx); // 独立使用时的兜底：横屏表格 ↔ 竖屏卡片
+      }, 0);
     };
-    media.addEventListener("change", boundHandler);
+    boundMq = mq;
+    boundHandler = handler;
+    mq.addEventListener("change", handler);
   }
 
   function render(host, ctx) {
@@ -290,7 +333,6 @@
     }
 
     function apply() {
-      if (!host.isConnected) return;
       current = all.filter((a) => matches(a, st));
       refreshCounts();
       LV_TABS.forEach((d) => { lvBtns[d.k].classList.toggle("on", st.level === d.k); });
@@ -337,3 +379,6 @@
 
   root.SZAlerts = { render };
 })(typeof globalThis !== "undefined" ? globalThis : this);
+
+
+
