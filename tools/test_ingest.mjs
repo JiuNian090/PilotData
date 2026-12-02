@@ -1,0 +1,60 @@
+// 导入管线自测：用真实工作簿跑一遍，断言关键数字。 node _work/test_ingest.mjs
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const ROOT = path.resolve(process.cwd());
+
+globalThis.SZSchema = require(path.join(ROOT, 'web/assets/schema.js'));
+const SZXlsx = require(path.join(ROOT, 'web/assets/xlsx.js'));
+const Ingest = require(path.join(ROOT, 'web/assets/ingest.js'));
+const Engine = require(path.join(ROOT, 'web/assets/engine.js'));
+
+const xlsxPath = path.join(ROOT, 'data/深圳飞行五分部.xlsx');
+const buf = fs.readFileSync(xlsxPath);
+const file = {
+  name: path.basename(xlsxPath),
+  arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength)
+};
+
+const t0 = Date.now();
+const wb = await SZXlsx.readSheets(file);
+const res = Ingest.run(wb.list);
+const ms = Date.now() - t0;
+
+const s = res.stats;
+console.log('解析耗时', ms, 'ms');
+console.log('工作表', s.sheetsIn, '已知', s.sheetsKnown, '空表', s.sheetsEmpty, '数据行', s.rowsOut, '人数', s.people);
+console.log('问题', s.issues, JSON.stringify(s.byLevel), JSON.stringify(s.byCode));
+console.log('--- 表清单 ---');
+for (const sh of res.sheets) {
+  console.log((sh.known ? ' ' : '?') + ' ' + sh.table.padEnd(16, '　') + ' 行 ' + String(sh.rowsOut).padStart(3) + ' 列 ' + String(sh.cols).padStart(2) + (sh.empty ? ' [空]' : ''));
+}
+console.log('--- 前 25 条问题 ---');
+for (const i of res.issues.slice(0, 25)) console.log('[' + i.level + ']', i.code, '|', i.table, '|', i.where, '|', i.detail);
+
+// 规则引擎
+const data = Engine.computeEngine(res.tables);
+console.log('--- 引擎 ---');
+console.log('people', data.people.length, 'alerts', data.alertsAll.length, 'gaps', data.gaps.length, 'meta', JSON.stringify(data.meta));
+const byStage = {};
+for (const p of data.people) byStage[p.stage] = (byStage[p.stage] || 0) + 1;
+console.log('阶段分布', JSON.stringify(byStage));
+
+// 断言
+const checks = [
+  ['工作表 48 张', s.sheetsIn >= 47],
+  ['人数 100~140', s.people >= 100 && s.people <= 140],
+  ['空表 ≥ 5', s.sheetsEmpty >= 5],
+  ['日期序列号已归集', res.issues.filter(i => i.code === 'serial').length >= 5],
+  ['DISPIMG 有记录', s.byCode.dispimg >= 10],
+  ['模板行有记录', s.byCode.template_row >= 1],
+  ['#REF! 有记录', s.byCode.ref_error >= 1],
+  ['公式泄漏有记录', s.byCode.formula_leak >= 1],
+  ['引擎出人', data.people.length > 80],
+  ['无 error 级问题', s.byLevel.error === 0]
+];
+let bad = 0;
+for (const [name, ok] of checks) { if (!ok) bad++; console.log((ok ? '✓' : '✗') + ' ' + name); }
+console.log(bad ? 'FAIL ' + bad : 'PASS');
+process.exit(bad ? 1 : 0);

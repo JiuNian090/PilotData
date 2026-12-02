@@ -1,8 +1,9 @@
 /* 启动引导：决定看板的数据从哪来。
    三种来源，优先级从高到低：
-     1. window.DATA —— 页面同级 ../data/build/data.js 存在时（本地开发用）
-     2. localStorage 缓存 —— 上一次在浏览器里导入的表格或 data.js 算出来的结果
-     3. 都没有 —— 渲染引导页，让用户拖一份表格进来就地计算
+     1. localStorage 里"用户亲手导入的 xlsx" —— 刚拖进来的工作簿优先，否则刷新后又变回 data.js
+     2. window.DATA —— 页面同级 ../data/build/data.js 存在时（本地开发用）
+     3. localStorage 旧缓存 —— 上一次算出来的结果
+   都没有则渲染引导页，让用户拖一份表格进来就地计算。
    所有解析与计算都在浏览器内完成，不发起任何网络请求。 */
 (function (root) {
   "use strict";
@@ -10,8 +11,7 @@
   const DATA_KEY = "szw5_data_v1";
   const SRC_KEY = "szw5_data_src_v1";
   const REQUIRED = "人员基础信息";
-  const MASTER = "人员资质总表";
-  const BUILD = "2026-11-29 19:30";
+  const BUILD = "2026-12-03 00:20";
 
   function readCache() {
     try {
@@ -27,7 +27,10 @@
     try { return JSON.parse(localStorage.getItem(SRC_KEY) || "null"); } catch (e) { return null; }
   }
   function clearCache() {
-    try { localStorage.removeItem(DATA_KEY); localStorage.removeItem(SRC_KEY); } catch (e) {}
+    try {
+      localStorage.removeItem(DATA_KEY); localStorage.removeItem(SRC_KEY);
+      localStorage.removeItem("szw5_import_report_v1");
+    } catch (e) {}
   }
 
   // 无论当前有没有数据，都要暴露这个口子：配置页的「换一份数据」靠它清缓存
@@ -39,12 +42,18 @@
   };
 
   /* ---------- 1/2. 已有数据 ---------- */
+  const cached = readCache();
+  const cachedSrc = readSrc();
+  // 用户刚导入的工作簿优先：否则刷新一下就被 data.js 盖回去，导入等于没做
+  if (cached && cached.people && cachedSrc && cachedSrc.kind === "xlsx") {
+    root.DATA = cached;
+    return;
+  }
   if (root.DATA) {
     // data.js 是真源，顺手把缓存对齐，之后断网/移走 data.js 也能用
     try { writeCache(root.DATA, { kind: "data.js", name: "data/build/data.js", at: new Date().toISOString().slice(0, 16).replace("T", " ") }); } catch (e) {}
     return;
   }
-  const cached = readCache();
   if (cached && cached.people) {
     root.DATA = cached;
     return;
@@ -101,8 +110,8 @@
       ${_warn}
 
       <div class="boot-drop" id="bootDrop">
-        <b>把《人员资质总表》拖到这里，或点击选择</b>
-        <span>.xlsx · 一张表一行一人，拖进来立刻算出阶段、缺口和预警；旧的多表工作簿也认</span>
+        <b>把整份台账工作簿拖到这里，或点击选择</b>
+        <span>.xlsx · 从多维表格导出全部工作表（48 张），拖进来立刻校验、算出阶段/缺口/预警</span>
       </div>
       <div class="boot-row">
         <button class="boot-btn primary" id="bootPickXlsx">选择 Excel</button>
@@ -124,6 +133,11 @@
   const $ = (s) => document.querySelector(s);
   const state = (msg, cls) => { const n = $("#bootState"); n.textContent = msg || ""; n.className = "boot-state" + (cls ? " " + cls : ""); };
 
+  const REPORT_KEY = "szw5_import_report_v1";
+  function packReport(res, file) {
+    return root.SZIngest.report(res, { file: file });
+  }
+
   async function applyXlsx(file) {
     state("正在解析 " + file.name + " …");
     try {
@@ -135,22 +149,28 @@
         return;
       }
       if (/\.csv$/i.test(file.name)) {
-        state("CSV 只有一张表，算不出阶段和内控线。请选择 .xlsx 多表工作簿，或先在本机跑一遍 tools/更新台账.ps1。", "err");
+        state("CSV 只有一张表，算不出阶段和内控线。请选择从多维表格导出的整份 .xlsx 工作簿，或先在本机跑一遍 tools/更新台账.ps1。", "err");
         return;
       }
       const sheets = await root.SZXlsx.readSheets(file);
-      // 两种入口：单张《人员资质总表》（以后的主线），或云端导出的整套多表工作簿（老路径）
-      let tables, how;
-      if (sheets.data[MASTER]) {
-        tables = root.SZEngine.masterToTables(sheets.data[MASTER]);
-        how = "主表 " + (sheets.data[MASTER].length - 1) + " 人";
+      let tables, how, report = null;
+      if (root.SZIngest) {
+        state("正在校验 " + sheets.list.length + " 张表 …");
+        const res = root.SZIngest.run(sheets.list);
+        if (!res.ok) {
+          state("表格读到了，但「人员基础信息」没有解析出人员。检查一下表头是否在第一行、姓名列有没有值。", "err");
+          return;
+        }
+        tables = res.tables;
+        report = res;
+        how = sheets.list.length + " 张表 / " + res.stats.people + " 人 / " + res.stats.issues + " 条数据问题";
       } else if (sheets.data[REQUIRED]) {
         tables = sheets.data;
         how = "多表 " + sheets.list.length + " 张";
       } else {
-        state("这份表里既没有「" + MASTER + "」也没有「" + REQUIRED + "」工作表。" +
+        state("这份表里没有「" + REQUIRED + "」工作表。" +
           "读到的表是：" + sheets.list.join("、") + "。" +
-          "如果你刚生成过主表，确认第一行是表头、第二行开始是人。", "err");
+          "请导出整个多维表格的全部工作表（不要只导一张），并确认第一行是表头。", "err");
         return;
       }
       state("解析完成（" + how + "），正在计算 …");
@@ -160,6 +180,7 @@
         return;
       }
       writeCache(data, { kind: "xlsx", name: file.name, at: new Date().toISOString().slice(0, 16).replace("T", " ") });
+      if (report) { try { localStorage.setItem(REPORT_KEY, JSON.stringify(packReport(report, file.name))); } catch (e) {} }
       state("已算出 " + data.people.length + " 人、" + data.alertsAll.length + " 条预警，正在打开看板 …", "ok");
       setTimeout(() => location.reload(), 320);
     } catch (e) {

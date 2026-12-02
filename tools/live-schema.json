@@ -1,0 +1,3066 @@
+[
+ {
+  "id": 2,
+  "name": "分部工作任务",
+  "records": 2,
+  "fields": [
+   {
+    "n": "任务描述",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "完成期限",
+    "t": "Date"
+   },
+   {
+    "n": "执行人",
+    "t": "Contact"
+   },
+   {
+    "n": "任务进度",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "发起日期",
+    "t": "Date"
+   },
+   {
+    "n": "任务来源",
+    "t": "MultipleSelect"
+   },
+   {
+    "n": "附件",
+    "t": "Attachment"
+   },
+   {
+    "n": "最后修改人",
+    "t": "LastModifiedBy"
+   },
+   {
+    "n": "最后修改时间",
+    "t": "LastModifiedTime"
+   },
+   {
+    "n": "工作记录",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "重复任务",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "间隔天数",
+    "t": "Number"
+   }
+  ]
+ },
+ {
+  "id": 4,
+  "name": "人员基础信息",
+  "records": 123,
+  "fields": [
+   {
+    "n": "员工号",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "姓名",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "技术等级",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "所属班组",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "政治面貌",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "运行情况",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "考核积分",
+    "t": "Formula"
+   },
+   {
+    "n": "籍贯",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "出生日期",
+    "t": "Date"
+   },
+   {
+    "n": "年龄",
+    "t": "Formula"
+   },
+   {
+    "n": "总经历时间",
+    "t": "Lookup"
+   },
+   {
+    "n": "总起落",
+    "t": "Lookup"
+   },
+   {
+    "n": "英语等级",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "英语到期日期",
+    "t": "Date"
+   },
+   {
+    "n": "复训基准月1",
+    "t": "Number"
+   },
+   {
+    "n": "复训基准月2",
+    "t": "Number"
+   },
+   {
+    "n": "RNP资质",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "三类资质",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "昆明机场",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "大连机场",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "FBOP",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "ENEA",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "ESEA",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "RNEA",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "RSEA",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "班组长",
+    "t": "MultipleSelect"
+   },
+   {
+    "n": "小组",
+    "t": "MultipleSelect"
+   },
+   {
+    "n": "进入南航时间",
+    "t": "Date"
+   },
+   {
+    "n": "最后修改人",
+    "t": "LastModifiedBy"
+   },
+   {
+    "n": "修改时间",
+    "t": "LastModifiedTime"
+   },
+   {
+    "n": "A1日期",
+    "t": "Date"
+   },
+   {
+    "n": "A2日期",
+    "t": "Date"
+   },
+   {
+    "n": "B类日期",
+    "t": "Date"
+   },
+   {
+    "n": "C类日期",
+    "t": "Date"
+   },
+   {
+    "n": "D类日期",
+    "t": "Date"
+   },
+   {
+    "n": "A类机长日期",
+    "t": "Date"
+   },
+   {
+    "n": "C类机长日期",
+    "t": "Date"
+   },
+   {
+    "n": "拟升级",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "工龄",
+    "t": "Formula"
+   },
+   {
+    "n": "报到时间",
+    "t": "Date"
+   },
+   {
+    "n": "查询数据编号",
+    "t": "MultiLineText"
+   }
+  ]
+ },
+ {
+  "id": 15,
+  "name": "人员综合信息",
+  "records": 111,
+  "fields": [
+   {
+    "n": "员工号",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "姓名",
+    "t": "Lookup"
+   },
+   {
+    "n": "职务",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "身份证号",
+    "t": "ID"
+   },
+   {
+    "n": "籍   贯",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "出生地",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "民族",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "出生日期",
+    "t": "Date"
+   },
+   {
+    "n": "工作时间",
+    "t": "Date"
+   },
+   {
+    "n": "报到时间",
+    "t": "Date"
+   },
+   {
+    "n": "手机号1",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "手机号2",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "户籍地址",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "现住址",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "入党日期",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "政治面貌",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "大学毕业院校",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "毕业飞行航校",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "学历",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "培训类别",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "生源类型",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "专业",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "执照类型",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "档案号",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "个人兴趣爱好",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "婚姻状况",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "父亲",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "电话2",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "身份证号2",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "工作单位2",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "户籍地址2",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "现住址2",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "母亲",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "电话3",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "身份证号3",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "工作单位3",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "户籍地址3",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "现住址3",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "配偶",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "电话1",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "身份证号1",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "工作单位1",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "户籍地址1",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "现住址1",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "子女1",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "性别1",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "身份证4",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "学校1",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "户籍地址4",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "现住址4",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "子女2",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "性别2",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "身份证5",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "学校2",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "户籍地址42",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "现住址42",
+    "t": "MultiLineText"
+   }
+  ]
+ },
+ {
+  "id": 6,
+  "name": "深圳基地总经历",
+  "records": 114,
+  "fields": [
+   {
+    "n": "员工号",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "姓名",
+    "t": "Lookup"
+   },
+   {
+    "n": "技术基地",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "注册基地",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "运行基地",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "技术信息",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "实际机型",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "运行资格",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "总经历数时间",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "总起落数",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "检查员资格",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "性别",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "在职状态",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "出生日期",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "国籍",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "政治面貌",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "所属部门",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "行政职务",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "行政级别",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "最后更新人",
+    "t": "LastModifiedBy"
+   },
+   {
+    "n": "最后更新时间",
+    "t": "LastModifiedTime"
+   }
+  ]
+ },
+ {
+  "id": 5,
+  "name": "分部考核记录",
+  "records": 5,
+  "fields": [
+   {
+    "n": "姓名",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "发生日期",
+    "t": "Date"
+   },
+   {
+    "n": "事件描述",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "考核依据",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "分值",
+    "t": "Number"
+   },
+   {
+    "n": "备注",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "员工号",
+    "t": "Lookup"
+   },
+   {
+    "n": "分类",
+    "t": "MultipleSelect"
+   },
+   {
+    "n": "加减分",
+    "t": "SingleSelect"
+   }
+  ]
+ },
+ {
+  "id": 8,
+  "name": "分部整改帮扶记录",
+  "records": 1,
+  "fields": [
+   {
+    "n": "问题",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "整改负责人",
+    "t": "Lookup"
+   },
+   {
+    "n": "日期",
+    "t": "Date"
+   },
+   {
+    "n": "整改措施",
+    "t": "MultipleSelect"
+   },
+   {
+    "n": "人员",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "整改情况",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "整改附件",
+    "t": "Attachment"
+   },
+   {
+    "n": "是否关闭",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "整改期限",
+    "t": "Formula"
+   },
+   {
+    "n": "四种形态运用（若适用）",
+    "t": "SingleSelect"
+   }
+  ]
+ },
+ {
+  "id": 11,
+  "name": "党员发展进度",
+  "records": 1,
+  "fields": [
+   {
+    "n": "发展阶段",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "姓名",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "入党申请时间",
+    "t": "Date"
+   },
+   {
+    "n": "确定为积极分子时间（支委会时间）",
+    "t": "Date"
+   },
+   {
+    "n": "确定为发展对象时间（支委会时间）",
+    "t": "Date"
+   },
+   {
+    "n": "吸收为预备党员的时间（党员大会时间）",
+    "t": "Date"
+   },
+   {
+    "n": "培养人/介绍人1",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "培养人/介绍人2",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "思想汇报",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "考察意见",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "支部意见",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "思想汇报/培养意见月份",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "支部意见月份",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "判断1",
+    "t": "Formula"
+   },
+   {
+    "n": "判断2",
+    "t": "Formula"
+   }
+  ]
+ },
+ {
+  "id": 14,
+  "name": "学习记录",
+  "records": 34,
+  "fields": [
+   {
+    "n": "序号",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "材料准备",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "主持人",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "日期",
+    "t": "Date"
+   },
+   {
+    "n": "时间",
+    "t": "Time"
+   },
+   {
+    "n": "学习形式",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "学习内容",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "参加人员",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "通知",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "图片和附件",
+    "t": "Attachment"
+   }
+  ]
+ },
+ {
+  "id": 23,
+  "name": "谈心谈话统计",
+  "records": 0,
+  "fields": [
+   {
+    "n": "员工号",
+    "t": "Number"
+   },
+   {
+    "n": "姓名",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "重点人员",
+    "t": "Lookup"
+   },
+   {
+    "n": "谈话记录",
+    "t": "Lookup"
+   }
+  ]
+ },
+ {
+  "id": 24,
+  "name": "谈心谈话记录",
+  "records": 28,
+  "fields": [
+   {
+    "n": "谈话对象",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "谈话适用情形",
+    "t": "Cascade"
+   },
+   {
+    "n": "日期",
+    "t": "Date"
+   },
+   {
+    "n": "图片和附件",
+    "t": "Attachment"
+   },
+   {
+    "n": "谈话人",
+    "t": "MultipleSelect"
+   },
+   {
+    "n": "谈话具体原因",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "谈话内容",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "谈话对象表态",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "谈话人职务",
+    "t": "Formula"
+   },
+   {
+    "n": "谈话方式",
+    "t": "Formula"
+   },
+   {
+    "n": "修改人",
+    "t": "LastModifiedBy"
+   },
+   {
+    "n": "按钮",
+    "t": "Button"
+   }
+  ]
+ },
+ {
+  "id": 26,
+  "name": "检查项目",
+  "records": 35,
+  "fields": [
+   {
+    "n": "检查内容",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "检查形式",
+    "t": "MultipleSelect"
+   },
+   {
+    "n": "项目来源",
+    "t": "MultipleSelect"
+   },
+   {
+    "n": "检查依据",
+    "t": "Attachment"
+   },
+   {
+    "n": "检查项目",
+    "t": "MultipleSelect"
+   },
+   {
+    "n": "录入人员",
+    "t": "LastModifiedBy"
+   },
+   {
+    "n": "更新时间",
+    "t": "LastModifiedTime"
+   }
+  ]
+ },
+ {
+  "id": 27,
+  "name": "检查计划",
+  "records": 61,
+  "fields": [
+   {
+    "n": "检查日期",
+    "t": "Date"
+   },
+   {
+    "n": "检查组成员",
+    "t": "MultipleSelect"
+   },
+   {
+    "n": "检查形式",
+    "t": "MultipleSelect"
+   },
+   {
+    "n": "现场照片",
+    "t": "Attachment"
+   },
+   {
+    "n": "完成情况",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "检查内容",
+    "t": "OneWayLink"
+   },
+   {
+    "n": "发现问题",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "涉及人员",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "打印",
+    "t": "Button"
+   },
+   {
+    "n": "好的方面",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "工作提示",
+    "t": "MultiLineText"
+   }
+  ]
+ },
+ {
+  "id": 29,
+  "name": "安全讲评会参会明细",
+  "records": 5,
+  "fields": [
+   {
+    "n": "员工号",
+    "t": "Number"
+   },
+   {
+    "n": "姓名",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "2025年1月",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "2025年2月",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "2025年3月",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "2025年4月",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "2025年5月",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "2025年6月",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "半年次数",
+    "t": "Number"
+   },
+   {
+    "n": "全年次数",
+    "t": "Number"
+   },
+   {
+    "n": "重点人员",
+    "t": "Lookup"
+   },
+   {
+    "n": "2025年7月",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "2025年8月",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "2025年9月",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "2025年10月",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "2025年11月",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "2025年12月",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "最后修改人",
+    "t": "LastModifiedBy"
+   },
+   {
+    "n": "最后修改时间",
+    "t": "LastModifiedTime"
+   }
+  ]
+ },
+ {
+  "id": 30,
+  "name": "健康信息收集_月度",
+  "records": 102,
+  "fields": [
+   {
+    "n": "提交时间",
+    "t": "Date"
+   },
+   {
+    "n": "填写ID",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "答题时间(秒)",
+    "t": "Number"
+   },
+   {
+    "n": "姓名",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "员工号",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "身高（米）",
+    "t": "Number"
+   },
+   {
+    "n": "目前体重（KG）",
+    "t": "Number"
+   },
+   {
+    "n": "血压（低压）",
+    "t": "Number"
+   },
+   {
+    "n": "血压（高压）",
+    "t": "Number"
+   },
+   {
+    "n": "月锻炼次数（半小时以上）",
+    "t": "Number"
+   },
+   {
+    "n": "月饮酒次数",
+    "t": "Number"
+   },
+   {
+    "n": "日均抽烟数量（支）",
+    "t": "Number"
+   },
+   {
+    "n": "BMI",
+    "t": "Formula"
+   },
+   {
+    "n": "体重分级",
+    "t": "Formula"
+   },
+   {
+    "n": "填写时间",
+    "t": "Date"
+   }
+  ]
+ },
+ {
+  "id": 31,
+  "name": "检查情况及FNPT训练",
+  "records": 4,
+  "fields": [
+   {
+    "n": "姓名",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "检查类型",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "日期",
+    "t": "Date"
+   },
+   {
+    "n": "结果",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "检查员",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "更新时间",
+    "t": "LastModifiedTime"
+   },
+   {
+    "n": "修改人",
+    "t": "LastModifiedBy"
+   },
+   {
+    "n": "训练评语",
+    "t": "Note"
+   },
+   {
+    "n": "提升方向",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "FNPT训练内容",
+    "t": "MultiLineText"
+   }
+  ]
+ },
+ {
+  "id": 32,
+  "name": "补充训练统计",
+  "records": 3,
+  "fields": [
+   {
+    "n": "员工号",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "姓名",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "技术信息",
+    "t": "Lookup"
+   },
+   {
+    "n": "告警条件",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "关键胜任力",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "告警训练记录",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "补充训练截止日期",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "告警状态",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "补充训练情况",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "告警时间",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "所属分部",
+    "t": "SingleSelect"
+   }
+  ]
+ },
+ {
+  "id": 33,
+  "name": "针对性训练统计",
+  "records": 1,
+  "fields": [
+   {
+    "n": "员工号",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "姓名",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "技术信息",
+    "t": "Lookup"
+   },
+   {
+    "n": "告警条件",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "关键胜任力",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "告警训练记录1",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "告警训练记录2",
+    "t": "Date"
+   },
+   {
+    "n": "所属分部",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "最后修改时间",
+    "t": "LastModifiedTime"
+   },
+   {
+    "n": "最后修改人",
+    "t": "LastModifiedBy"
+   }
+  ]
+ },
+ {
+  "id": 34,
+  "name": "A1副驾驶资质监控",
+  "records": 6,
+  "fields": [
+   {
+    "n": "姓名",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "上次复训检查日期",
+    "t": "Date"
+   },
+   {
+    "n": "A1资质生效日期",
+    "t": "Date"
+   },
+   {
+    "n": "A1已用天数",
+    "t": "Formula"
+   },
+   {
+    "n": "100小时已积累时间",
+    "t": "Number"
+   },
+   {
+    "n": "最后修改人",
+    "t": "LastModifiedBy"
+   },
+   {
+    "n": "最后修改时间",
+    "t": "LastModifiedTime"
+   },
+   {
+    "n": "转升A2不通过次数",
+    "t": "Number"
+   },
+   {
+    "n": "员工号",
+    "t": "Lookup"
+   },
+   {
+    "n": "技术等级",
+    "t": "Lookup"
+   },
+   {
+    "n": "120天剩余天数",
+    "t": "Formula"
+   },
+   {
+    "n": "100小时满足",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "100小时到期日期",
+    "t": "Formula"
+   },
+   {
+    "n": "本场完成日期",
+    "t": "Date"
+   },
+   {
+    "n": "上座检查不通过次数",
+    "t": "Number"
+   },
+   {
+    "n": "跟班2个航段",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "总经历时间",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "备注",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "总起落数",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "航线25小时经历",
+    "t": "Number"
+   },
+   {
+    "n": "带飞教员",
+    "t": "MultiLineText"
+   }
+  ]
+ },
+ {
+  "id": 35,
+  "name": "A2副驾驶资质监控",
+  "records": 23,
+  "fields": [
+   {
+    "n": "姓名",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "A2生效日期",
+    "t": "Date"
+   },
+   {
+    "n": "已用天数",
+    "t": "Formula"
+   },
+   {
+    "n": "转B积累起落数",
+    "t": "Number"
+   },
+   {
+    "n": "是否完成报务培训",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "是否完成一体化培训",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "超期剩余天数",
+    "t": "Formula"
+   },
+   {
+    "n": "技术等级",
+    "t": "Lookup"
+   },
+   {
+    "n": "最后修改人",
+    "t": "LastModifiedBy"
+   },
+   {
+    "n": "最后修改时间",
+    "t": "LastModifiedTime"
+   },
+   {
+    "n": "员工号",
+    "t": "Lookup"
+   },
+   {
+    "n": "总经历时间",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "总起落数",
+    "t": "Number"
+   },
+   {
+    "n": "国际报务资格",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "是否重点带飞",
+    "t": "Checkbox"
+   },
+   {
+    "n": "带飞教员",
+    "t": "MultiLineText"
+   }
+  ]
+ },
+ {
+  "id": 67,
+  "name": "B类副驾驶监控",
+  "records": 18,
+  "fields": [
+   {
+    "n": "姓名",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "B类生效日期",
+    "t": "Date"
+   },
+   {
+    "n": "总经历时间",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "副驾驶类别",
+    "t": "Lookup"
+   },
+   {
+    "n": "最后修改人",
+    "t": "LastModifiedBy"
+   },
+   {
+    "n": "最后修改时间",
+    "t": "LastModifiedTime"
+   },
+   {
+    "n": "员工号",
+    "t": "Lookup"
+   },
+   {
+    "n": "总起落",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "已用天数",
+    "t": "Formula"
+   },
+   {
+    "n": "超期/剩余天数",
+    "t": "Formula"
+   },
+   {
+    "n": "转C/D积累起落数",
+    "t": "Number"
+   },
+   {
+    "n": "是否完成一体化培训",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "带飞教员",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "国际报务资格",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "是否重点带飞",
+    "t": "Checkbox"
+   }
+  ]
+ },
+ {
+  "id": 36,
+  "name": "C D类副驾驶监控",
+  "records": 20,
+  "fields": [
+   {
+    "n": "姓名",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "A1生效日期",
+    "t": "Date"
+   },
+   {
+    "n": "总经历时间",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "副驾驶类别",
+    "t": "Lookup"
+   },
+   {
+    "n": "最后修改人",
+    "t": "LastModifiedBy"
+   },
+   {
+    "n": "最后修改时间",
+    "t": "LastModifiedTime"
+   },
+   {
+    "n": "员工号",
+    "t": "Lookup"
+   },
+   {
+    "n": "总起落",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "已用天数",
+    "t": "Formula"
+   },
+   {
+    "n": "超期/剩余天数",
+    "t": "Formula"
+   },
+   {
+    "n": "备注",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "转D积累起落数",
+    "t": "Number"
+   },
+   {
+    "n": "C类生效日期",
+    "t": "Date"
+   },
+   {
+    "n": "是否完成一体化培训",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "是否重点带飞",
+    "t": "Checkbox"
+   },
+   {
+    "n": "带飞教员",
+    "t": "MultiLineText"
+   }
+  ]
+ },
+ {
+  "id": 37,
+  "name": "机长A转C",
+  "records": 6,
+  "fields": [
+   {
+    "n": "员工号",
+    "t": "Lookup"
+   },
+   {
+    "n": "姓名",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "二检通过日期",
+    "t": "Lookup"
+   },
+   {
+    "n": "180天到期日期",
+    "t": "Formula"
+   },
+   {
+    "n": "剩余天数",
+    "t": "Formula"
+   },
+   {
+    "n": "A类机长聘任日期",
+    "t": "Date"
+   },
+   {
+    "n": "A转C评估日期",
+    "t": "Date"
+   },
+   {
+    "n": "A类机长时间",
+    "t": "Number"
+   },
+   {
+    "n": "A类机长起落",
+    "t": "Number"
+   },
+   {
+    "n": "检查结论",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "情况备注",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "最后修改人",
+    "t": "LastModifiedBy"
+   },
+   {
+    "n": "最后修改时间",
+    "t": "LastModifiedTime"
+   }
+  ]
+ },
+ {
+  "id": 38,
+  "name": "左座人员监控",
+  "records": 4,
+  "fields": [
+   {
+    "n": "员工号",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "姓名",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "模拟机通过日期",
+    "t": "Date"
+   },
+   {
+    "n": "本场通过日期",
+    "t": "Date"
+   },
+   {
+    "n": "左座开始日期",
+    "t": "Date"
+   },
+   {
+    "n": "左座已飞天数",
+    "t": "Formula"
+   },
+   {
+    "n": "左座累计时间",
+    "t": "Number"
+   },
+   {
+    "n": "左座累计起落",
+    "t": "Number"
+   },
+   {
+    "n": "检查类型",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "检查日期",
+    "t": "Date"
+   },
+   {
+    "n": "检查结果",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "剩余时间",
+    "t": "Formula"
+   },
+   {
+    "n": "剩余起落",
+    "t": "Formula"
+   },
+   {
+    "n": "机长答辩日期",
+    "t": "Date"
+   },
+   {
+    "n": "答辩情况",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "最后修改时间",
+    "t": "LastModifiedTime"
+   },
+   {
+    "n": "最后修改人",
+    "t": "LastModifiedBy"
+   }
+  ]
+ },
+ {
+  "id": 39,
+  "name": "拟升级人员监控",
+  "records": 16,
+  "fields": [
+   {
+    "n": "员工号",
+    "t": "Lookup"
+   },
+   {
+    "n": "姓名",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "技术等级",
+    "t": "Lookup"
+   },
+   {
+    "n": "总时间",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "总起落",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "升级次数",
+    "t": "Number"
+   },
+   {
+    "n": "最近一次升级检查日期",
+    "t": "Date"
+   },
+   {
+    "n": "已补充时间",
+    "t": "Number"
+   },
+   {
+    "n": "已补充起落",
+    "t": "Number"
+   },
+   {
+    "n": "还需补充时间",
+    "t": "Formula"
+   },
+   {
+    "n": "还需补充起落数",
+    "t": "Formula"
+   },
+   {
+    "n": "情况备注",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "最后修改人",
+    "t": "LastModifiedBy"
+   },
+   {
+    "n": "最后修改时间",
+    "t": "LastModifiedTime"
+   },
+   {
+    "n": "模拟机",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "本场训练",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "模拟机日期",
+    "t": "Date"
+   },
+   {
+    "n": "本场训练通过日期",
+    "t": "Date"
+   },
+   {
+    "n": "不通过情况",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "备注",
+    "t": "MultiLineText"
+   }
+  ]
+ },
+ {
+  "id": 43,
+  "name": "ESMS反馈",
+  "records": 3,
+  "fields": [
+   {
+    "n": "姓名",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "员工号",
+    "t": "Lookup"
+   },
+   {
+    "n": "技术等级",
+    "t": "Lookup"
+   },
+   {
+    "n": "图片和附件",
+    "t": "Attachment"
+   },
+   {
+    "n": "原因",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "日期",
+    "t": "Date"
+   },
+   {
+    "n": "四种形态应用",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "最后修改人",
+    "t": "LastModifiedBy"
+   },
+   {
+    "n": "最后修改时间",
+    "t": "LastModifiedTime"
+   }
+  ]
+ },
+ {
+  "id": 44,
+  "name": "低空偏差统计",
+  "records": 1,
+  "fields": [
+   {
+    "n": "等级",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "事件名称",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "峰值",
+    "t": "Number"
+   },
+   {
+    "n": "航班号",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "起飞机场",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "到达机场",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "机尾号",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "操纵",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "左座",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "右座",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "日期",
+    "t": "Date"
+   },
+   {
+    "n": "备注",
+    "t": "MultiLineText"
+   }
+  ]
+ },
+ {
+  "id": 46,
+  "name": "重点人员管控",
+  "records": 18,
+  "fields": [
+   {
+    "n": "姓名",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "员工号",
+    "t": "Lookup"
+   },
+   {
+    "n": "进入时间",
+    "t": "Date"
+   },
+   {
+    "n": "符合情形",
+    "t": "Cascade"
+   },
+   {
+    "n": "最早退出时间",
+    "t": "Formula"
+   },
+   {
+    "n": "具体原因",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "管控措施",
+    "t": "Formula"
+   },
+   {
+    "n": "管控记录",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "附件",
+    "t": "Attachment"
+   },
+   {
+    "n": "退出评估",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "退出时间",
+    "t": "Date"
+   },
+   {
+    "n": "关注级别",
+    "t": "Formula"
+   },
+   {
+    "n": "技术等级",
+    "t": "Lookup"
+   },
+   {
+    "n": "谈心谈话情况",
+    "t": "Lookup"
+   },
+   {
+    "n": "标记",
+    "t": "Formula"
+   },
+   {
+    "n": "关注类别",
+    "t": "SingleSelect"
+   }
+  ]
+ },
+ {
+  "id": 47,
+  "name": "学员跟踪表",
+  "records": 8,
+  "fields": [
+   {
+    "n": "姓名",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "员工号",
+    "t": "Number"
+   },
+   {
+    "n": "联系方式",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "所在位置",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "是否有登机牌（是/否）",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "备注（如有特殊情况请备注）例如体检应急",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "是否居家",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "训练阶段",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "训练进度",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "最后修改人",
+    "t": "LastModifiedBy"
+   },
+   {
+    "n": "最后修改时间",
+    "t": "LastModifiedTime"
+   },
+   {
+    "n": "开始日期",
+    "t": "Date"
+   },
+   {
+    "n": "结束日期",
+    "t": "Date"
+   }
+  ]
+ },
+ {
+  "id": 51,
+  "name": "考核细则",
+  "records": 40,
+  "fields": [
+   {
+    "n": "细则",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "分值",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "分类",
+    "t": "SingleSelect"
+   }
+  ]
+ },
+ {
+  "id": 55,
+  "name": "休假管理（待修改）",
+  "records": 1,
+  "fields": [
+   {
+    "n": "员工号",
+    "t": "Lookup"
+   },
+   {
+    "n": "姓名",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "出生年月",
+    "t": "Lookup"
+   },
+   {
+    "n": "进入南航时间",
+    "t": "Lookup"
+   },
+   {
+    "n": "12月底小时数",
+    "t": "Time"
+   },
+   {
+    "n": "工龄积分",
+    "t": "Lookup"
+   },
+   {
+    "n": "夫妻异地",
+    "t": "Number"
+   },
+   {
+    "n": "未成年子女异地",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "考核调整",
+    "t": "Formula"
+   },
+   {
+    "n": "总分",
+    "t": "Formula"
+   },
+   {
+    "n": "病假3月以上",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "年休假",
+    "t": "Formula"
+   },
+   {
+    "n": "全勤假",
+    "t": "Number"
+   },
+   {
+    "n": "疗养假",
+    "t": "Formula"
+   },
+   {
+    "n": "合计",
+    "t": "Formula"
+   },
+   {
+    "n": "已选假",
+    "t": "Number"
+   },
+   {
+    "n": "已上报",
+    "t": "Number"
+   },
+   {
+    "n": "目前技术等级",
+    "t": "Lookup"
+   },
+   {
+    "n": "休假分类",
+    "t": "Lookup"
+   },
+   {
+    "n": "技术等级分",
+    "t": "Lookup"
+   }
+  ]
+ },
+ {
+  "id": 56,
+  "name": "实力等级休假积分",
+  "records": 16,
+  "fields": [
+   {
+    "n": "实力等级",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "等级分",
+    "t": "Number"
+   },
+   {
+    "n": "休假分类",
+    "t": "SingleSelect"
+   }
+  ]
+ },
+ {
+  "id": 57,
+  "name": "选假表",
+  "records": 0,
+  "fields": [
+   {
+    "n": "带队机长1",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "日期",
+    "t": "Date"
+   },
+   {
+    "n": "机长限制",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "带队机长2",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "B类及以上副驾驶1",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "B类及以上副驾驶2",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "A类副驾驶1",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "A类副驾驶2",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "A类限制",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "B类限制",
+    "t": "SingleSelect"
+   }
+  ]
+ },
+ {
+  "id": 61,
+  "name": "副驾驶拜师",
+  "records": 11,
+  "fields": [
+   {
+    "n": "姓名",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "员工号",
+    "t": "Lookup"
+   },
+   {
+    "n": "技术等级",
+    "t": "Lookup"
+   },
+   {
+    "n": "师父姓名",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "是否征求师父同意",
+    "t": "SingleSelect"
+   }
+  ]
+ },
+ {
+  "id": 58,
+  "name": "管理规定",
+  "records": 116,
+  "fields": [
+   {
+    "n": "飞行部管理规定",
+    "t": "MultiLineText"
+   }
+  ]
+ },
+ {
+  "id": 63,
+  "name": "新进人员运行前记录",
+  "records": 1,
+  "fields": [
+   {
+    "n": "员工号",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "技术等级",
+    "t": "Lookup"
+   },
+   {
+    "n": "实际完成日期",
+    "t": "Date"
+   },
+   {
+    "n": "完成情况",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "图片和附件",
+    "t": "Attachment"
+   },
+   {
+    "n": "姓名",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "工作内容",
+    "t": "MultipleSelect"
+   },
+   {
+    "n": "责任人",
+    "t": "Contact"
+   },
+   {
+    "n": "备注",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "班组长",
+    "t": "Lookup"
+   }
+  ]
+ },
+ {
+  "id": 66,
+  "name": "人员运行资质梳理表",
+  "records": 1,
+  "fields": [
+   {
+    "n": "姓名",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "员工号",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "换季学习",
+    "t": "Date"
+   },
+   {
+    "n": "应急训练",
+    "t": "Date"
+   },
+   {
+    "n": "危险品",
+    "t": "Date"
+   },
+   {
+    "n": "复训",
+    "t": "Date"
+   },
+   {
+    "n": "安保培训",
+    "t": "Date"
+   },
+   {
+    "n": "TRI（仅教员填写）",
+    "t": "Date"
+   },
+   {
+    "n": "机长年度",
+    "t": "Date"
+   },
+   {
+    "n": "ICAO4有效期",
+    "t": "Date"
+   },
+   {
+    "n": "体检合格证有效期",
+    "t": "Date"
+   },
+   {
+    "n": "CRM完成日期",
+    "t": "Date"
+   },
+   {
+    "n": "近期经历是否满足（90天3起落）",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "护照有效期",
+    "t": "Date"
+   },
+   {
+    "n": "录入日期",
+    "t": "Date"
+   },
+   {
+    "n": "现技术等级",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "机型资格（南航智行显示）",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "备注",
+    "t": "MultiLineText"
+   }
+  ]
+ },
+ {
+  "id": 71,
+  "name": "技术绩效考核细则",
+  "records": 35,
+  "fields": [
+   {
+    "n": "文本",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "分类",
+    "t": "SingleSelect"
+   }
+  ]
+ },
+ {
+  "id": 74,
+  "name": "A1类副驾驶",
+  "records": 5,
+  "fields": [
+   {
+    "n": "姓名",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "员工号",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "进入A1时间",
+    "t": "Date"
+   },
+   {
+    "n": "进入天数",
+    "t": "Formula"
+   },
+   {
+    "n": "带飞教员",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "总时间",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "总起落",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "总起落数未接管",
+    "t": "Number"
+   },
+   {
+    "n": "是否有321NEO未接管起落",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "是否满足检查需求",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "预计报检前一周是否报备分部领导",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "首次满足报检条件日期",
+    "t": "Date"
+   },
+   {
+    "n": "满足报检天数",
+    "t": "Formula"
+   },
+   {
+    "n": "申请检查日期",
+    "t": "Date"
+   },
+   {
+    "n": "等待检查天数",
+    "t": "Formula"
+   },
+   {
+    "n": "检查日期",
+    "t": "Date"
+   },
+   {
+    "n": "检查员",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "暂停原因",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "1月经历时间",
+    "t": "Number"
+   },
+   {
+    "n": "2月经历时间",
+    "t": "Number"
+   },
+   {
+    "n": "3月经历时间",
+    "t": "Number"
+   },
+   {
+    "n": "4月经历时间",
+    "t": "Number"
+   },
+   {
+    "n": "目前状态",
+    "t": "MultipleSelect"
+   }
+  ]
+ },
+ {
+  "id": 76,
+  "name": "A2类副驾驶",
+  "records": 2,
+  "fields": [
+   {
+    "n": "姓名",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "员工号",
+    "t": "Lookup"
+   },
+   {
+    "n": "进入A2时间",
+    "t": "Lookup"
+   },
+   {
+    "n": "进入天数",
+    "t": "Formula"
+   },
+   {
+    "n": "带飞教员",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "总时间",
+    "t": "Lookup"
+   },
+   {
+    "n": "总起落",
+    "t": "Lookup"
+   },
+   {
+    "n": "是否满足检查需求",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "预计报检前一周是否报备分部领导",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "首次满足报检条件日期",
+    "t": "Date"
+   },
+   {
+    "n": "满足报检天数",
+    "t": "Formula"
+   },
+   {
+    "n": "申请检查日期",
+    "t": "Date"
+   },
+   {
+    "n": "等待检查天数",
+    "t": "Formula"
+   },
+   {
+    "n": "检查日期",
+    "t": "Date"
+   },
+   {
+    "n": "检查员",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "暂停原因",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "4月起落数",
+    "t": "Number"
+   },
+   {
+    "n": "5月起落数",
+    "t": "Number"
+   },
+   {
+    "n": "6月起落数",
+    "t": "Number"
+   },
+   {
+    "n": "7月起落数",
+    "t": "Number"
+   },
+   {
+    "n": "目前状态",
+    "t": "MultipleSelect"
+   },
+   {
+    "n": "重点带飞类型",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "进入绑定带飞时间",
+    "t": "Date"
+   },
+   {
+    "n": "差起落数",
+    "t": "Number"
+   }
+  ]
+ },
+ {
+  "id": 77,
+  "name": "B类副驾驶",
+  "records": 1,
+  "fields": [
+   {
+    "n": "姓名",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "员工号",
+    "t": "Lookup"
+   },
+   {
+    "n": "进入B类时间",
+    "t": "Lookup"
+   },
+   {
+    "n": "进入天数",
+    "t": "Formula"
+   },
+   {
+    "n": "带飞教员",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "总时间",
+    "t": "Lookup"
+   },
+   {
+    "n": "总起落",
+    "t": "Lookup"
+   },
+   {
+    "n": "是否满足检查需求",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "预计报检前一周是否报备分部领导",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "首次满足报检条件日期",
+    "t": "Date"
+   },
+   {
+    "n": "满足报检天数",
+    "t": "Formula"
+   },
+   {
+    "n": "申请检查日期",
+    "t": "Date"
+   },
+   {
+    "n": "等待检查天数",
+    "t": "Formula"
+   },
+   {
+    "n": "检查日期",
+    "t": "Date"
+   },
+   {
+    "n": "检查员",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "暂停原因",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "26年6月起落数",
+    "t": "Number"
+   },
+   {
+    "n": "26年7月起落数2",
+    "t": "Number"
+   },
+   {
+    "n": "26年8月起落数",
+    "t": "Number"
+   },
+   {
+    "n": "26年9月起落数",
+    "t": "Number"
+   },
+   {
+    "n": "目前状态",
+    "t": "MultipleSelect"
+   },
+   {
+    "n": "重点带飞类型",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "进入绑定带飞时间",
+    "t": "Date"
+   },
+   {
+    "n": "差起落数",
+    "t": "Number"
+   },
+   {
+    "n": "26年10月起落数",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "26年11月起落数",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "26年12起落数",
+    "t": "MultiLineText"
+   }
+  ]
+ },
+ {
+  "id": 78,
+  "name": "C类副驾驶",
+  "records": 2,
+  "fields": [
+   {
+    "n": "姓名",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "员工号",
+    "t": "Lookup"
+   },
+   {
+    "n": "进入C类时间",
+    "t": "Lookup"
+   },
+   {
+    "n": "进入天数",
+    "t": "Formula"
+   },
+   {
+    "n": "带飞教员",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "总时间",
+    "t": "Lookup"
+   },
+   {
+    "n": "总起落",
+    "t": "Lookup"
+   },
+   {
+    "n": "是否满足检查需求",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "首次满足报检条件日期",
+    "t": "Date"
+   },
+   {
+    "n": "满足报检天数",
+    "t": "Formula"
+   },
+   {
+    "n": "申请检查日期",
+    "t": "Date"
+   },
+   {
+    "n": "等待检查天数",
+    "t": "Formula"
+   },
+   {
+    "n": "检查日期",
+    "t": "Date"
+   },
+   {
+    "n": "26年5月起落数",
+    "t": "Number"
+   },
+   {
+    "n": "26年6月起落数",
+    "t": "Number"
+   },
+   {
+    "n": "26年7月起落数",
+    "t": "Number"
+   },
+   {
+    "n": "26年8月起落数",
+    "t": "Number"
+   },
+   {
+    "n": "重点带飞类型",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "进入绑定带飞时间",
+    "t": "Date"
+   },
+   {
+    "n": "差起落数",
+    "t": "Number"
+   },
+   {
+    "n": "26年9月起落数",
+    "t": "MultiLineText"
+   }
+  ]
+ },
+ {
+  "id": 79,
+  "name": "D类副驾驶",
+  "records": 2,
+  "fields": [
+   {
+    "n": "姓名",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "员工号",
+    "t": "Lookup"
+   },
+   {
+    "n": "进入D类时间",
+    "t": "Date"
+   },
+   {
+    "n": "进入天数",
+    "t": "Formula"
+   },
+   {
+    "n": "带飞教员",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "总时间",
+    "t": "Lookup"
+   },
+   {
+    "n": "总起落",
+    "t": "Lookup"
+   },
+   {
+    "n": "9月起落数",
+    "t": "Number"
+   },
+   {
+    "n": "10月起落数",
+    "t": "Number"
+   },
+   {
+    "n": "11月起落数",
+    "t": "Number"
+   },
+   {
+    "n": "12月起落数",
+    "t": "Number"
+   },
+   {
+    "n": "重点带飞类型",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "进入绑定带飞时间",
+    "t": "Date"
+   },
+   {
+    "n": "差起落数",
+    "t": "Number"
+   },
+   {
+    "n": "升级次数",
+    "t": "Number"
+   },
+   {
+    "n": "26年10月",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "26年2月",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "26年3月",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "26年4月",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "26年5月",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "26年7月",
+    "t": "MultiLineText"
+   }
+  ]
+ },
+ {
+  "id": 82,
+  "name": "E类副驾驶",
+  "records": 3,
+  "fields": [
+   {
+    "n": "姓名",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "员工号",
+    "t": "Lookup"
+   },
+   {
+    "n": "进入E类时间",
+    "t": "Date"
+   },
+   {
+    "n": "进入天数",
+    "t": "Formula"
+   },
+   {
+    "n": "带飞教员",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "左坐累计时间",
+    "t": "Number"
+   },
+   {
+    "n": "左坐累计起落",
+    "t": "Number"
+   },
+   {
+    "n": "26年7月起落数3",
+    "t": "Number"
+   },
+   {
+    "n": "26年8月起落数",
+    "t": "Number"
+   },
+   {
+    "n": "26年9月起落数2",
+    "t": "Number"
+   },
+   {
+    "n": "26年10月起落数",
+    "t": "Number"
+   },
+   {
+    "n": "重点带飞类型",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "进入绑定带飞时间",
+    "t": "Date"
+   },
+   {
+    "n": "26年5月起落数",
+    "t": "Number"
+   },
+   {
+    "n": "26年6月起落数",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "26年11月起落数",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "26年12月起落数",
+    "t": "MultiLineText"
+   }
+  ]
+ },
+ {
+  "id": 81,
+  "name": "重点带飞名单",
+  "records": 18,
+  "fields": [
+   {
+    "n": "姓名",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "员工号",
+    "t": "Lookup"
+   },
+   {
+    "n": "教员等级",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "固定带飞对象1",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "固定带飞对象2",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "固定带飞对象3",
+    "t": "MultiLineText"
+   }
+  ]
+ },
+ {
+  "id": 83,
+  "name": "事件复盘",
+  "records": 8,
+  "fields": [
+   {
+    "n": "日期",
+    "t": "Date"
+   },
+   {
+    "n": "航班号",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "事件",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "左座",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "右座",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "观察员",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "事件概述",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "总结复盘（个人）",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "总结复盘（分部）",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "讲评参与人员",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "相关文件",
+    "t": "Attachment"
+   },
+   {
+    "n": "文本",
+    "t": "MultiLineText"
+   }
+  ]
+ },
+ {
+  "id": 84,
+  "name": "FNPT训练验证统计",
+  "records": 122,
+  "fields": [
+   {
+    "n": "姓名",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "员工号",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "记忆项目",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "重大场景演练",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "完成情况",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "完成情况1",
+    "t": "SingleSelect"
+   },
+   {
+    "n": "验证日期",
+    "t": "Date"
+   },
+   {
+    "n": "验证日期1",
+    "t": "Date"
+   },
+   {
+    "n": "验证人",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "验证人1",
+    "t": "MultiLineText"
+   }
+  ]
+ },
+ {
+  "id": 88,
+  "name": "数据表",
+  "records": 16,
+  "fields": [
+   {
+    "n": "文本",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "图片和附件",
+    "t": "Attachment"
+   }
+  ]
+ },
+ {
+  "id": 89,
+  "name": "航前检查单时间",
+  "records": 20,
+  "fields": [
+   {
+    "n": "日期",
+    "t": "MultiLineText"
+   },
+   {
+    "n": "3分钟内",
+    "t": "Number"
+   },
+   {
+    "n": "3至5分钟",
+    "t": "Number"
+   },
+   {
+    "n": "5至7分钟",
+    "t": "Number"
+   },
+   {
+    "n": "7至10分钟",
+    "t": "Number"
+   },
+   {
+    "n": "10分钟以上",
+    "t": "Number"
+   }
+  ]
+ }
+]
