@@ -281,3 +281,11 @@ body.tv .filters,body.tv .fchip,body.tv .filters input,body.tv .filters select{b
 
 /* 屏外预警卡跳过渲染（Chromium 支持；其它内核忽略该属性，行为不变） */
 .ac{content-visibility:auto;contain-intrinsic-size:auto 96px}
+
+/* 手机端表格：不压缩列宽，改为横向滚动 */
+@media (max-width:820px){
+  .tblwrap{overflow-x:auto}
+  .tblwrap .tbl{min-width:880px}
+  .tblwrap .tbl td,.tblwrap .tbl th{white-space:nowrap}
+  .tblwrap .tbl td.mname{white-space:nowrap}
+}
