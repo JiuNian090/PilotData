@@ -319,12 +319,12 @@
     }
     function buildTabs() {
       tabs.innerHTML = "";
-      const all = U.el("button", "stab" + (stageFilter === null ? " on" : ""), "全部 " + people.length);
+      const all = U.el("button", "stab" + (stageFilter === null ? " on" : ""), "全部<b>" + people.length + "</b>");
       all.onclick = function () { stageFilter = null; buildTabs(); paint(); };
       tabs.appendChild(all);
       cfg.stages.forEach(function (s) {
         const n = people.filter(function (p) { return p.stage === s; }).length;
-        const b = U.el("button", "stab" + (stageFilter === s ? " on" : ""), U.esc(shortStage(s)) + " " + n);
+        const b = U.el("button", "stab" + (stageFilter === s ? " on" : ""), U.esc(shortStage(s)) + "<b>" + n + "</b>");
         b.onclick = function () { stageFilter = stageFilter === s ? null : s; buildTabs(); paint(); };
         tabs.appendChild(b);
       });
@@ -480,6 +480,7 @@
 
   root.SZChannel = { render: render, CH: CH };
 })(typeof globalThis !== "undefined" ? globalThis : this);
+
 
 
 

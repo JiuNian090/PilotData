@@ -542,3 +542,17 @@ body.tv .filters,body.tv .fchip,body.tv .filters input,body.tv .filters select{b
 /* 矩阵斑马纹，帮助横向读行 */
 .tbl.matrix2 tbody tr:nth-child(even){background:#FBFCFE}
 .tbl.matrix2 tbody tr:nth-child(even):hover{background:var(--navy-50)}
+
+/* 阶段标签：放在「阶段看板」标题右侧，放大一号，当前项高亮 */
+.stabs{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto;max-width:66%;justify-content:flex-end}
+.stab{padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;
+  font-size:12.5px;color:var(--ink2);cursor:pointer;font-family:inherit;line-height:1.2;
+  transition:background .15s,border-color .15s,color .15s,box-shadow .15s;display:inline-flex;align-items:center;gap:6px}
+.stab b{font-weight:700;font-size:12px;color:var(--muted)}
+.stab:hover{border-color:var(--navy-500);color:var(--navy-700)}
+.stab.on{background:var(--navy-900);border-color:var(--navy-900);color:#fff;font-weight:600;box-shadow:0 6px 14px -8px rgba(0,27,89,.6)}
+.stab.on b{color:rgba(255,255,255,.72)}
+@media (max-width:820px){ .stabs{margin-left:0;max-width:100%;justify-content:flex-start} }
+
+/* 表格/卡片切换与被放大的标签分隔 */
+.modebtn{margin-left:12px;flex:0 0 auto}
