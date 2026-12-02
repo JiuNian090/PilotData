@@ -625,4 +625,8 @@ body.tv .filters,body.tv .fchip,body.tv .filters input,body.tv .filters select{b
 .mnav .foot{word-break:keep-all}
 
 /* 抽屉右侧圆角，和卡片语言一致 */
-.mnav{border-radius:0 16px 16px 0}
+
+
+/* 竖屏抽屉的选中项：白底胶囊必须两侧都有圆角，不能顶到面板边 */
+.mnav .navi{width:auto;margin:0 8px;border-radius:10px}
+.mnav .navi.on{box-shadow:0 6px 16px -10px rgba(0,0,0,.45)}
