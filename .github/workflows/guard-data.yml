@@ -42,3 +42,15 @@ jobs:
             exit 1
           fi
           echo "OK：仓库里没有在线表格链接。"
+
+  # 知识库是网页规则层的源：docs/kb 改了却忘记重新生成 web 资产，
+  # 线上就会出现“条款还是上一版”的静默错误，因此在这里拦一道。
+  kb-sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: 检查知识库与发布物是否一致
+        run: node tools/kb/sync_check.js
