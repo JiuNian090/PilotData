@@ -1,14 +1,22 @@
 /* 只缓存“页面骨架”。人员数据从不进来：它要么来自 data/build/data.js（不发布），
    要么由使用者在浏览器里手动导入后存 localStorage。 */
-const CACHE = "szc-ledger-v2026-11-29e";
+const CACHE = "szc-ledger-v2026-12-03c";
 const SHELL = [
   "./",
   "./index.html",
-  "./assets/app.css",
-  "./assets/engine.js",
+  "./assets/v2.css",
   "./assets/xlsx.js",
+  "./assets/schema.js",
+  "./assets/ingest.js",
+  "./assets/engine.js",
+  "./assets/rules-catalog.js",
+  "./assets/rules.js",
+  "./assets/clauses-lite.js",
   "./assets/boot.js",
-  "./assets/app.js",
+  "./assets/ui.js",
+  "./assets/views/cockpit.js",
+  "./assets/views/alerts.js",
+  "./assets/app2.js",
   "./assets/icon.svg",
   "./assets/icon-192.png",
   "./assets/icon-512.png",
@@ -40,6 +48,12 @@ self.addEventListener("fetch", (e) => {
   e.respondWith(
     fetch(req)
       .then((res) => {
+        // 被部署密码门拦下（401）：说明当前未登录，顺手清空缓存，
+        // 免得断网时从缓存里翻出“外壳 + 条款库”，绕过登录。
+        if (res && res.status === 401) {
+          caches.delete(CACHE).catch(() => {});
+          return res;
+        }
         if (res && res.ok) {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
