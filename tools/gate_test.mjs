@@ -6,7 +6,7 @@
  *       cookie 换密码失效 / 退出登录 / cookie 属性 / 登录页不缓存
  */
 
-import worker from "../worker/gate.js";
+import worker, { signToken } from "../worker/gate.js";
 
 let fail = 0;
 const ok = (cond, msg) => {
@@ -74,9 +74,9 @@ async function login(password) {
   const c = r.headers.get("set-cookie") || "";
   ok(r.status === 303, "对密码 → 303 跳回首页");
   ok(r.headers.get("location") === "/", "跳转目标是 /");
-  ok(/^szx_gate=[\w-]{20,}/.test(c), "发出 szx_gate cookie（HMAC 值，不含明文密码）");
+  ok(/^szx_gate=\d{10}\.[\w-]{20,}/.test(c), "发出 szx_gate cookie（时间戳+HMAC，不含明文密码）");
   ok(/HttpOnly/.test(c) && /Secure/.test(c) && /SameSite=Lax/.test(c), "cookie 带 HttpOnly+Secure+SameSite");
-  ok(/Max-Age=43200/.test(c), "cookie 有效期 12 小时");
+  ok(/Max-Age=604800/.test(c), "cookie 有效期 7 天");
   ok(!c.includes("S3cret-123"), "cookie 里没有出现明文密码");
 }
 
@@ -127,5 +127,39 @@ async function login(password) {
   ok(r.status === 303, "含中文与符号的密码可正常登录");
 }
 
-console.log(fail === 0 ? "\nPASS 密码门 10 组用例全部通过" : `\nFAIL ${fail} 项未通过`);
+/* 11. 7 天滚动有效期：按"最近一次打开"续期，每天打开就不用重输 */
+{
+  const p = "S3cret-123";
+  const now = Math.floor(Date.now() / 1000);
+
+  const fresh = await signToken(p, now);
+  const r0 = await worker.fetch(
+    req("/assets/rules.js", { headers: { Cookie: "szx_gate=" + fresh } }),
+    env(p),
+  );
+  ok(r0.status === 200 && !r0.headers.get("set-cookie"), "刚续期过的 cookie 不再重复下发（6 小时内）");
+
+  const twoDays = await signToken(p, now - 2 * 86400);
+  const r1 = await worker.fetch(
+    req("/assets/rules.js", { headers: { Cookie: "szx_gate=" + twoDays } }),
+    env(p),
+  );
+  const c1 = r1.headers.get("set-cookie") || "";
+  ok(r1.status === 200, "2 天前打开的 cookie 仍然有效（7 天内）");
+  ok(/Max-Age=604800/.test(c1) && /szx_gate=\d{10}\./.test(c1), "打开时自动续期，7 天重新计时");
+
+  const late = await signToken(p, now - 8 * 86400);
+  const r2 = await worker.fetch(req("/", { headers: { Cookie: "szx_gate=" + late } }), env(p));
+  ok(r2.status === 401, "超过 7 天没打开 → 要求重新输入密码");
+
+  const future = await signToken(p, now + 3600);
+  const r3 = await worker.fetch(req("/", { headers: { Cookie: "szx_gate=" + future } }), env(p));
+  ok(r3.status === 401, "时间戳在未来（改过时钟）的 cookie 不认");
+
+  const otherPw = await signToken("Another-Pass", now);
+  const r4 = await worker.fetch(req("/", { headers: { Cookie: "szx_gate=" + otherPw } }), env(p));
+  ok(r4.status === 401, "用别的密码签的 cookie 不认");
+}
+
+console.log(fail === 0 ? "\nPASS 密码门用例全部通过" : `\nFAIL ${fail} 项未通过`);
 process.exit(fail === 0 ? 0 : 1);

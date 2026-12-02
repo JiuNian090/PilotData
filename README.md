@@ -144,7 +144,7 @@ npx wrangler deploy
 
 项目是 **Pages**（Git 自动部署）而不是 Worker 时：同一份逻辑由 `functions/_middleware.js` 转发，密码在 Dashboard → Pages 项目 → Settings → Environment variables（Production，选 Encrypt）里加，加完必须 **Retry deployment** 才生效。两种类型的分步截图级说明见 `docs/部署-密码门.md`。
 
-行为：未登录时所有路径（包括 `/assets/clauses-lite.js`）返回 401 登录页，连条款原文都取不到；登录后发 12 小时的 `HttpOnly; Secure; SameSite=Lax` cookie（HMAC 签名，不含明文密码）；改密码后旧 cookie 全部失效；访问 `/?logout=1` 可主动退出；被 401 过之后 Service Worker 会清缓存，避免断网时翻出旧外壳。
+行为：未登录时所有路径（包括 `/assets/clauses-lite.js`）返回 401 登录页，连条款原文都取不到；登录后发 **7 天**的 `HttpOnly; Secure; SameSite=Lax` cookie（时间戳 + HMAC，不含明文密码；每次打开自动续期，超过 7 天没打开才需要重输）；改密码后旧 cookie 全部失效；访问 `/?logout=1` 可主动退出；被 401 过之后 Service Worker 会清缓存，避免断网时翻出旧外壳。
 
 `sync_check.js` 会检查 `run_worker_first: true`、`ASSETS` 绑定、以及代码里有没有写死密码；`node tools\gate_test.mjs` 有 10 组用例。细节见 `docs/部署-密码门.md`。
 
@@ -185,5 +185,6 @@ npx wrangler deploy
 | `docs/kb/README.md` | 手册知识库：抽取原理、文件说明、查询方式、重生成步骤 |
 | `docs/kb/rules-train.md` / `rules-qual.md` | 267 条规则表（训练章 166 / 资格章 101）与存疑清单 |
 | `docs/kb/rules-v2.json` | 规则库机器可读版（规则代码与说明页的数据源） |
+
 
 

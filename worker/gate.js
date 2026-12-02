@@ -13,8 +13,9 @@
  */
 
 const COOKIE = "szx_gate";
-const COOKIE_MAX_AGE = 60 * 60 * 12; // 12 小时
-const SCOPE = "szx-gate-v1";         // 改这个字符串 = 让所有已发出去的 cookie 立刻失效
+const COOKIE_MAX_AGE = 60 * 60 * 24 * 7; // 7 天：按"最近一次打开"滚动续期
+const RENEW_AFTER = 60 * 60 * 6;         // 6 小时内的重复请求不再重发 cookie，避免每次加载都写
+const SCOPE = "szx-gate-v1";             // 改这个字符串 = 让所有已发出去的 cookie 立刻失效
 
 export default {
   async fetch(request, env) {
@@ -46,12 +47,12 @@ export default {
         given = "";
       }
       if (await sameSecret(given, expected)) {
-        const token = await sign(expected);
+        const token = await signToken(expected, nowSec());
         return new Response(null, {
           status: 303,
           headers: {
             Location: "/",
-            "Set-Cookie": `${COOKIE}=${token}; Path=/; Max-Age=${COOKIE_MAX_AGE}; HttpOnly; Secure; SameSite=Lax`,
+            "Set-Cookie": cookieHeader(token, COOKIE_MAX_AGE),
             "Cache-Control": "no-store",
           },
         });
@@ -60,10 +61,16 @@ export default {
       return loginPage("密码不对。注意区分大小写，也不要带多余空格。", 401);
     }
 
-    // 已登录：放行
+    // 已登录：放行；cookie 超过 6 小时就顺手续期，实现"7 天按最近一次打开滚动"
     const token = readCookie(request.headers.get("Cookie"), COOKIE);
-    if (token && (await sameSecret(token, await sign(expected)))) {
-      return env.ASSETS.fetch(request);
+    const hit = token ? await verifyToken(token, expected) : null;
+    if (hit) {
+      const res = await env.ASSETS.fetch(request);
+      if (hit.age <= RENEW_AFTER) return res;
+      const fresh = await signToken(expected, nowSec());
+      const headers = new Headers(res.headers);
+      headers.append("Set-Cookie", cookieHeader(fresh, COOKIE_MAX_AGE));
+      return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
     }
 
     // 未登录：一律给登录页（不泄露任何资源）
@@ -73,7 +80,38 @@ export default {
 
 /* ---------------- 工具 ---------------- */
 
-async function sign(password) {
+function nowSec() {
+  return Math.floor(Date.now() / 1000);
+}
+
+function cookieHeader(token, maxAge) {
+  return `${COOKIE}=${token}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
+}
+
+/**
+ * 令牌 = 签发时间戳 + HMAC(密码, SCOPE|时间戳)
+ * 带上时间戳才能算"距上次打开多久"：7 天内有效，超过就要求重输；
+ * 每次有效期过半（6 小时）再访问时换发新令牌，把 7 天重新开始算。
+ */
+export async function signToken(password, ts) {
+  return ts + "." + (await sign(password, ts));
+}
+
+async function verifyToken(token, password) {
+  const dot = token.indexOf(".");
+  if (dot <= 0) return null;
+  const raw = token.slice(0, dot);
+  if (!/^\d{10}$/.test(raw)) return null;
+  const ts = Number(raw);
+  const sig = token.slice(dot + 1);
+  if (!(await sameSecret(sig, await sign(password, ts)))) return null;
+  const age = nowSec() - ts;
+  if (age < -60) return null;              // 未来时间戳（时钟被改）不认
+  if (age > COOKIE_MAX_AGE) return null;   // 超过 7 天没打开
+  return { ts, age };
+}
+
+async function sign(password, ts) {
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey(
     "raw",
@@ -82,7 +120,7 @@ async function sign(password) {
     false,
     ["sign"],
   );
-  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(SCOPE));
+  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(SCOPE + "|" + ts));
   return b64url(new Uint8Array(sig));
 }
 
@@ -156,7 +194,7 @@ function loginPage(message, status) {
       <input id="p" name="p" type="password" autocomplete="current-password" autofocus required>
       <button type="submit">进入</button>
     </form>
-    <p class="foot">本站不含人员数据，数据只在你本机浏览器里。若需长期访问权限，请向管理员申请。</p>
+    <p class="foot">登录后 7 天内免输密码（按最近一次打开滚动续期）；本站不含人员数据，数据只在你本机浏览器里。</p>
   </div>
 </body></html>`;
   return new Response(html, {
