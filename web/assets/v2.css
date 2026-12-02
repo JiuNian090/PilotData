@@ -236,7 +236,7 @@ body.tv .filters,body.tv .fchip,body.tv .filters input,body.tv .filters select{b
 .tbl.matrix th.mname{background:var(--navy-50);z-index:4}
 .tbl.matrix tr:hover td.mname{background:var(--navy-50)}
 .qc{display:inline-block;width:18px;line-height:18px;text-align:center;border-radius:5px;font-size:11px;font-weight:700}
-.qc.on{background:var(--navy-700);color:#fff}
+.qc.on{background:var(--green);color:#fff}
 .qc.off{background:var(--red-bg);color:var(--red);border:1px solid var(--red-line)}
 .qc.na{background:var(--gray-bg);color:var(--gray);border:1px solid var(--gray-line)}
 .qc.unk{background:#fff;color:#B4BDC9;border:1px dashed #CCD5E1}
@@ -513,3 +513,4 @@ body.tv .filters,body.tv .fchip,body.tv .filters input,body.tv .filters select{b
 .tbl.kt .tprog{gap:6px}
 .tbl.kt .tprog .tr{flex:0 0 34px}
 .tbl.kt .tprog span{width:auto;min-width:56px;font-size:10.5px;text-align:left}
+
