@@ -178,12 +178,28 @@
 
   function footInfo() {
     const D = root.DATA || {};
-    const src = srcInfo();
+    const meta = D.meta || {};
     const srcTxt = D.people && D.people.length ? srcName() : "—";
-    const up = (D.meta && D.meta.updatedAt) || "—";
+    /* “数据更新”= 数据源里最新的“最后修改/更新时间”（名册 + 其它工作表）。
+       引擎的 meta 已按同一规则算好；静态 data.js 若带 raw，再按页面内数据即时算一次，取较新的。 */
+    let upd = { at: meta.updatedAt || "", by: meta.updatedBy || "", src: meta.updatedSource || "" };
+    try {
+      const lu = root.SZEngine && root.SZEngine.latestUpdate;
+      if (lu && D.people && D.people.length) {
+        const cur = lu(D.people, D.raw || {});
+        if (cur && cur.at && (!upd.at || cur.at > upd.at)) {
+          upd = { at: cur.at, by: cur.by || upd.by, src: cur.src || upd.src };
+        }
+      }
+    } catch (e) { /* 数据不完整时退回 meta */ }
+    const upRaw = upd.at || "—";
+    /* 只有日期没有时分时，不显示 00:00；鼠标悬停看完整时间、更新人与来源 */
+    const up = / 00:00$/.test(upRaw) ? upRaw.slice(0, 10) : upRaw;
+    const tip = [upRaw, upd.by ? "更新人 " + upd.by : "", upd.src ? "来源 " + upd.src : ""]
+      .filter(Boolean).join(" · ");
     return '<div class="fi">' +
       '<span class="fl">数据源</span><span class="fv" title="' + U.esc(srcTxt) + '">' + U.esc(srcTxt) + "</span>" +
-      '<span class="fl">数据更新</span><span class="fv">' + U.esc(up) + "</span>" +
+      '<span class="fl">数据更新</span><span class="fv" title="' + U.esc(tip) + '">' + U.esc(up) + "</span>" +
       '<span class="fl">在册</span><span class="fv">' + ((D.people || []).length) + " 人</span>" +
       "</div>";
   }

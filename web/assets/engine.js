@@ -5,6 +5,52 @@
 (function (root) {
 "use strict";
 
+/* 数据源里“最后一次更新时间”的识别：名册的更新时间 + 各工作表的最后修改/更新时间。
+   页面底部“数据更新”取其中最新的一条，页面内与 Node 构建共用同一套规则。 */
+const UPD_TIME_COL = /^(最后|最近)?(修改|更新)(时间|日期)$|^(填表|填报|填写|上报)时间$/;
+const UPD_BY_COL = /^(最后)?(修改|更新)人$|^填表人$|^上报人$/;
+function updTime(v){
+  if(v===null||v===undefined||v==='') return null;
+  if(typeof v==='string'){
+    const m=v.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/);
+    if(m){ const z=x=>String(x).padStart(2,'0');
+      return m[1]+'-'+z(m[2])+'-'+z(m[3])+' '+(m[4]?z(m[4])+':'+m[5]:'00:00'); }
+  }
+  const n=Number(v);
+  if(isFinite(n) && n>20000){
+    const days=Math.floor(n), mins=Math.round((n-days)*1440);
+    const dt=new Date(Date.UTC(1899,11,30)+days*86400000);
+    const z=x=>String(x).padStart(2,'0');
+    return dt.getUTCFullYear()+'-'+z(dt.getUTCMonth()+1)+'-'+z(dt.getUTCDate())+' '+z(Math.floor(mins/60))+':'+z(mins%60);
+  }
+  return null;
+}
+function latestUpdate(people, raw){
+  let best={at:null,by:'',src:''};
+  const note=(at,by,src)=>{ if(at && (!best.at || at>best.at)) best={at,by:by||'',src:src||''}; };
+  (people||[]).forEach(p=>note(p.modifiedAt, p.modifiedBy, '名册'));
+  for(const name in (raw||{})){
+    const sh=raw[name]; if(!sh) continue;
+    let cols, body;
+    if(Array.isArray(sh)){ if(sh.length<2) continue; cols=sh[0]||[]; body=sh.slice(1); }
+    else { cols=sh.cols||(sh.rows&&sh.rows[0])||[]; body=sh.rows||[]; }
+    if(!Array.isArray(cols)||!body.length) continue;
+    const head=cols.map(x=>String(x===null||x===undefined?'':x).trim());
+    const times=[], bys=[];
+    head.forEach((h,i)=>{ if(UPD_TIME_COL.test(h)) times.push(i); if(UPD_BY_COL.test(h)) bys.push(i); });
+    if(!times.length) continue;
+    body.forEach(r=>{
+      if(!r) return;
+      let at=null, by='';
+      times.forEach(i=>{ const t=updTime(r[i]); if(t && (!at || t>at)) at=t; });
+      if(!at) return;
+      for(const j of bys){ const v=r[j]; if(v!==null&&v!==undefined&&String(v).trim()){ by=String(v).trim(); break; } }
+      note(at,by,name);
+    });
+  }
+  return best;
+}
+
 function computeEngine(data) {
 
 /* ---------- 基础工具 ---------- */
@@ -151,7 +197,9 @@ for(const r of base){
   const ageBroken = !birth && ageRaw !== '' && !(Number(ageRaw) > 15 && Number(ageRaw) < 70);
   const enLevel=String(r['英语等级']||'').replace('ICAO','').trim();
   const modBy = String(r['填表人']||r['修改人']||r['最后修改人']||'').trim();
-  const modAt = toDateTime(r['填表时间']||r['修改时间']||r['更新时间']||'');
+  /* 同时出现多个时间列时取最新的那个（不能按列顺序取第一个非空） */
+  const modAt = ['填表时间','修改时间','更新时间','最后修改时间']
+    .map(k=>toDateTime(r[k])).filter(Boolean).sort().pop() || null;
   const enExp=toDate(r['英语到期日期']);
 
   // 阶段生效日
@@ -541,11 +589,15 @@ const out={
     const now=new Date(); const z=x=>String(x).padStart(2,"0");
     const builtAt=now.getFullYear()+"-"+z(now.getMonth()+1)+"-"+z(now.getDate())+" "+z(now.getHours())+":"+z(now.getMinutes());
     const stamped=people.filter(x=>x.modifiedAt).sort((a,b)=> a.modifiedAt<b.modifiedAt?1:-1);
-    const latest=stamped[0];
     const contributors=new Set(stamped.map(x=>x.modifiedBy).filter(Boolean));
+    /* “数据更新”取数据源里所有“最后修改/更新时间”中最新的那一条：
+       名册里的更新时间，加上其它工作表里的最后修改时间/更新时间/填表时间，
+       谁最新用谁（同一行有多个时间列时取该行较新的值）。 */
+    const upd=latestUpdate(people, data);
     return { today:TODAY.toISOString().slice(0,10), total:people.length, builtAt,
-      updatedAt: latest? latest.modifiedAt : builtAt,
-      updatedBy: latest? (latest.modifiedBy||"未记录") : "脚本",
+      updatedAt: upd.at || builtAt,
+      updatedBy: upd.at ? (upd.by || "未记录") : "脚本",
+      updatedSource: upd.at ? upd.src : "",
       updatedCount: contributors.size,
       updatedPeople: stamped.length,
       source:"填表人" };
@@ -557,9 +609,9 @@ const out={
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { computeEngine: computeEngine };
+  module.exports = { computeEngine: computeEngine, latestUpdate: latestUpdate };
 }
 if (typeof window !== "undefined") {
-  window.SZEngine = { computeEngine: computeEngine };
+  window.SZEngine = { computeEngine: computeEngine, latestUpdate: latestUpdate };
 }
 })(typeof globalThis !== "undefined" ? globalThis : this);
