@@ -28,7 +28,7 @@ const env = (password) => ({ SITE_PASSWORD: password, ASSETS });
 const req = (path, init) => new Request("https://x.test" + path, init);
 
 async function login(password) {
-  const body = new URLSearchParams({ p: password });
+  const body = new URLSearchParams({ password });
   return worker.fetch(
     req("/__gate", {
       method: "POST",
@@ -119,12 +119,41 @@ async function login(password) {
 /* 10. 密码里的特殊字符不影响签名 */
 {
   const special = "吴_成@2026 #!%";
-  const body = new URLSearchParams({ p: special });
+  const body = new URLSearchParams({ password: special });
   const r = await worker.fetch(
     req("/__gate", { method: "POST", body, headers: { "Content-Type": "application/x-www-form-urlencoded" } }),
     env(special),
   );
   ok(r.status === 303, "含中文与符号的密码可正常登录");
+}
+
+/* 10b. 回归：必须用登录页里真实出现的字段名提交密码
+ *      （曾因页面 name="password" 而代码只读 form.get("p")，导致密码永远判错） */
+{
+  const page = await worker.fetch(req("/"), env("S3cret-123"));
+  const html = await page.text();
+  const m = html.match(/<input[^>]*name="([^"]+)"/);
+  const field = m ? m[1] : "";
+  ok(field === "password", "登录页表单字段名是 password");
+  const r = await worker.fetch(
+    req("/__gate", {
+      method: "POST",
+      body: new URLSearchParams({ [field]: "S3cret-123" }),
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    }),
+    env("S3cret-123"),
+  );
+  ok(r.status === 303 && r.headers.get("set-cookie"), "按登录页真实字段名提交正确密码 → 303 + cookie");
+
+  const legacy = await worker.fetch(
+    req("/__gate", {
+      method: "POST",
+      body: new URLSearchParams({ p: "S3cret-123" }),
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    }),
+    env("S3cret-123"),
+  );
+  ok(legacy.status === 303, "老字段名 p 仍可用（兼容脚本调用）");
 }
 
 /* 11. 7 天滚动有效期：按"最近一次打开"续期，每天打开就不用重输 */

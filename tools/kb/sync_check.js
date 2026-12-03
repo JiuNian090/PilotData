@@ -98,6 +98,14 @@ if (fs.existsSync(gatePath)) {
   ok(!/SITE_PASSWORD\s*=\s*["'][^"']+["']/.test(gate), "worker/gate.js 里不能写死密码，密码只能来自环境变量 SITE_PASSWORD");
   ok(/env\.SITE_PASSWORD/.test(gate), "worker/gate.js 应读取 env.SITE_PASSWORD");
 
+  // 登录表单字段名 ↔ 服务端读取的字段名必须对得上
+  // （曾因页面 name="password" 而代码只读 form.get("p")，密码永远判错）
+  const formNames = [...gate.matchAll(/<input[^>]*name="([^"]+)"/g)].map((m) => m[1]);
+  const readNames = [...gate.matchAll(/form\.get\("([^"]+)"\)/g)].map((m) => m[1]);
+  ok(formNames.length > 0, "worker/gate.js 登录页应有带 name 的 input");
+  const unread = formNames.filter((n) => !readNames.includes(n));
+  ok(unread.length === 0, "登录页表单字段名必须有对应的 form.get(...) 读取，漏读：" + (unread.join(",") || "无"));
+
   // Pages 版适配器（若存在）：必须把 ctx.env 透传给同一份逻辑
   const mw = path.join(ROOT, "functions", "_middleware.js");
   if (fs.existsSync(mw)) {

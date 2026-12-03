@@ -42,7 +42,10 @@ export default {
       let given = "";
       try {
         const form = await request.formData();
-        given = String(form.get("p") || "");
+        // 登录页的 input 是 name="password"；p 是早期/脚本用的短名，保留兼容。
+        // 注意：这两个名字必须与 loginPage() 里的 input name 保持一致，
+        // 曾因为只读 "p" 而表单提交 "password"，导致密码永远判错。
+        given = String(form.get("password") ?? form.get("p") ?? "");
       } catch {
         given = "";
       }
