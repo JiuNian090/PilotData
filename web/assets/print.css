@@ -63,4 +63,12 @@
   .mini, .empty, .hint { font-size: 8.5px !important; }
 
   a { color: #111 !important; text-decoration: none !important; }
+
+  /* 人员详情页打印：去标签页与操作按钮，正文铺满 */
+  .dtabs { display: none !important; }
+  .dcard { border: 0 !important; box-shadow: none !important; padding: 0 !important; border-radius: 0 !important; }
+  .dgrid { grid-template-columns: 1fr !important; }
+  .drail { display: none !important; }
+  .detail { gap: 8px !important; }
+  .dbar { border: 0 !important; box-shadow: none !important; padding: 0 !important; }
 }

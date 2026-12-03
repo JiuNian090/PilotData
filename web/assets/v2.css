@@ -810,3 +810,57 @@ body.drawer-open .drawer .body{overscroll-behavior:contain}
 
 .thint{display:flex;justify-content:flex-end;padding:6px 14px 10px;font-size:11.5px;color:var(--muted);cursor:pointer;user-select:none}
 @media print{ .thint{display:none !important} }
+
+/* ---------------- 人员详情页（OA / 云枢式：标题栏 + 标签页 + 字段表单 + 右侧状态栏） ---------------- */
+.detail{display:flex;flex-direction:column;gap:14px}
+.detail .dbar{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:13px 18px;box-shadow:0 1px 2px rgba(16,36,64,.05)}
+.detail .dbar .dt{flex:1;min-width:0}
+.detail .dbar h2{font-size:20px;font-weight:800;color:var(--navy-950);letter-spacing:.3px}
+.detail .dmeta{font-size:12.5px;color:var(--muted);margin-top:5px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.detail .dback{padding:7px 12px}
+.detail .dgrid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
+.detail .dmain{min-width:0;display:flex;flex-direction:column}
+.detail .dtabs{display:flex;gap:4px;padding:6px 8px;background:#fff;border:1px solid var(--line);border-radius:12px 12px 0 0;overflow-x:auto;scrollbar-width:thin}
+.detail .dtab{border:none;background:transparent;padding:9px 14px;font-size:13px;color:#5b6b7c;border-radius:8px;cursor:pointer;font-weight:600;white-space:nowrap;font-family:inherit}
+.detail .dtab:hover{background:#f2f6fb}
+.detail .dtab.on{background:#eef4ff;color:var(--navy-900);font-weight:800}
+.detail .dtab .tn{font-style:normal;margin-left:6px;background:var(--red);color:#fff;font-size:10.5px;padding:1px 6px;border-radius:99px}
+.detail .dcard{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 2px rgba(16,36,64,.05);padding:16px 18px}
+.detail .dbody{border-top-left-radius:0;border-top-right-radius:0;border-top:none;min-height:420px}
+.detail .dsub{font-size:12px;color:#5b6b7c;font-weight:700;margin:16px 0 10px;padding-left:9px;position:relative}
+.detail .dsub:first-child{margin-top:0}
+.detail .dsub:before{content:"";position:absolute;left:0;top:2px;bottom:2px;width:3px;border-radius:2px;background:var(--navy-400,#2f5d8f)}
+.detail .dform{display:grid;grid-template-columns:1fr 1fr;gap:2px 26px}
+.detail .dform.one{grid-template-columns:1fr}
+.detail .fitem{display:flex;gap:12px;align-items:baseline;font-size:13px;border-bottom:1px dashed #edf1f7;padding:8px 0}
+.detail .dl{width:84px;flex:none;color:var(--muted);font-size:12.5px}
+.detail .dv{color:var(--navy-950);font-weight:600;min-width:0}
+.detail .dv .mini{margin-left:2px}
+.detail .dtable{width:100%;border-collapse:collapse;font-size:13px;margin-top:4px}
+.detail .dtable th{background:#f6f8fb;color:#5b6b7c;font-weight:700;font-size:12px;text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.detail .dtable td{padding:10px;border-bottom:1px solid #eef2f7;vertical-align:middle}
+.detail .dtable tbody tr:hover td{background:#fafcff}
+.detail .alist{display:flex;flex-direction:column}
+.detail .ali{display:flex;gap:10px;padding:13px 2px;border-bottom:1px dashed #edf1f7}
+.detail .ali:last-child{border-bottom:none}
+.detail .ali .dot{width:9px;height:9px;border-radius:50%;flex:none;margin-top:5px}
+.detail .am{flex:1;min-width:0}
+.detail .at{font-size:13.5px;font-weight:700;color:var(--navy-950)}
+.detail .ae{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.6}
+.detail .aa{font-size:12px;color:#5b6b7c;margin-top:7px;background:#f7f9fc;border-left:3px solid var(--line);padding:6px 10px;border-radius:4px;line-height:1.65}
+.detail .adue{font-size:12px;font-weight:800;color:var(--muted);white-space:nowrap}
+.detail .adue.red{color:var(--red)}
+.detail .qgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.detail .qitem{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:#fbfcfe}
+.detail .qk{font-weight:700;font-size:13px;color:var(--navy-950)}
+.detail .dempty{padding:44px 10px;text-align:center;color:var(--muted);font-size:13px}
+.detail .drail{display:flex;flex-direction:column;gap:14px}
+.detail .drail .dcard{padding:14px 16px}
+.detail .drail .dsub{margin-top:0}
+@media (max-width:900px){
+  .detail .dgrid{grid-template-columns:1fr}
+  .detail .drail{order:2}
+  .detail .dform{grid-template-columns:1fr}
+  .detail .qgrid{grid-template-columns:1fr 1fr}
+  .detail .dbar{flex-wrap:wrap}
+}

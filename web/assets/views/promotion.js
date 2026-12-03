@@ -145,7 +145,7 @@
           '<td class="kt-dt">' + U.esc(fmtDate(u.lastCheck)) + "</td>" +
           '<td class="kt-dt">' + U.esc(sim || fld || "—") + "</td>" +
           '<td class="kt-rm">' + U.esc(u.remark || "—") + "</td>";
-      }, function (p) { personDrawer(p, alerts); });
+      }, function (p) { location.hash = "#/person/" + encodeURIComponent(p.id); });
   }
 
   /* ---------- 左座监控 ---------- */
@@ -190,11 +190,12 @@
           '<td class="kt-dt">' + U.esc(fmtDate(x.checkDate)) + "</td>" +
           '<td class="kt-st"><span class="chip ' + rcls + '">' + U.esc(res || "—") + "</span></td>" +
           '<td class="kt-rm">' + (function () { const df = String(x.defenseResult || "").trim(); return U.esc(df && df !== "无" ? "答辩 " + df : "—"); })() + "</td>";
-      }, function (p) { personDrawer(p, alerts); });
+      }, function (p) { location.hash = "#/person/" + encodeURIComponent(p.id); });
   }
 
   root.SZPromotion = { renderUpg: renderUpg, renderSeat: renderSeat };
 })(window);
+
 
 
 

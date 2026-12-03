@@ -253,7 +253,7 @@
           '<td class="n">' + (p.age ? p.age + (p.ageEst ? "*" : "") : '<span class="mini gray">—</span>') + "</td>" +
           '<td class="n">' + alertDot(list) + "</td>" +
           '<td class="dt" title="' + U.esc(short(p.modifiedAt)) + '">' + U.esc(short(p.modifiedAt).slice(5, 10)) + " " + stale + "</td>";
-        tr.onclick = function () { personDrawer(p, list); };
+        tr.onclick = function () { location.hash = "#/person/" + encodeURIComponent(p.id); };
         tb.appendChild(tr);
       });
       if (!rows.length) tb.innerHTML = '<tr><td colspan="' + COLS.length + '"><div class="empty">没有匹配的人员</div></td></tr>';
@@ -378,5 +378,6 @@
 
   root.SZRoster = { render: render };
 })(typeof globalThis !== "undefined" ? globalThis : this);
+
 
 

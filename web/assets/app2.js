@@ -29,7 +29,8 @@
     quals: ["资质矩阵", "九类运行资质 · 到期与缺口"],
     health: ["健康与体检", "月度 BMI · 血压 · 锻炼/饮酒/抽烟 · 与体检结论相关"],
     team: ["队伍与事务", "谈心 · 检查 · 整改 · 任务"],
-    data: ["数据与规则", "导入整份台账 · 查看校验报告 · 规则说明"]
+    data: ["数据与规则", "导入整份台账 · 查看校验报告 · 规则说明"],
+    person: ["人员详情", "阶段 · 硬性项 · 预警记录 · 晋升规则"]
   };
   const P5 = {
     people: ["人员名册", "全员 360 卡片：阶段、总经历、英语、资质、当前卡点、最近变动；支持姓名/员工号/班组/阶段筛选，点开看个人时间线。", (D) => D.people.length + " 人在册"],
@@ -423,12 +424,16 @@
   /* ---------------- 路由 ---------------- */
   function route() {
     if (!root.DATA || !root.DATA.people) return; // 交给 boot.js 的引导页
-    const key = (location.hash || "#/overview").replace(/^#\/?/, "").split("?")[0] || "overview";
+    const full = (location.hash || "#/overview").replace(/^#\/?/, "");
+    const key = full.split("?")[0] || "overview";
+    const pm = key.match(/^person\/(.+)$/);
+    const isPerson = !!pm;
+    if (!isPerson) root.__backHash = location.hash || "#/overview";
     const app = document.getElementById("app");
     app.innerHTML = "";
-    const sideEl = side(key);
+    const sideEl = side(isPerson ? "person" : key);
     const main = U.el("main", "main");
-    main.appendChild(topbar(key));
+    main.appendChild(topbar(isPerson ? "person" : key));
     const wrap = U.el("div", "wrap");
     main.appendChild(wrap);
 
@@ -438,6 +443,18 @@
       '<div class="ph-s"></div>' +
       '<div class="ph-sign">审核签字：____________________　　日期：____________________</div>';
     wrap.appendChild(ph);
+
+    if (isPerson) {
+      let id = pm[1], tab = "";
+      try { id = decodeURIComponent(id); } catch (e) { /* 保持原样 */ }
+      tab = (U.qs() || {}).tab || "overview";
+      wrap.insertAdjacentHTML("beforeend", root.SZPerson.render(id, tab));
+      U.adaptTables(wrap);
+      app.appendChild(sideEl);
+      app.appendChild(main);
+      document.title = "人员详情 · 飞行技术台账";
+      return;
+    }
 
     const C = (k) => ({ render: (w) => root.SZChannel.render(w, { D: root.DATA, alerts: state.alerts }, k) });
     const view = {
@@ -548,6 +565,7 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })(typeof globalThis !== "undefined" ? globalThis : this);
+
 
 
 

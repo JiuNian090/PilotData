@@ -164,6 +164,38 @@ await guard("PRINT", async () => {
   await page.cdp("Emulation.setEmulatedMedia", { media: "screen" });
 });
 
+/* 人员详情页（OA / 云枢式）：标题栏、标签页、字段表单、右侧状态栏、打印 */
+await guard("DETAIL", async () => {
+  await open("#/person/303776");
+  const r = await page.evaluate(() => {
+    const s = document.querySelector(".detail");
+    const tabs = [...document.querySelectorAll(".dtab")].map((x) => x.textContent.trim());
+    return {
+      hash: location.hash,
+      has: !!s,
+      h2: s && s.querySelector("h2").textContent,
+      tabs,
+      fields: s ? s.querySelectorAll(".fitem").length : 0,
+      rail: s ? s.querySelectorAll(".drail .fitem").length : 0,
+      overX: document.documentElement.scrollWidth - innerWidth
+    };
+  });
+  await page.evaluate(() => { const b = [...document.querySelectorAll(".dtab")].filter((x) => /硬性项/.test(x.textContent))[0]; if (b) b.click(); });
+  await page.waitForTimeout(600);
+  r.items = await page.evaluate(() => ({ hash: location.hash, rows: document.querySelectorAll(".dtable tbody tr").length }));
+  await page.evaluate(() => { const b = [...document.querySelectorAll(".dtab")].filter((x) => /晋升规则/.test(x.textContent))[0]; if (b) b.click(); });
+  await page.waitForTimeout(600);
+  r.rules = await page.evaluate(() => ({ next: (document.querySelector(".nextstage b") || {}).textContent, conds: document.querySelectorAll(".ruleconds li").length }));
+  await page.cdp("Emulation.setEmulatedMedia", { media: "print" });
+  r.print = await page.evaluate(() => ({
+    tabs: getComputedStyle(document.querySelector(".dtabs")).display,
+    rail: getComputedStyle(document.querySelector(".drail")).display
+  }));
+  await page.cdp("Emulation.setEmulatedMedia", { media: "screen" });
+  await shot("/p6-11-detail.png");
+  out("DETAIL", r);
+});
+
 /* 手机卡片流 + 矩阵保留表格 */
 await guard("MOBILE", async () => {
   await page.cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
@@ -183,10 +215,16 @@ await guard("MOBILE", async () => {
   })));
   await shot("/p6-8-mobile.png");
   await page.evaluate(() => { const c = document.querySelector(".mcard"); if (c) c.click(); });
+  await page.waitForTimeout(600);
+  out("MOBILE_DETAIL", await page.evaluate(() => ({
+    hash: location.hash,
+    title: (document.querySelector(".detail h2") || {}).textContent,
+    tabs: document.querySelectorAll(".dtab").length,
+    overX: document.documentElement.scrollWidth - innerWidth
+  })));
+  await shot("/p6-9-mobile-detail.png");
+  await page.evaluate(() => { const b = document.querySelector(".dback"); if (b) b.click(); });
   await page.waitForTimeout(500);
-  out("MOBILE_DRAWER", { title: await page.evaluate(() => (document.querySelector("#dwTitle") || {}).textContent) });
-  await shot("/p6-9-mobile-drawer.png");
-  await page.evaluate(() => { const x = document.querySelector("#dwX"); if (x) x.click(); });
   await open("#/quals");
   out("MOBILE_MATRIX", await page.evaluate(() => ({
     w: document.documentElement.clientWidth,

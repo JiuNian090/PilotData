@@ -482,7 +482,7 @@
         '<div style="flex:1;min-width:0"><div class="tt">' + U.esc(p.name) + ' <span class="mini gray">' + U.esc(p.stageLabel) + "</span></div>" +
         '<div class="dd">' + U.esc(p.pipe.ctlName || "") + "</div></div>" +
         '<span class="chip ' + cls + '">' + (left < 0 ? "逾期 " + (-left) : "剩 " + left) + " 天</span>";
-      row.onclick = function () { drawer(p, alerts.filter(function (a) { return a.pid === p.id; })); };
+      row.onclick = function () { location.hash = "#/person/" + encodeURIComponent(p.id); };
       b.appendChild(row);
     });
     c.appendChild(b);
@@ -507,7 +507,7 @@
         (u.times === null || u.times === undefined ? "—" : u.times + " / 3") + "</td><td>" + (u.lastCheck ? U.esc(u.lastCheck) : "—") + "</td><td>" +
         (u.remark ? U.esc(u.remark) : "") + "</td>";
       tr.style.cursor = "pointer";
-      tr.onclick = function () { drawer(p, []); };
+      tr.onclick = function () { location.hash = "#/person/" + encodeURIComponent(p.id); };
       tbody.appendChild(tr);
     });
     tb.appendChild(tbody);
@@ -534,7 +534,7 @@
         '<span class="chip navy">' + U.esc(t.level || "—") + "</span></td><td>" +
         (t.students && t.students.length ? U.esc(t.students.join("、")) : "—") + "</td><td>" + U.esc(t.source || "—") + "</td>";
       tr.style.cursor = "pointer";
-      tr.onclick = function () { drawer(p, []); };
+      tr.onclick = function () { location.hash = "#/person/" + encodeURIComponent(p.id); };
       tbody.appendChild(tr);
     });
     tb.appendChild(tbody);
@@ -546,6 +546,7 @@
 
   root.SZChannel = { render: render, CH: CH, RULES: RULES, rulesOf: rulesOf };
 })(typeof globalThis !== "undefined" ? globalThis : this);
+
 
 
 
