@@ -103,6 +103,8 @@
 
   /* ---------- 抽屉 ---------- */
   let mask = null, drw = null, lockY = 0;
+  let lastShown = null;   // 当前抽屉内容
+  const backStack = [];   // 二级抽屉（如规则依据）的返回栈
   function blockWheel(e) {
     if (e.target && e.target.closest && e.target.closest(".drawer")) return;
     if (e.cancelable) e.preventDefault();
@@ -134,15 +136,25 @@
     mask = el("div", "mask");
     mask.onclick = closeDrawer;
     drw = el("aside", "drawer");
-    drw.innerHTML = '<header><div><h3 id="dwTitle">—</h3><div class="dd" id="dwSub" style="font-size:12px;color:var(--muted)"></div></div>' +
+    drw.innerHTML = '<header><button class="bk" id="dwBack" aria-label="返回上一级" style="display:none">‹</button><div style="flex:1;min-width:0"><h3 id="dwTitle">—</h3><div class="dd" id="dwSub" style="font-size:12px;color:var(--muted)"></div></div>' +
       '<button class="x" id="dwX" aria-label="关闭">×</button></header><div class="body" id="dwBody"></div>';
     document.body.appendChild(mask);
     document.body.appendChild(drw);
     $("#dwX").onclick = closeDrawer;
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
   }
-  function openDrawer(o) {
+  function openDrawer(o, isBack) {
     ensureDrawer();
+    if (!isBack && drw.classList.contains("on") && lastShown) backStack.push(lastShown);
+    lastShown = o;
+    const bk = $("#dwBack");
+    if (backStack.length) {
+      bk.style.display = "";
+      bk.onclick = function () { const prev = backStack.pop(); openDrawer(prev, true); };
+    } else {
+      bk.style.display = "none";
+      bk.onclick = null;
+    }
     $("#dwTitle").textContent = o.title || "—";
     $("#dwSub").innerHTML = o.sub || "";
     const b = $("#dwBody");
@@ -168,6 +180,7 @@
   }
   function closeDrawer() {
     if (!drw) return;
+    backStack.length = 0; lastShown = null;
     drw.classList.remove("on");
     mask.classList.remove("on");
     unlockScroll();
@@ -354,3 +367,4 @@
     qs, hashFor, syncHash, on, isNarrow, printPage
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);
+

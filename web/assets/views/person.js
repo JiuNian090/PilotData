@@ -58,6 +58,40 @@
     return html.join("");
   }
 
+  function trimQuote(t) {
+    const s = String(t || "");
+    return s.length > 760 ? s.slice(0, 760) + "……（完整原文见手册对应页）" : s;
+  }
+
+  /* 硬性项 → 规则依据抽屉：要求 / 现状 / 判定 / 本阶段规则 / 手册条款原文 */
+  function itemDrawer(p, i) {
+    if (!i) return;
+    const R = ((root.SZChannel && root.SZChannel.RULES) || {})[p.stage] || {};
+    const num = String(R.clause || "").match(/^\d+(?:\.\d+)*/);
+    const key = num ? num[0] : "";
+    const ct = key ? (root.SZClauseText || {})[key] : null;
+    const met = i.met === true;
+    const unk = i.met !== true && i.met !== false;
+    const need = (i.need === null || i.need === undefined) ? "—" : i.need + " " + (i.unit || "");
+    const cur = (i.cur === null || i.cur === undefined) ? "—" : i.cur + " " + (i.unit || "");
+    const tag = met ? '<span class="tag green">已满足</span>' : unk ? '<span class="tag gray">待判定</span>' : '<span class="tag red">未满足</span>';
+    const secs = [
+      {
+        h: "要求与现状",
+        html: '<div class="detail" style="display:block"><div class="dform one" style="gap:0">' +
+          '<div class="fitem"><span class="dl">要求</span><span class="dv">' + esc(need) + "</span></div>" +
+          '<div class="fitem"><span class="dl">现状</span><span class="dv">' + esc(cur) + "</span></div>" +
+          '<div class="fitem"><span class="dl">判定</span><span class="dv">' + tag + "</span></div>" +
+          "</div></div>"
+      },
+      { h: "本阶段规则", text: (p.stageLabel || "本阶段") + (R.text ? "：" + R.text : "：数据源未单列该阶段规则说明。") },
+      ct ? { h: "手册依据（" + key + "）", quote: trimQuote(ct.t), page: ct.p }
+        : { h: "手册依据", text: key ? "条款库未收录第 " + key + " 条正文，请查《飞行技术管理手册》R08-28 对应章节。" : "该阶段未标注条款号，请查《飞行技术管理手册》R08-28 对应章节。" },
+      { h: "下一步", text: met ? "该项已满足，无需处理。" : unk ? "数据源缺字段，先补录再判定。" : (i.note ? "按《" + (p.stageLabel || "") + "》口径补足：" + i.note : "按手册要求补足该项；具体处置以手册原文与分部要求为准。") }
+    ];
+    root.SZUI.openDrawer({ title: p.name + " · " + i.name, sub: esc(p.stageLabel) + " · 硬性项规则依据", sections: secs });
+  }
+
   function items(p) {
     const its = p.items || [];
     if (!its.length) return '<div class="dempty">数据源未单列本阶段硬性项，以训练记录为准。</div>';
@@ -67,9 +101,10 @@
       const st = met ? '<span class="tag green">已满足</span>' : unk ? '<span class="tag gray">待判定</span>' : '<span class="tag red">未满足</span>';
       const need = (i.need === null || i.need === undefined) ? "—" : i.need + " " + (i.unit || "");
       const cur = (i.cur === null || i.cur === undefined) ? "—" : i.cur + " " + (i.unit || "");
-      return "<tr><td>" + esc(i.name) + (i.note ? '<span class="mini gray">' + esc(i.note) + "</span>" : "") + "</td><td>" + esc(need) + "</td><td>" + esc(cur) + "</td><td>" + st + "</td></tr>";
+      return '<tr class="irow" data-idx="' + its.indexOf(i) + '"><td>' + esc(i.name) + (i.note ? '<span class="mini gray">' + esc(i.note) + "</span>" : "") + "</td><td>" + esc(need) + "</td><td>" + esc(cur) + "</td><td>" + st + "</td></tr>";
     });
-    return '<table class="dtable"><thead><tr><th>检查项</th><th>要求</th><th>现状</th><th>状态</th></tr></thead><tbody>' + rows.join("") + "</tbody></table>";
+    return '<table class="dtable"><thead><tr><th>检查项</th><th>要求</th><th>现状</th><th>状态</th></tr></thead><tbody>' + rows.join("") + "</tbody></table>" +
+      '<div class="note" style="margin-top:10px">点击任一项，可查看要求、现状与手册条款依据。</div>';
   }
 
   function alerts(p) {
@@ -168,10 +203,21 @@
           location.hash = "#/person/" + encodeURIComponent(p.id) + (k === "overview" ? "" : "?tab=" + k);
         };
       });
+
+      /* 硬性项：点行看规则依据 */
+      [].forEach.call(sec.querySelectorAll(".irow"), function (tr) {
+        tr.onclick = function () { itemDrawer(p, (p.items || [])[+tr.getAttribute("data-idx")]); };
+      });
+      /* 预警：点条目看规则原文（二级抽屉，有返回） */
+      const als = alertsOf(p);
+      [].forEach.call(sec.querySelectorAll(".ali"), function (n, idx) {
+        n.onclick = function () { root.SZUI.alertDrawer(als[idx]); };
+      });
     }, 0);
     return html;
   }
 
   root.SZPerson = { render: render };
 })(window);
+
 
