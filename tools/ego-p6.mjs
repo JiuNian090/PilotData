@@ -198,26 +198,42 @@ await guard("MOBILE", async () => {
   await page.cdp("Emulation.clearDeviceMetricsOverride");
 });
 
-/* 平板横屏：宽表在卡片内横滑，冻结首列，最右列可达，页面不横向溢出 */
+/* 平板横屏：1180 名册/矩阵压进一屏，表头照旧吸在顶栏下；
+   1024 宽表改为表体滚动，表头冻结在表体顶部，页面不横向溢出 */
 await guard("TABLET", async () => {
-  await page.cdp("Emulation.setDeviceMetricsOverride", { width: 1180, height: 820, deviceScaleFactor: 1, mobile: false });
   const res = [];
-  for (const v of ["#/people", "#/quals"]) {
-    await open(v);
-    await installErrors();
-    res.push(await page.evaluate((view) => {
-      const wr = document.querySelector(".tblwrap");
-      const t = wr.querySelector("table.tbl");
-      const r = { view, ow: getComputedStyle(wr).overflowX, scrollX: wr.classList.contains("scroll-x") };
-      r.hint = wr.nextElementSibling && wr.nextElementSibling.classList.contains("thint");
-      r.bodyOver = document.body.scrollWidth - document.documentElement.clientWidth;
-      wr.scrollLeft = wr.scrollWidth;
-      const last = [...t.querySelectorAll("thead th")].pop();
-      r.lastVisible = Math.round(last.getBoundingClientRect().right) <= Math.round(wr.getBoundingClientRect().right) + 2;
-      r.firstStuck = Math.round(t.querySelector("tbody td:first-child").getBoundingClientRect().left) - Math.round(wr.getBoundingClientRect().left) <= 2;
-      wr.scrollLeft = 0;
-      return r;
-    }, v));
+  for (const [w, h, tag] of [[1180, 820, "fit"], [1024, 768, "scroll"]]) {
+    await page.cdp("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+    for (const v of ["#/people", "#/quals"]) {
+      await open(v);
+      await installErrors();
+      res.push(await page.evaluate((args) => {
+        const [view, tag] = args;
+        const wr = document.querySelector(".tblwrap");
+        const th = document.querySelector(".tbl thead th");
+        const r = {
+          view, tag,
+          scrollX: wr.classList.contains("scroll-x"),
+          ow: getComputedStyle(wr).overflowX,
+          hint: !!(wr.nextElementSibling && wr.nextElementSibling.classList.contains("thint")),
+          bodyOver: document.body.scrollWidth - document.documentElement.clientWidth,
+          thPos: getComputedStyle(th).position
+        };
+        if (tag === "fit") {
+          window.scrollTo(0, 600);
+          r.topbarH = Math.round(document.querySelector(".topbar").getBoundingClientRect().height);
+          r.thTop = Math.round(th.getBoundingClientRect().top);
+          r.fitted = wr.scrollWidth <= wr.clientWidth + 2;
+          window.scrollTo(0, 0);
+        } else {
+          wr.scrollTop = 300;
+          r.thTop = Math.round(th.getBoundingClientRect().top);
+          r.wrapTop = Math.round(wr.getBoundingClientRect().top);
+          wr.scrollTop = 0;
+        }
+        return r;
+      }, [v, tag]));
+    }
   }
   out("TABLET", res);
   await page.cdp("Emulation.clearDeviceMetricsOverride");

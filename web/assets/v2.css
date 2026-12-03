@@ -263,9 +263,8 @@ h1,h2,h3,h4{margin:0;letter-spacing:-.01em}
 /* 屏外预警卡跳过渲染（Chromium 支持；其它内核忽略该属性，行为不变） */
 .ac{content-visibility:auto;contain-intrinsic-size:auto 96px}
 
-/* 手机端表格：不压缩列宽，改为横向滚动 */
+/* 手机端表格：不压缩列宽，溢出时由 ui.js 加 .scroll-x 横向滚动 */
 @media (max-width:820px){
-  .tblwrap{overflow-x:auto}
   .tblwrap .tbl{min-width:880px}
   .tblwrap .tbl td,.tblwrap .tbl th{white-space:nowrap}
   .tblwrap .tbl td.mname{white-space:nowrap}
@@ -618,7 +617,6 @@ h1,h2,h3,h4{margin:0;letter-spacing:-.01em}
 .tblwrap{max-height:none;overflow:visible}
 .tbl thead th{top:var(--top-h,0)}
 .stageblock .tbl thead th{top:var(--top-h,0)}
-@media (max-width:1100px){ .tblwrap{overflow-x:auto} }
 
 /* ================= 侧栏/抽屉底部：本次导入的基本信息 ================= */
 .foot .fi{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1px 8px;
@@ -705,18 +703,28 @@ h1,h2,h3,h4{margin:0;letter-spacing:-.01em}
   .mcard .mcl{flex-basis:68px}
 }
 
-/* ================= 平板（≤1280）：宽表卡片内横滑 =================
-   iPad 横屏约 1024~1194 CSS px，扣掉侧栏后正文只有 740~910，
-   名册 10 列 / 矩阵 13 列放不下。与其隐藏列或改卡片，不如：
-   ① 表格容器横向滑动 ② 冻结姓名列 ③ 右下角一行滑动提示。 */
+/* ================= 平板（≤1280）：表格压缩到一屏 + 按需横滑 =================
+   iPad 横屏约 1024~1194 CSS px，扣掉侧栏后正文只有 740~910。
+   思路：能压进一屏的（名册已固定列宽、矩阵固定列宽）就压低 min-width，
+   保持 overflow:visible，表头继续吸附页面（和电脑一致）；
+   实在压不下的（晋升通道等）才由 ui.js 打上 .scroll-x 变成横向滚动容器，
+   此时表头 top 归零，避免被 --top-h 顶到第二行。 */
 @media (max-width:1280px){
-  .tblwrap{overflow-x:auto;overflow-y:visible;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
-  .stageblock .tblwrap{overflow-x:auto}
+  .app{grid-template-columns:172px minmax(0,1fr)}
+  .wrap{padding:16px 12px 0}
   .tblwrap .tbl{font-size:12px}
   .tblwrap .tbl th{padding:6px 8px;font-size:11px}
   .tblwrap .tbl td{padding:6px 8px}
   .tblwrap .tbl td.nm,.tblwrap .tbl th.nm{min-width:92px}
+  .tbl.roster td>.chip{max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
 }
+
+/* 只有实际溢出时才变成滚动容器（ui.js 的 markScroll 加类）。
+   溢出的宽表给一个视口内的表体高度：表头 top:0 吸在表体顶部，
+   行在表体里滚，表头始终冻结（页面不再横向溢出，也不会把表头顶到第二行）。 */
+.tblwrap.scroll-x{overflow:auto;max-height:calc(100vh - var(--top-h,0px) - 96px);
+  overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.tblwrap.scroll-x .tbl thead th{top:0 !important}
 
 .tblwrap.scroll-x .tbl th:first-child,
 .tblwrap.scroll-x .tbl td:first-child{position:sticky;left:0;z-index:2;background:#fff}
@@ -726,6 +734,17 @@ h1,h2,h3,h4{margin:0;letter-spacing:-.01em}
 .tblwrap.scroll-x .tbl tr:hover td:first-child{background:var(--navy-50)}
 .tblwrap.scroll-x.scrolled .tbl th:first-child,
 .tblwrap.scroll-x.scrolled .tbl td:first-child{box-shadow:10px 0 12px -12px rgba(0,0,0,.45)}
+
+/* 平板下矩阵 13 列还要再收一点，给 1024 横屏留出空间 */
+@media (max-width:1280px){
+  .tbl.matrix2 th:nth-child(1),.tbl.matrix2 td:nth-child(1){width:132px}
+  .tbl.matrix2 th:nth-child(2),.tbl.matrix2 td:nth-child(2){width:96px}
+  .tbl.matrix2 .mx-q{padding:6px 1px}
+  .tbl.matrix2 .qc{width:18px;height:18px;line-height:16px;font-size:10px}
+}
+@media (max-width:900px){
+  .tbl.matrix2{min-width:760px}
+}
 
 .thint{display:flex;justify-content:flex-end;padding:6px 14px 10px;font-size:11.5px;color:var(--muted);cursor:pointer;user-select:none}
 @media print{ .thint{display:none !important} }
