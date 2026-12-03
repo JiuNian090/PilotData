@@ -192,6 +192,16 @@ await guard("DETAIL", async () => {
     rail: getComputedStyle(document.querySelector(".drail")).display
   }));
   await page.cdp("Emulation.setEmulatedMedia", { media: "screen" });
+  /* 抽屉与返回手势：打开预警抽屉 → history.back 应先关抽屉 */
+  await open("#/person/303776");
+  await page.evaluate(() => { const t = [...document.querySelectorAll(".dtab")].filter((x) => /预警/.test(x.textContent))[0]; if (t) t.click(); });
+  await page.waitForTimeout(500);
+  await page.evaluate(() => { const a = document.querySelector(".ali"); if (a) a.click(); });
+  await page.waitForTimeout(500);
+  r.drawerOpen = await page.evaluate(() => document.body.classList.contains("drawer-open"));
+  await page.evaluate(() => history.back());
+  await page.waitForTimeout(600);
+  r.afterBack = await page.evaluate(() => ({ open: document.body.classList.contains("drawer-open"), hash: location.hash }));
   await shot("/p6-11-detail.png");
   out("DETAIL", r);
 });
@@ -294,3 +304,4 @@ await guard("TIMING", async () => {
 
 out("ERRORS", await page.evaluate(() => window.__errs || []));
 await task.finish({ keep: [] });
+

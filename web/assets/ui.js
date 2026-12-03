@@ -134,23 +134,31 @@
   function ensureDrawer() {
     if (drw) return;
     mask = el("div", "mask");
-    mask.onclick = closeDrawer;
+    mask.onclick = function () { closeDrawer(); };
     drw = el("aside", "drawer");
     drw.innerHTML = '<header><button class="bk" id="dwBack" aria-label="返回上一级" style="display:none">‹</button><div style="flex:1;min-width:0"><h3 id="dwTitle">—</h3><div class="dd" id="dwSub" style="font-size:12px;color:var(--muted)"></div></div>' +
       '<button class="x" id="dwX" aria-label="关闭">×</button></header><div class="body" id="dwBody"></div>';
     document.body.appendChild(mask);
     document.body.appendChild(drw);
-    $("#dwX").onclick = closeDrawer;
+    $("#dwX").onclick = function () { closeDrawer(); };
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
   }
+  let histDepth = 0;      // 抽屉压入的历史层数，让手机返回手势先退抽屉
+  let closingAll = false;
   function openDrawer(o, isBack) {
     ensureDrawer();
     if (!isBack && drw.classList.contains("on") && lastShown) backStack.push(lastShown);
-    lastShown = o;
+    if (!isBack) lastShown = o;
+    if (!isBack) {
+      try { history.pushState({ __drawer: 1 }, ""); histDepth++; } catch (e) { /* 老内核忽略 */ }
+    }
     const bk = $("#dwBack");
     if (backStack.length) {
       bk.style.display = "";
-      bk.onclick = function () { const prev = backStack.pop(); openDrawer(prev, true); };
+      bk.onclick = function () {
+        if (histDepth > 0) { history.back(); return; }   // 让 popstate 统一处理层级
+        openDrawer(backStack.pop(), true);
+      };
     } else {
       bk.style.display = "none";
       bk.onclick = null;
@@ -176,15 +184,26 @@
     });
     mask.classList.add("on");
     drw.classList.add("on");
+    if (typeof o.onRender === "function") o.onRender(b);
     lockScroll();
   }
-  function closeDrawer() {
+  function closeDrawer(fromHistory) {
     if (!drw) return;
+    if (!fromHistory && histDepth > 0) { closingAll = true; history.go(-histDepth); return; }
+    closingAll = false; histDepth = 0;
     backStack.length = 0; lastShown = null;
     drw.classList.remove("on");
     mask.classList.remove("on");
     unlockScroll();
   }
+  /* 手机返回手势/返回键：有上一级抽屉就先退一级，否则关闭抽屉 */
+  window.addEventListener("popstate", function () {
+    if (closingAll) { closingAll = false; closeDrawer(true); return; }
+    if (!document.body.classList.contains("drawer-open")) { histDepth = 0; return; }
+    histDepth = Math.max(0, histDepth - 1);
+    if (backStack.length) openDrawer(backStack.pop(), true);
+    else closeDrawer(true);
+  });
 
   /* 硬性项行：左侧状态圆点 + 名称/要求 + 右侧现值，抽屉里统一用它 */
   function itemRow(i) {
@@ -367,4 +386,8 @@
     qs, hashFor, syncHash, on, isNarrow, printPage
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);
+
+
+
+
 

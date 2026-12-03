@@ -225,16 +225,21 @@
             '<div><div class="tt">' + U.esc(a.topic) + '</div><div class="dd">' + U.esc(a.evidence || "") + "</div></div></div>";
         }).join("") });
       }
-      U.openDrawer({ title: p.name + " · " + p.stageLabel, sub: U.esc(p.unit) + " 班组 · " + U.esc(p.id || ""), sections: secs });
-      const b = document.getElementById("dwBody");
-      [].slice.call(b.querySelectorAll(".li[data-rid]")).forEach(function (n) {
-        n.onclick = function () {
-          const a = list.filter(function (x) { return x.ruleId === n.getAttribute("data-rid"); })[0];
-          if (a) U.alertDrawer(a);
-        };
+      U.openDrawer({
+        title: p.name + " · " + p.stageLabel, sub: U.esc(p.unit) + " 班组 · " + U.esc(p.id || ""), sections: secs,
+        /* 返回时抽屉会重绘，事件要绑在 onRender 里，否则回退后预警点不开 */
+        onRender: function (b) {
+          [].slice.call(b.querySelectorAll(".li[data-rid]")).forEach(function (n) {
+            n.onclick = function () {
+              const a = list.filter(function (x) { return x.ruleId === n.getAttribute("data-rid"); })[0];
+              if (a) U.alertDrawer(a);
+            };
+          });
+        }
       });
     }
   }
 
   root.SZMatrix = { render: render };
 })(typeof globalThis !== "undefined" ? globalThis : this);
+
