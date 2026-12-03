@@ -102,7 +102,21 @@
   function doubtTag() { return '<span class="tag doubt">待确认</span>'; }
 
   /* ---------- 抽屉 ---------- */
-  let mask = null, drw = null;
+  let mask = null, drw = null, lockY = 0;
+  function lockScroll() {
+    if (document.body.classList.contains("drawer-open")) return;
+    lockY = window.scrollY || document.documentElement.scrollTop || 0;
+    document.body.style.top = (-lockY) + "px";
+    document.body.classList.add("drawer-open");
+    document.documentElement.classList.add("drawer-open");
+  }
+  function unlockScroll() {
+    if (!document.body.classList.contains("drawer-open")) return;
+    document.body.classList.remove("drawer-open");
+    document.documentElement.classList.remove("drawer-open");
+    document.body.style.top = "";
+    window.scrollTo(0, lockY);
+  }
   function ensureDrawer() {
     if (drw) return;
     mask = el("div", "mask");
@@ -138,11 +152,13 @@
     });
     mask.classList.add("on");
     drw.classList.add("on");
+    lockScroll();
   }
   function closeDrawer() {
     if (!drw) return;
     drw.classList.remove("on");
     mask.classList.remove("on");
+    unlockScroll();
   }
 
   /* 预警 → 抽屉（条款原文从 SZClauseText 取） */

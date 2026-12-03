@@ -143,6 +143,10 @@ h1,h2,h3,h4{margin:0;letter-spacing:-.01em}
 /* ---------- 抽屉 ---------- */
 .mask{position:fixed;inset:0;background:rgba(10,20,36,.42);opacity:0;pointer-events:none;transition:opacity .18s;z-index:60}
 .mask.on{opacity:1;pointer-events:auto}
+/* 抽屉打开时锁住主页面滚动：body 固定、html 截断，关闭时还原滚动位置 */
+html.drawer-open{overflow:hidden}
+body.drawer-open{position:fixed;left:0;right:0;width:100%;overflow:hidden}
+body.drawer-open .drawer .body{overscroll-behavior:contain}
 .drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,94vw);background:#fff;z-index:61;transform:translateX(102%);
   transition:transform .22s cubic-bezier(.4,0,.2,1);display:flex;flex-direction:column;box-shadow:-20px 0 60px -30px rgba(0,0,0,.5)}
 .drawer.on{transform:none}
