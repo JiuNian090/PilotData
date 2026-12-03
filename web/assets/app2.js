@@ -58,6 +58,15 @@
   }
   const isLocalFile = location.protocol === "file:";
 
+  /* 数据源显示名：优先本机导入的文件名；回落到构建时记录的原始工作簿名 */
+  function srcName() {
+    const src = srcInfo();
+    if (src && src.name && !/\.js$/i.test(src.name)) return src.name;
+    const m = root.DATA && root.DATA.meta && root.DATA.meta.source;
+    if (m) return String(m).split(/[\\/]/).pop();
+    return src && src.name ? src.name : "\u672a\u5bfc\u5165";
+  }
+
   /* 数据源操作条：切换 / 清除 / 退出登录 */
   function dataActions() {
     const bar = U.el("div", "dsacts");
@@ -75,7 +84,7 @@
     cl.onclick = function () {
       U.ask({
         title: "清除本机数据？",
-        desc: "只删这台浏览器里存的台账数据（localStorage），不会动云端表格，也不影响仓库里的 <code>data.js</code>。清了以后要重新导入才能看页面。",
+        desc: "只删这台浏览器里存的台账数据（localStorage），不会动云端表格，也不影响随站点内置的那份数据。清了以后要重新导入才能看页面。",
         options: [{ label: "清除并重新载入", value: "ok", kind: "danger" }],
       }).then(function (v) {
         if (v !== "ok") return;
@@ -161,11 +170,10 @@
   function footInfo() {
     const D = root.DATA || {};
     const src = srcInfo();
-    const srcTxt = src ? (src.kind === "xlsx" ? "导入的 Excel" : "data.js")
-      : (D.people && D.people.length ? "data.js" : "—");
+    const srcTxt = D.people && D.people.length ? srcName() : "—";
     const up = (D.meta && D.meta.updatedAt) || "—";
     return '<div class="fi">' +
-      '<span class="fl">数据源</span><span class="fv">' + U.esc(srcTxt) + "</span>" +
+      '<span class="fl">数据源</span><span class="fv" title="' + U.esc(srcTxt) + '">' + U.esc(srcTxt) + "</span>" +
       '<span class="fl">数据更新</span><span class="fv">' + U.esc(up) + "</span>" +
       '<span class="fl">在册</span><span class="fv">' + ((D.people || []).length) + " 人</span>" +
       "</div>";
@@ -225,12 +233,12 @@
 
     /* 数据源 */
     const info = U.el("div");
+    const srcAt = (src && src.at) || (D.meta && D.meta.builtAt) || "—";
+    const srcHow = src && src.kind === "xlsx" ? "本机导入" : "由整份工作簿生成";
     info.innerHTML =
       '<div class="li"><div class="dot"></div><div><div class="tt">' +
-      U.esc(src ? src.name : (D.people && D.people.length ? "data/build/data.js" : "未导入")) + "</div>" +
-      '<div class="dd">来源：' + U.esc(src ? (src.kind === "xlsx" ? "本机导入的 Excel" : "data.js 构建产物")
-        : (D.people && D.people.length ? "data.js 构建产物（内置）" : "—")) +
-      " · 时间：" + U.esc(src ? src.at : "—") + "</div></div><div></div></div>" +
+      U.esc(D.people && D.people.length ? srcName() : "未导入") + "</div>" +
+      '<div class="dd">来源：' + U.esc(srcHow) + " · 时间：" + U.esc(srcAt) + "</div></div><div></div></div>" +
       '<div class="li"><div class="dot"></div><div><div class="tt">' + (D.people || []).length + " 人 · " + (D.meta && D.meta.updatedCount || 0) + " 条近期变更</div>" +
       '<div class="dd">最后修改人：' + U.esc((D.meta && D.meta.updatedBy) || "—") + "</div></div><div></div></div>";
     info.appendChild(dataActions());
