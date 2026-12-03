@@ -164,136 +164,188 @@ function loginPage(message, status) {
 <style>
   :root{--ink:#EAF0FA;--muted:#93A5BF;--edge:rgba(255,255,255,.13)}
   *{box-sizing:border-box}
-  html,body{height:100%}
-  body{margin:0;display:grid;place-items:center;padding:24px;overflow:hidden;
-    background:linear-gradient(170deg,#04122E 0%,#001233 42%,#000A20 100%);
-    color:var(--ink);font-family:"PingFang SC","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif}
+  html,body{height:100%;overflow-x:hidden}
+  body{margin:0;background:#000B1C;color:var(--ink);
+    font-family:"PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+    display:grid;place-items:center;padding:24px;overflow:hidden}
 
-  /* ---------- 夜空：辉光 + 星点 + 航迹云 ---------- */
-  .sky{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
-  .sky::after{content:"";position:absolute;left:50%;bottom:-18%;width:120vw;height:52vh;transform:translateX(-50%);
-    background:radial-gradient(closest-side,rgba(60,132,214,.22),rgba(60,132,214,0) 72%);filter:blur(12px)}
-  .glow{position:absolute;border-radius:50%;filter:blur(70px);opacity:.55;mix-blend-mode:screen}
-  .g1{width:880px;height:520px;left:-14%;top:-22%;
-    background:radial-gradient(closest-side,rgba(58,146,226,.42),rgba(58,146,226,0) 72%);
-    animation:drift1 44s ease-in-out infinite alternate}
-  .g2{width:760px;height:480px;right:-16%;bottom:-24%;
-    background:radial-gradient(closest-side,rgba(120,150,210,.14),rgba(120,150,210,0) 70%);
-    animation:drift2 56s ease-in-out infinite alternate}
-  @keyframes drift1{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(6%,5%,0) scale(1.08)}}
-  @keyframes drift2{from{transform:translate3d(0,0,0) scale(1.05)}to{transform:translate3d(-5%,-4%,0) scale(1)}}
+  /* 背景 */
+  .sky{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0;
+    background:
+      radial-gradient(1200px 700px at 12% -10%,rgba(24,58,104,.55),transparent 62%),
+      radial-gradient(900px 600px at 88% 8%,rgba(20,46,86,.5),transparent 60%),
+      linear-gradient(180deg,#04122A 0%,#061631 45%,#03101F 100%)}
+  .sky::after{content:"";position:absolute;left:50%;bottom:-22%;width:130vw;height:56vh;transform:translateX(-50%);
+    background:radial-gradient(closest-side,rgba(58,128,210,.20),rgba(58,128,210,0) 72%);filter:blur(14px)}
+  .glow{position:absolute;width:70vmax;height:70vmax;border-radius:50%;filter:blur(90px);opacity:.16;
+    background:radial-gradient(closest-side,#3E7FC8,transparent 70%)}
+  .g1{left:-24vmax;top:-30vmax;animation:drift1 46s ease-in-out infinite alternate}
+  .g2{right:-26vmax;bottom:-34vmax;background:radial-gradient(closest-side,#245E9E,transparent 70%);
+    animation:drift2 58s ease-in-out infinite alternate}
+  @keyframes drift1{to{transform:translate3d(6vmax,4vmax,0) scale(1.08)}}
+  @keyframes drift2{to{transform:translate3d(-5vmax,-4vmax,0) scale(1.06)}}
 
   .stars{position:absolute;inset:0}
-  .stars i{position:absolute;width:2px;height:2px;border-radius:50%;background:#cfe0ff;opacity:.25;
-    animation:twinkle 6s ease-in-out infinite}
-  .stars i:nth-child(1){left:8%;top:18%;animation-delay:0s}
-  .stars i:nth-child(2){left:16%;top:34%;animation-delay:1.1s}
-  .stars i:nth-child(3){left:24%;top:12%;animation-delay:2.4s}
-  .stars i:nth-child(4){left:33%;top:46%;animation-delay:.6s}
-  .stars i:nth-child(5){left:41%;top:22%;animation-delay:3.2s}
-  .stars i:nth-child(6){left:49%;top:9%;animation-delay:1.8s}
-  .stars i:nth-child(7){left:57%;top:38%;animation-delay:4.1s}
-  .stars i:nth-child(8){left:64%;top:16%;animation-delay:.3s}
-  .stars i:nth-child(9){left:72%;top:44%;animation-delay:2.8s}
-  .stars i:nth-child(10){left:79%;top:12%;animation-delay:1.4s}
-  .stars i:nth-child(11){left:86%;top:30%;animation-delay:3.7s}
-  .stars i:nth-child(12){left:92%;top:20%;animation-delay:.9s}
-  .stars i:nth-child(13){left:12%;top:62%;animation-delay:2.1s}
-  .stars i:nth-child(14){left:37%;top:72%;animation-delay:4.6s}
-  .stars i:nth-child(15){left:68%;top:66%;animation-delay:1.6s}
-  .stars i:nth-child(16){left:88%;top:58%;animation-delay:3.4s}
-  @keyframes twinkle{0%,100%{opacity:.16;transform:scale(.9)}50%{opacity:.6;transform:scale(1.35)}}
+  .stars i{position:absolute;width:2px;height:2px;border-radius:50%;background:#DCE8FA;
+    left:var(--x);top:var(--y);opacity:.5;animation:twinkle var(--d) ease-in-out infinite;animation-delay:var(--dl)}
+  @keyframes twinkle{0%,100%{opacity:.18;transform:scale(.85)}50%{opacity:.8;transform:scale(1.15)}}
 
-  .trails{position:absolute;inset:0;width:100%;height:100%}
-  .trail{fill:none;stroke:url(#trailGrad);stroke-width:1.6;stroke-linecap:round;
-    stroke-dasharray:180 1600;stroke-dashoffset:180;opacity:0;
-    animation:fly 15s linear infinite}
-  .trail.t2{stroke-width:1;animation-duration:21s;animation-delay:4s}
-  .trail.t3{stroke-width:.8;animation-duration:27s;animation-delay:9s}
-  .trail.t4{stroke-width:1;animation-duration:24s;animation-delay:12s}
-  @keyframes fly{
-    0%{stroke-dashoffset:180;opacity:0}
-    8%{opacity:.62}
-    70%{opacity:.24}
-    100%{stroke-dashoffset:-1620;opacity:0}
-  }
-  .plane{fill:#dfe9ff;opacity:0}
-  .p1{animation:planeFade 15s linear infinite}
-  .p2{animation:planeFade 21s linear infinite 4s}
-  @keyframes planeFade{0%{opacity:0}10%{opacity:.85}70%{opacity:.4}100%{opacity:0}}
+  /* 航迹 */
+  .trails{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;opacity:.95}
+  .flight{opacity:0;animation:flightFade var(--dur) linear var(--delay) infinite}
+  @keyframes flightFade{0%{opacity:0}5%{opacity:1}82%{opacity:.92}100%{opacity:0}}
+  .wispwrap{filter:url(#wisp)}
+  .tr{fill:none;stroke-linecap:round}
+  .tr.core{stroke-width:1.7;opacity:.5}
+  .tr.thin{stroke-width:1.1;opacity:.32}
+  .tr.glow{stroke-width:14;opacity:.22;filter:url(#soft)}
+  .pl{fill:#FFFFFF}
 
-  /* ---------- 登录卡：单一边框，无装饰线 ---------- */
-  .box{position:relative;z-index:1;width:100%;max-width:384px;padding:30px 26px 22px;border-radius:18px;
-    background:linear-gradient(180deg,rgba(12,30,62,.88),rgba(6,18,40,.93));
-    border:1px solid var(--edge);
-    box-shadow:0 30px 80px -40px rgba(0,0,0,.9),0 0 60px -22px rgba(64,132,214,.16);
-    backdrop-filter:blur(14px) saturate(120%);-webkit-backdrop-filter:blur(14px) saturate(120%)}
-  h1{font-size:20px;margin:0 0 4px;letter-spacing:.3px}
-  p.sub{margin:0 0 22px;color:var(--muted);font-size:13px}
-  label{display:block;font-size:12px;color:var(--muted);margin:0 0 6px;letter-spacing:.02em}
-  input{width:100%;padding:11px 12px;border-radius:9px;border:1px solid var(--edge);
-    background:rgba(255,255,255,.05);color:var(--ink);font-size:15px;outline:none;
-    transition:border-color .15s,box-shadow .15s,background .15s}
-  input:focus{border-color:#5C8FD6;background:rgba(255,255,255,.08);box-shadow:0 0 0 3px rgba(92,143,214,.22)}
-  button{width:100%;margin-top:14px;padding:11px;border:0;border-radius:9px;cursor:pointer;
-    background:linear-gradient(180deg,#2C6CB8,#0A4C9E);color:#fff;font-size:15px;font-weight:600;
-    box-shadow:0 10px 24px -14px rgba(44,108,184,.9);transition:filter .15s,transform .06s}
-  button:hover{filter:brightness(1.08)}
-  button:active{transform:translateY(1px)}
-  .err{margin:0 0 14px;padding:9px 11px;border-radius:8px;font-size:13px;
-    background:rgba(217,54,62,.14);border:1px solid rgba(255,107,107,.4);color:#FFB4B4}
-  .foot{margin-top:18px;color:#6F819C;font-size:11.5px;line-height:1.7}
-  .foot b{color:#8FA6C6;font-weight:600}
+  /* 登录卡 */
+  .box{position:relative;z-index:1;width:min(94vw,372px);padding:30px 28px 24px;border-radius:18px;
+    background:linear-gradient(180deg,rgba(15,30,54,.78),rgba(8,20,40,.9));
+    border:1px solid var(--edge);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    box-shadow:0 30px 80px -40px rgba(0,0,0,.9),0 0 60px -24px rgba(64,132,214,.22)}
+  h1{margin:0 0 4px;font-size:22px;letter-spacing:.01em}
+  .sub{margin:0 0 20px;color:var(--muted);font-size:12.5px}
+  .err{background:#3A1220;border:1px solid #7A2B3E;color:#FFD9E1;
+    font-size:12.5px;padding:9px 11px;border-radius:10px;margin-bottom:14px}
+  label{display:block;font-size:12.5px;margin-bottom:7px;color:var(--muted)}
+  input{width:100%;padding:12px 13px;border-radius:11px;background:#071326;
+    border:1px solid var(--edge);color:var(--ink);font-size:15px;letter-spacing:.06em;outline:none}
+  input:focus{border-color:#4E86C8;box-shadow:0 0 0 3px rgba(78,134,200,.25)}
+  button{width:100%;margin-top:16px;padding:12px;border:0;border-radius:11px;font-size:15px;font-weight:600;
+    color:#fff;background:linear-gradient(180deg,#2F7FD9,#1F62BC);cursor:pointer;
+    box-shadow:0 10px 22px -12px rgba(32,110,200,.9)}
+  button:hover{filter:brightness(1.06)}
+  .foot{margin:16px 0 0;font-size:11.5px;line-height:1.75;color:var(--muted)}
 
-  @media (max-width:520px){
-    .box{padding:26px 20px 18px;border-radius:16px}
-  }
+  @media (max-width:700px){ .trails{display:none} }
+  @media (max-width:420px){ h1{font-size:20px} .box{padding:26px 20px 20px} }
+
   @media (prefers-reduced-motion: reduce){
-    .glow,.stars i,.trail,.plane{animation:none !important}
-    .trail{opacity:.22;stroke-dashoffset:0;stroke-dasharray:none}
+    .glow,.stars i,.flight{animation:none!important}
+    .trails{opacity:.4}
+    .trails .tr{opacity:.3}
   }
-</style></head>
-<body>
-  <div class="sky" aria-hidden="true">
-    <div class="glow g1"></div>
-    <div class="glow g2"></div>
-    <div class="stars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-      <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-    <svg class="trails" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
-      <defs>
-        <linearGradient id="trailGrad" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stop-color="#8FB7EE" stop-opacity="0"/>
-          <stop offset=".35" stop-color="#8FB7EE" stop-opacity=".9"/>
-          <stop offset=".75" stop-color="#CFE0FF" stop-opacity=".75"/>
-          <stop offset="1" stop-color="#CFE0FF" stop-opacity="0"/>
-        </linearGradient>
-      </defs>
-      <path class="trail t1" d="M-80 656 C 250 600 470 512 720 452 S 1160 306 1520 236"/>
-      <path class="trail t2" d="M-60 792 C 300 764 620 660 900 574 S 1260 440 1540 392"/>
-      <path class="trail t3" d="M-40 176 C 260 236 540 344 840 408 S 1240 512 1520 552"/>
-      <path class="trail t4" d="M980 -40 C 1060 180 1180 300 1440 352"/>
-      <circle class="plane p1" r="2.6">
-        <animateMotion dur="15s" repeatCount="indefinite" rotate="auto"
-          path="M-80 656 C 250 600 470 512 720 452 S 1160 306 1520 236"/>
-      </circle>
-      <circle class="plane p2" r="2.2">
-        <animateMotion dur="21s" begin="4s" repeatCount="indefinite" rotate="auto"
-          path="M-60 792 C 300 764 620 660 900 574 S 1260 440 1540 392"/>
-      </circle>
-    </svg>
+</style>
+</head><body>
+<div class="sky">
+  <div class="glow g1"></div>
+  <div class="glow g2"></div>
+  <div class="stars" aria-hidden="true">
+    <i style="--x:6%;--y:12%;--d:6.5s;--dl:.2s"></i><i style="--x:14%;--y:38%;--d:8s;--dl:1.1s"></i>
+    <i style="--x:22%;--y:8%;--d:5.5s;--dl:2.4s"></i><i style="--x:31%;--y:26%;--d:9s;--dl:.7s"></i>
+    <i style="--x:38%;--y:62%;--d:7s;--dl:1.9s"></i><i style="--x:47%;--y:16%;--d:6s;--dl:3.1s"></i>
+    <i style="--x:54%;--y:45%;--d:8.5s;--dl:.4s"></i><i style="--x:61%;--y:74%;--d:6.8s;--dl:2.7s"></i>
+    <i style="--x:68%;--y:22%;--d:7.6s;--dl:1.4s"></i><i style="--x:74%;--y:52%;--d:5.8s;--dl:3.6s"></i>
+    <i style="--x:81%;--y:34%;--d:8.2s;--dl:.9s"></i><i style="--x:88%;--y:64%;--d:6.2s;--dl:2.1s"></i>
+    <i style="--x:93%;--y:18%;--d:7.2s;--dl:3.9s"></i><i style="--x:96%;--y:78%;--d:6.6s;--dl:1.6s"></i>
   </div>
 
-  <main class="box">
-    <h1>飞行技术台账</h1>
-    <p class="sub">深圳飞行五分部 · 内部使用</p>
-    ${message ? `<p class="err">${escapeHtml(message)}</p>` : ""}
-    <form method="post" action="/__gate">
-      <label for="p">访问密码</label>
-      <input id="p" name="p" type="password" autocomplete="current-password" autofocus required>
-      <button type="submit">进入</button>
-    </form>
-    <p class="foot">登录后 <b>7 天</b>内免输密码（按最近一次打开滚动续期）；本站不含人员数据，数据只在你本机浏览器里。</p>
-  </main>
+  <svg class="trails" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <filter id="wisp" x="-8%" y="-8%" width="116%" height="116%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.006 0.011" numOctaves="2" seed="7" result="n"/>
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="10" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+      <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
+        <feGaussianBlur stdDeviation="4.2" result="b"/>
+        <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+      <radialGradient id="head">
+        <stop offset="0" stop-color="#FFFFFF" stop-opacity=".85"/>
+        <stop offset=".35" stop-color="#D6E6FF" stop-opacity=".38"/>
+        <stop offset="1" stop-color="#8FB7EE" stop-opacity="0"/>
+      </radialGradient>
+
+      <linearGradient id="t1" gradientUnits="userSpaceOnUse" x1="-60" y1="760" x2="1500" y2="150">
+        <stop offset="0" stop-color="#A9C8F2" stop-opacity="0"/>
+        <stop offset=".22" stop-color="#B9D5F8" stop-opacity=".22"/>
+        <stop offset=".62" stop-color="#D7E8FF" stop-opacity=".62"/>
+        <stop offset="1" stop-color="#FFFFFF" stop-opacity=".98"/>
+      </linearGradient>
+      <linearGradient id="t2" gradientUnits="userSpaceOnUse" x1="-40" y1="268" x2="1520" y2="30">
+        <stop offset="0" stop-color="#A9C8F2" stop-opacity="0"/>
+        <stop offset=".3" stop-color="#B9D5F8" stop-opacity=".18"/>
+        <stop offset="1" stop-color="#EAF3FF" stop-opacity=".8"/>
+      </linearGradient>
+      <linearGradient id="t3" gradientUnits="userSpaceOnUse" x1="880" y1="880" x2="1520" y2="470">
+        <stop offset="0" stop-color="#A9C8F2" stop-opacity="0"/>
+        <stop offset=".35" stop-color="#B9D5F8" stop-opacity=".2"/>
+        <stop offset="1" stop-color="#EAF3FF" stop-opacity=".72"/>
+      </linearGradient>
+
+      <path id="p1" d="M-60 760 C 260 742 430 600 700 470 S 1120 232 1500 150"/>
+      <path id="p2" d="M-40 268 C 300 250 560 138 860 96 S 1280 34 1520 30"/>
+      <path id="p3" d="M880 880 C 1020 760 1180 640 1300 566 S 1460 486 1520 468"/>
+
+      <mask id="m1" maskUnits="userSpaceOnUse" x="-120" y="-120" width="1720" height="1120">
+        <use href="#p1" fill="none" stroke="#fff" stroke-width="10" stroke-dasharray="0 2600">
+          <animate attributeName="stroke-dasharray" values="0 2600;2600 0" dur="26s" begin="0s" repeatCount="indefinite"/>
+        </use>
+      </mask>
+      <mask id="m2" maskUnits="userSpaceOnUse" x="-120" y="-120" width="1720" height="1120">
+        <use href="#p2" fill="none" stroke="#fff" stroke-width="10" stroke-dasharray="0 2600">
+          <animate attributeName="stroke-dasharray" values="0 2600;2600 0" dur="34s" begin="9s" repeatCount="indefinite"/>
+        </use>
+      </mask>
+      <mask id="m3" maskUnits="userSpaceOnUse" x="820" y="400" width="760" height="560">
+        <use href="#p3" fill="none" stroke="#fff" stroke-width="10" stroke-dasharray="0 1200">
+          <animate attributeName="stroke-dasharray" values="0 1200;1200 0" dur="30s" begin="17s" repeatCount="indefinite"/>
+        </use>
+      </mask>
+    </defs>
+
+    <g class="flight" style="--dur:26s;--delay:0s">
+      <g class="wispwrap" mask="url(#m1)">
+        <use href="#p1" class="tr glow" stroke="url(#t1)"/>
+        <use href="#p1" class="tr core" stroke="url(#t1)"/>
+      </g>
+      <g>
+        <circle r="10" fill="url(#head)" opacity=".8"/>
+        <path class="pl" d="M-16-3.2 L-4-1.5 L11 0 L-4 1.5 L-16 3.2 L-8 0 Z"/>
+        <animateMotion dur="26s" begin="0s" repeatCount="indefinite" rotate="auto"><mpath href="#p1"/></animateMotion>
+      </g>
+    </g>
+
+    <g class="flight" style="--dur:34s;--delay:9s">
+      <g class="wispwrap" mask="url(#m2)">
+        <use href="#p2" class="tr glow" stroke="url(#t2)"/>
+        <use href="#p2" class="tr core" stroke="url(#t2)"/>
+      </g>
+      <g>
+        <circle r="6" fill="url(#head)"/>
+        <path class="pl" d="M-10-2 L-2.6-1 L7.5 0 L-2.6 1 L-10 2 L-5 0 Z"/>
+        <animateMotion dur="34s" begin="9s" repeatCount="indefinite" rotate="auto"><mpath href="#p2"/></animateMotion>
+      </g>
+    </g>
+
+    <g class="flight" style="--dur:30s;--delay:17s">
+      <g class="wispwrap" mask="url(#m3)">
+        <use href="#p3" class="tr glow" stroke="url(#t3)"/>
+        <use href="#p3" class="tr core" stroke="url(#t3)"/>
+      </g>
+      <g>
+        <circle r="5.5" fill="url(#head)"/>
+        <path class="pl" d="M-8-1.6 L-2-.8 L6 0 L-2 .8 L-8 1.6 L-4 0 Z"/>
+        <animateMotion dur="30s" begin="17s" repeatCount="indefinite" rotate="auto"><mpath href="#p3"/></animateMotion>
+      </g>
+    </g>
+  </svg>
+</div>
+
+<main class="box">
+  <h1>飞行技术台账</h1>
+  <p class="sub">深圳飞行五分部 · 内部使用</p>
+  ${message ? '<div class="err">' + escapeHtml(message) + "</div>" : ""}
+  <form method="post" action="/__gate">
+    <label for="pw">访问密码</label>
+    <input id="pw" name="password" type="password" autocomplete="current-password" autofocus required>
+    <button type="submit">进入</button>
+  </form>
+  <p class="foot">登录后 <b>7 天</b>内免输密码（按最近一次打开滚动续期）；本站不含人员数据，数据只在你本机浏览器里。</p>
+</main>
 </body></html>`;
   return new Response(html, {
     status,
