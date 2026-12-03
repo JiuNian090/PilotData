@@ -162,15 +162,14 @@ function loginPage(message, status) {
 <meta name="robots" content="noindex,nofollow">
 <title>飞行技术台账 · 访问验证</title>
 <style>
-  :root{--navy-950:#000F33;--navy-900:#001B59;--navy-800:#00276E;--navy-700:#003A8C;
-    --ink:#EAF0FA;--muted:#93A5BF;--line:rgba(255,255,255,.14)}
+  :root{--ink:#EAF0FA;--muted:#93A5BF;--edge:rgba(255,255,255,.13)}
   *{box-sizing:border-box}
   html,body{height:100%}
   body{margin:0;display:grid;place-items:center;padding:24px;overflow:hidden;
     background:linear-gradient(170deg,#04122E 0%,#001233 42%,#000A20 100%);
     color:var(--ink);font-family:"PingFang SC","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif}
 
-  /* ---------- 背景：辉光 + 星点 + 航迹云 ---------- */
+  /* ---------- 夜空：辉光 + 星点 + 航迹云 ---------- */
   .sky{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
   .sky::after{content:"";position:absolute;left:50%;bottom:-18%;width:120vw;height:52vh;transform:translateX(-50%);
     background:radial-gradient(closest-side,rgba(60,132,214,.22),rgba(60,132,214,0) 72%);filter:blur(12px)}
@@ -179,7 +178,7 @@ function loginPage(message, status) {
     background:radial-gradient(closest-side,rgba(58,146,226,.42),rgba(58,146,226,0) 72%);
     animation:drift1 44s ease-in-out infinite alternate}
   .g2{width:760px;height:480px;right:-16%;bottom:-24%;
-    background:radial-gradient(closest-side,rgba(200,16,46,.16),rgba(200,16,46,0) 70%);
+    background:radial-gradient(closest-side,rgba(120,150,210,.14),rgba(120,150,210,0) 70%);
     animation:drift2 56s ease-in-out infinite alternate}
   @keyframes drift1{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(6%,5%,0) scale(1.08)}}
   @keyframes drift2{from{transform:translate3d(0,0,0) scale(1.05)}to{transform:translate3d(-5%,-4%,0) scale(1)}}
@@ -209,8 +208,9 @@ function loginPage(message, status) {
   .trail{fill:none;stroke:url(#trailGrad);stroke-width:1.6;stroke-linecap:round;
     stroke-dasharray:180 1600;stroke-dashoffset:180;opacity:0;
     animation:fly 15s linear infinite}
-  .trail.t2{stroke-width:1;animation-duration:21s;animation-delay:4s;opacity:0}
-  .trail.t3{stroke-width:.8;animation-duration:27s;animation-delay:9s;opacity:0}
+  .trail.t2{stroke-width:1;animation-duration:21s;animation-delay:4s}
+  .trail.t3{stroke-width:.8;animation-duration:27s;animation-delay:9s}
+  .trail.t4{stroke-width:1;animation-duration:24s;animation-delay:12s}
   @keyframes fly{
     0%{stroke-dashoffset:180;opacity:0}
     8%{opacity:.62}
@@ -222,28 +222,16 @@ function loginPage(message, status) {
   .p2{animation:planeFade 21s linear infinite 4s}
   @keyframes planeFade{0%{opacity:0}10%{opacity:.85}70%{opacity:.4}100%{opacity:0}}
 
-  /* 淡化的大徽标：三层雪佛龙，慢慢呼吸 */
-  .wm{position:absolute;right:-7%;bottom:-12%;width:min(56vw,680px);opacity:.05;transform:rotate(-7deg);
-    animation:breathe 26s ease-in-out infinite alternate}
-  @keyframes breathe{from{transform:rotate(-7deg) translate3d(0,0,0) scale(1)}
-    to{transform:rotate(-4deg) translate3d(-1.5%,-1.5%,0) scale(1.04)}}
-
-  /* ---------- 登录卡 ---------- */
-  .box{position:relative;z-index:1;width:100%;max-width:384px;padding:28px 26px 22px;border-radius:18px;
-    background:linear-gradient(180deg,rgba(12,30,62,.86),rgba(6,18,40,.92));
-    border:1px solid var(--line);
-    box-shadow:0 30px 80px -40px rgba(0,0,0,.9),0 0 60px -20px rgba(64,132,214,.18),
-      0 0 0 1px rgba(255,255,255,.03) inset;
+  /* ---------- 登录卡：单一边框，无装饰线 ---------- */
+  .box{position:relative;z-index:1;width:100%;max-width:384px;padding:30px 26px 22px;border-radius:18px;
+    background:linear-gradient(180deg,rgba(12,30,62,.88),rgba(6,18,40,.93));
+    border:1px solid var(--edge);
+    box-shadow:0 30px 80px -40px rgba(0,0,0,.9),0 0 60px -22px rgba(64,132,214,.16);
     backdrop-filter:blur(14px) saturate(120%);-webkit-backdrop-filter:blur(14px) saturate(120%)}
-  .box::before{content:"";position:absolute;left:26px;right:26px;top:0;height:2px;border-radius:2px;
-    background:linear-gradient(90deg,transparent,rgba(200,16,46,.75),rgba(58,146,226,.55),transparent)}
-  .mark{width:46px;height:46px;border-radius:13px;display:grid;place-items:center;
-    background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16)}
-  .mark svg{width:26px;height:26px}
-  h1{font-size:20px;margin:16px 0 4px;letter-spacing:.3px}
+  h1{font-size:20px;margin:0 0 4px;letter-spacing:.3px}
   p.sub{margin:0 0 22px;color:var(--muted);font-size:13px}
   label{display:block;font-size:12px;color:var(--muted);margin:0 0 6px;letter-spacing:.02em}
-  input{width:100%;padding:11px 12px;border-radius:9px;border:1px solid rgba(255,255,255,.18);
+  input{width:100%;padding:11px 12px;border-radius:9px;border:1px solid var(--edge);
     background:rgba(255,255,255,.05);color:var(--ink);font-size:15px;outline:none;
     transition:border-color .15s,box-shadow .15s,background .15s}
   input:focus{border-color:#5C8FD6;background:rgba(255,255,255,.08);box-shadow:0 0 0 3px rgba(92,143,214,.22)}
@@ -258,11 +246,10 @@ function loginPage(message, status) {
   .foot b{color:#8FA6C6;font-weight:600}
 
   @media (max-width:520px){
-    .box{padding:24px 20px 18px;border-radius:16px}
-    .wm{width:86vw;right:-22%;bottom:-6%}
+    .box{padding:26px 20px 18px;border-radius:16px}
   }
   @media (prefers-reduced-motion: reduce){
-    .glow,.stars i,.trail,.plane,.wm{animation:none !important}
+    .glow,.stars i,.trail,.plane{animation:none !important}
     .trail{opacity:.22;stroke-dashoffset:0;stroke-dasharray:none}
   }
 </style></head>
@@ -284,7 +271,7 @@ function loginPage(message, status) {
       <path class="trail t1" d="M-80 656 C 250 600 470 512 720 452 S 1160 306 1520 236"/>
       <path class="trail t2" d="M-60 792 C 300 764 620 660 900 574 S 1260 440 1540 392"/>
       <path class="trail t3" d="M-40 176 C 260 236 540 344 840 408 S 1240 512 1520 552"/>
-      <path class="trail t4" d="M980 -40 C 1060 180 1180 300 1440 352" style="animation-duration:24s;animation-delay:12s;stroke-width:1"/>
+      <path class="trail t4" d="M980 -40 C 1060 180 1180 300 1440 352"/>
       <circle class="plane p1" r="2.6">
         <animateMotion dur="15s" repeatCount="indefinite" rotate="auto"
           path="M-80 656 C 250 600 470 512 720 452 S 1160 306 1520 236"/>
@@ -294,24 +281,9 @@ function loginPage(message, status) {
           path="M-60 792 C 300 764 620 660 900 574 S 1260 440 1540 392"/>
       </circle>
     </svg>
-    <svg class="wm" viewBox="0 0 512 512" aria-hidden="true">
-      <g fill="none" stroke="#ffffff" stroke-width="26" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M86 216 L256 106 L426 216"/>
-        <path d="M120 312 L256 214 L392 312"/>
-        <path d="M154 408 L256 312 L358 408"/>
-      </g>
-    </svg>
   </div>
 
   <main class="box">
-    <div class="mark" aria-hidden="true">
-      <svg viewBox="0 0 512 512"><g fill="none" stroke="#8FB7EE" stroke-width="46"
-        stroke-linecap="round" stroke-linejoin="round">
-        <path d="M102 200 L256 105 L410 200"/>
-        <path d="M130 289 L256 200 L382 289"/>
-        <path d="M158 378 L256 295 L354 378"/>
-      </g></svg>
-    </div>
     <h1>飞行技术台账</h1>
     <p class="sub">深圳飞行五分部 · 内部使用</p>
     ${message ? `<p class="err">${escapeHtml(message)}</p>` : ""}
