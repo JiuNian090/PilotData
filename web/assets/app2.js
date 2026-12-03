@@ -51,6 +51,75 @@
     try { return JSON.parse(localStorage.getItem("szw5_import_report_v1") || "null"); } catch (e) { return null; }
   }
 
+  const DATA_KEY = "szw5_data_v1", SRC_KEY = "szw5_data_src_v1", REP_KEY = "szw5_import_report_v1";
+  function hasData() { return !!(root.DATA && root.DATA.people && root.DATA.people.length); }
+  function clearLocalData() {
+    try { localStorage.removeItem(DATA_KEY); localStorage.removeItem(SRC_KEY); localStorage.removeItem(REP_KEY); } catch (e) {}
+  }
+  const isLocalFile = location.protocol === "file:";
+
+  /* 数据源操作条：切换 / 清除 / 退出登录 */
+  function dataActions() {
+    const bar = U.el("div", "dsacts");
+    const f = U.el("input");
+    f.type = "file"; f.accept = ".xlsx"; f.style.display = "none";
+
+    const sw = U.el("button", "btn", "切换数据源");
+    sw.onclick = function () { f.click(); };
+    f.onchange = function () { if (f.files && f.files[0]) runImport(f.files[0], function (m, err) {
+      const st = document.getElementById("dsState");
+      if (st) { st.textContent = m; st.style.color = err ? "var(--red)" : "var(--muted)"; }
+    }); };
+
+    const cl = U.el("button", "btn ghost", "清除本机数据");
+    cl.onclick = function () {
+      U.ask({
+        title: "清除本机数据？",
+        desc: "只删这台浏览器里存的台账数据（localStorage），不会动云端表格，也不影响仓库里的 <code>data.js</code>。清了以后要重新导入才能看页面。",
+        options: [{ label: "清除并重新载入", value: "ok", kind: "danger" }],
+      }).then(function (v) {
+        if (v !== "ok") return;
+        clearLocalData();
+        location.reload();
+      });
+    };
+
+    const out = U.el("button", "btn ghost", "退出登录");
+    if (isLocalFile) {
+      out.disabled = true;
+      out.title = "本地双击打开没有密码门，部署到云端后才可用";
+      out.style.opacity = ".45";
+      out.style.cursor = "not-allowed";
+    } else {
+      out.onclick = function () {
+        U.ask({
+          title: "退出登录",
+          desc: "退出后需要重新输入访问密码（7 天免输会失效）。是否同时清空这台电脑上保存的台账数据？",
+          options: [
+            { label: "保留数据，退出", value: "keep", kind: "primary" },
+            { label: "清空数据，退出", value: "clear", kind: "danger" },
+          ],
+        }).then(function (v) {
+          if (!v) return;
+          if (v === "clear") clearLocalData();
+          location.href = "/?logout=1";
+        });
+      };
+    }
+
+    const st = U.el("div", "dd");
+    st.id = "dsState";
+    st.style.marginTop = "8px";
+    st.textContent = isLocalFile ? "本地打开：没有密码门，数据只在这台电脑。" : "退出登录由站点密码门处理，不影响云端表格。";
+
+    bar.appendChild(sw);
+    bar.appendChild(cl);
+    bar.appendChild(out);
+    bar.appendChild(f);
+    bar.appendChild(st);
+    return bar;
+  }
+
   function topbar(view) {
     const t = TITLES[view] || TITLES.overview;
     const src = srcInfo();
@@ -81,7 +150,7 @@
         const b = U.el("button", "navi" + (it.k === view ? " on" : ""),
           '<span class="ic" style="width:16px;text-align:center;opacity:.9">' + it.ic + "</span><span class=\"tx\">" + it.t + "</span>" +
           (it.k === "alerts" && hot ? '<span class="n hot">' + hot + "</span>" :
-            it.k === "people" ? '<span class="n">' + root.DATA.people.length + "</span>" : ""));
+            it.k === "people" && root.DATA && root.DATA.people ? '<span class="n">' + root.DATA.people.length + "</span>" : ""));
         b.onclick = () => { if (onPick) onPick(); location.hash = "#/" + it.k; };
         frag.appendChild(b);
       });
@@ -92,7 +161,8 @@
   function footInfo() {
     const D = root.DATA || {};
     const src = srcInfo();
-    const srcTxt = src ? (src.kind === "xlsx" ? "导入的 Excel" : "data.js") : "—";
+    const srcTxt = src ? (src.kind === "xlsx" ? "导入的 Excel" : "data.js")
+      : (D.people && D.people.length ? "data.js" : "—");
     const up = (D.meta && D.meta.updatedAt) || "—";
     return '<div class="fi">' +
       '<span class="fl">数据源</span><span class="fv">' + U.esc(srcTxt) + "</span>" +
@@ -156,11 +226,14 @@
     /* 数据源 */
     const info = U.el("div");
     info.innerHTML =
-      '<div class="li"><div class="dot"></div><div><div class="tt">' + U.esc(src ? src.name : "未导入") + "</div>" +
-      '<div class="dd">来源：' + U.esc(src ? (src.kind === "xlsx" ? "本机导入的 Excel" : "data.js 构建产物") : "—") +
+      '<div class="li"><div class="dot"></div><div><div class="tt">' +
+      U.esc(src ? src.name : (D.people && D.people.length ? "data/build/data.js" : "未导入")) + "</div>" +
+      '<div class="dd">来源：' + U.esc(src ? (src.kind === "xlsx" ? "本机导入的 Excel" : "data.js 构建产物")
+        : (D.people && D.people.length ? "data.js 构建产物（内置）" : "—")) +
       " · 时间：" + U.esc(src ? src.at : "—") + "</div></div><div></div></div>" +
       '<div class="li"><div class="dot"></div><div><div class="tt">' + (D.people || []).length + " 人 · " + (D.meta && D.meta.updatedCount || 0) + " 条近期变更</div>" +
       '<div class="dd">最后修改人：' + U.esc((D.meta && D.meta.updatedBy) || "—") + "</div></div><div></div></div>";
+    info.appendChild(dataActions());
     wrap.appendChild(U.card({ title: "当前数据", hint: "全部在本机解析，不上传", body: info }));
 
     /* 导入 */
@@ -271,8 +344,13 @@
   }
 
   async function doImport(f) {
-    const st = document.getElementById("impState");
-    const say = (m, err) => { if (st) { st.textContent = m; st.style.color = err ? "var(--red)" : "var(--muted)"; } };
+    return runImport(f, function (m, err) {
+      const st = document.getElementById("impState");
+      if (st) { st.textContent = m; st.style.color = err ? "var(--red)" : "var(--muted)"; }
+    });
+  }
+
+  async function runImport(f, say) {
     try {
       if (!root.SZXlsx || !root.SZIngest || !root.SZEngine) { say("页面缺少解析脚本，请刷新后再试。", true); return; }
       say("正在解析 " + f.name + " …");
@@ -343,8 +421,59 @@
     document.title = (TITLES[key] || TITLES.overview)[0] + " · 飞行技术台账";
   }
 
+  /* 无数据：先搭一个空壳，再用遮罩挡住，只留"导入"这一件事 */
+  function skeleton() {
+    const app = document.createElement("div");
+    app.className = "app"; app.id = "app";
+    document.body.innerHTML = "";
+    document.body.appendChild(app);
+    app.appendChild(side("overview"));
+    const main = U.el("main", "main");
+    main.appendChild(topbar("overview"));
+    const wrap = U.el("div", "wrap");
+    const ph = U.el("div", "card");
+    ph.style.height = "320px";
+    wrap.appendChild(ph);
+    main.appendChild(wrap);
+    app.appendChild(main);
+    return document.body;
+  }
+
+  function needDataGate() {
+    const host = U.el("div", "needgate");
+    const card = U.el("div", "ngcard");
+    card.innerHTML = '<div class="ng-k">NO DATA SOURCE</div>' +
+      '<h2>还没有数据源</h2>' +
+      '<p class="ng-p">这个站点只发网页、不发数据。请导入整份台账工作簿（.xlsx，48 张表），才能看到驾驶舱、预警、人员与资质。</p>' +
+      '<div class="ng-drop" id="ngDrop"><b>把整份工作簿拖到这里，或点击选择</b><span>.xlsx · 一次导入全部工作表</span></div>' +
+      '<div style="display:flex;gap:8px;margin-top:12px"><button class="btn primary" id="ngPick">选择 Excel 文件</button></div>' +
+      '<div class="ng-state" id="ngState"></div>' +
+      '<div class="ng-note">文件不会上传；解析、计算、存储都在这个浏览器里。<br>导入成功后本机记住这份数据，下次打开直接进页面。</div>';
+    host.appendChild(card);
+    document.body.appendChild(host);
+
+    const f = U.el("input");
+    f.type = "file"; f.accept = ".xlsx"; f.style.display = "none";
+    host.appendChild(f);
+    const say = function (m, err) {
+      const st = document.getElementById("ngState");
+      if (st) { st.textContent = m; st.style.color = err ? "var(--red)" : "var(--muted)"; }
+    };
+    const drop = document.getElementById("ngDrop");
+    drop.onclick = function () { f.click(); };
+    const pick = document.getElementById("ngPick");
+    if (pick) pick.onclick = function () { f.click(); };
+    drop.ondragover = function (e) { e.preventDefault(); drop.classList.add("on"); };
+    drop.ondragleave = function () { drop.classList.remove("on"); };
+    drop.ondrop = function (e) {
+      e.preventDefault(); drop.classList.remove("on");
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) runImport(e.dataTransfer.files[0], say);
+    };
+    f.onchange = function () { if (f.files && f.files[0]) runImport(f.files[0], say); };
+  }
+
   function start() {
-    if (!root.DATA || !root.DATA.people) return;
+    if (!hasData()) { skeleton(); needDataGate(); return; }
     root.DATA.__alerts = root.SZRules ? root.SZRules.evaluate(root.DATA) : (root.DATA.alertsAll || []);
     state.alerts = root.DATA.__alerts;
     if (root.DATA.__alerts.length && root.DATA.__alerts[0].ruleId) {

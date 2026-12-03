@@ -185,8 +185,42 @@
     });
   }
 
+
+  /* 通用确认弹窗：resolve 选中的 value，取消为 null */
+  function ask(o) {
+    return new Promise(function (resolve) {
+      const m = el("div", "umask");
+      const box = el("div", "umodal");
+      const h = el("h3", null, esc(o.title || ""));
+      box.appendChild(h);
+      if (o.desc) {
+        const d = el("p", "ud");
+        d.innerHTML = o.desc;
+        box.appendChild(d);
+      }
+      const acts = el("div", "uacts");
+      let done = false;
+      const finish = function (v) { if (done) return; done = true; m.remove(); document.removeEventListener("keydown", onKey); resolve(v); };
+      (o.options || []).forEach(function (op) {
+        const b = el("button", "btn" + (op.kind ? " " + op.kind : ""), esc(op.label));
+        b.onclick = function () { finish(op.value); };
+        acts.appendChild(b);
+      });
+      const cancel = el("button", "btn ghost", o.cancel || "取消");
+      cancel.onclick = function () { finish(null); };
+      acts.appendChild(cancel);
+      box.appendChild(acts);
+      m.appendChild(box);
+      m.onclick = function (e) { if (e.target === m) finish(null); };
+      const onKey = function (e) { if (e.key === "Escape") finish(null); };
+      document.addEventListener("keydown", onKey);
+      document.body.appendChild(m);
+      setTimeout(function () { const f = box.querySelector("button"); if (f) f.focus(); }, 20);
+    });
+  }
+
   root.SZUI = {
     el, $, $$, esc, LEVEL, KIND, daysText, kpi, card,
-    levelTag, clauseTag, doubtTag, openDrawer, closeDrawer, alertDrawer, adaptTables
+    levelTag, clauseTag, doubtTag, openDrawer, closeDrawer, alertDrawer, adaptTables, ask
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -673,3 +673,41 @@ body.tv .filters,body.tv .fchip,body.tv .filters input,body.tv .filters select{b
 /* 表头吸附统一用 --top-h（顶栏高度），避免压在 sticky 顶栏下面 */
 .tbl thead th{top:var(--top-h,0px) !important}
 .stageblock .tbl thead th{top:var(--top-h,0px) !important}
+
+/* ---------- 数据源操作 / 通用弹窗 / 无数据遮罩 ---------- */
+.dsacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}
+.dsacts .dd{flex-basis:100%;margin:2px 0 0}
+.btn.ghost{background:#fff;color:var(--ink2);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--navy-50);border-color:var(--navy-100)}
+.btn.danger{background:linear-gradient(180deg,#E24A50,#C42F35)}
+.btn.danger:hover{filter:brightness(1.06)}
+
+.umask{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:20px;
+  background:rgba(6,14,32,.55);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+  animation:umIn .16s ease-out}
+@keyframes umIn{from{opacity:0}to{opacity:1}}
+.umodal{width:100%;max-width:420px;background:#fff;border-radius:16px;padding:22px 22px 16px;
+  box-shadow:0 30px 80px -30px rgba(3,10,26,.55);border:1px solid var(--line)}
+.umodal h3{font-size:16px;margin:0 0 8px}
+.umodal .ud{margin:0 0 16px;color:var(--ink2);font-size:13px;line-height:1.75}
+.umodal .ud code{background:var(--navy-50);padding:1px 5px;border-radius:4px;font-size:12px}
+.uacts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.uacts .btn{width:auto;padding:9px 14px}
+
+.needgate{position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:22px;
+  background:rgba(4,12,30,.62);backdrop-filter:blur(7px) saturate(120%);-webkit-backdrop-filter:blur(7px) saturate(120%)}
+.ngcard{width:100%;max-width:460px;background:#fff;border-radius:18px;padding:28px 26px 22px;
+  box-shadow:0 40px 100px -40px rgba(3,10,26,.7);border:1px solid var(--line)}
+.ng-k{font-size:10.5px;letter-spacing:.18em;color:var(--muted);font-weight:700}
+.ngcard h2{font-size:20px;margin:8px 0 8px}
+.ng-p{margin:0 0 16px;color:var(--ink2);font-size:13px;line-height:1.8}
+.ng-drop{border:1.5px dashed var(--navy-100);border-radius:14px;background:var(--navy-50);
+  padding:26px 16px;text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
+.ng-drop.on{border-color:var(--navy-500);background:#fff}
+.ng-drop b{display:block;font-size:15px;margin-bottom:4px}
+.ng-drop span{color:var(--muted);font-size:12.5px}
+.ng-state{min-height:20px;margin-top:10px;font-size:12.5px;color:var(--muted)}
+.ng-note{margin-top:12px;font-size:11.5px;color:var(--muted);line-height:1.7}
+@media (max-width:820px){ .ngcard{padding:22px 18px 18px} }
+
+.needgate{background:rgba(4,12,30,.72)}
