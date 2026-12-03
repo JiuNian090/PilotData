@@ -103,8 +103,7 @@
 
   /* ---------- 抽屉 ---------- */
   let mask = null, drw = null, lockY = 0;
-  let lastShown = null;   // 当前抽屉内容
-  const backStack = [];   // 二级抽屉（如规则依据）的返回栈
+
   function blockWheel(e) {
     if (e.target && e.target.closest && e.target.closest(".drawer")) return;
     if (e.cancelable) e.preventDefault();
@@ -145,23 +144,40 @@
   }
   let histDepth = 0;      // 抽屉压入的历史层数，让手机返回手势先退抽屉
   let closingAll = false;
-  function openDrawer(o, isBack) {
-    ensureDrawer();
-    if (!isBack && drw.classList.contains("on") && lastShown) backStack.push(lastShown);
-    if (!isBack) lastShown = o;
-    if (!isBack) {
-      try { history.pushState({ __drawer: 1 }, ""); histDepth++; } catch (e) { /* 老内核忽略 */ }
-    }
+  const viewStack = [];   // 上一级抽屉的 DOM 快照（节点保留原事件），返回时原样恢复
+
+  function snapshotView() {
+    const b = $("#dwBody");
+    return { title: $("#dwTitle").textContent, sub: $("#dwSub").innerHTML, nodes: [].slice.call(b.childNodes), scroll: b.scrollTop };
+  }
+  function updateBack() {
     const bk = $("#dwBack");
-    if (backStack.length) {
+    if (!bk) return;
+    if (viewStack.length) {
       bk.style.display = "";
-      bk.onclick = function () {
-        if (histDepth > 0) { history.back(); return; }   // 让 popstate 统一处理层级
-        openDrawer(backStack.pop(), true);
-      };
+      bk.onclick = function () { if (histDepth > 0) history.back(); else restoreView(); };
     } else {
       bk.style.display = "none";
       bk.onclick = null;
+    }
+  }
+  function restoreView() {
+    const s = viewStack.pop();
+    if (!s) return false;
+    $("#dwTitle").textContent = s.title;
+    $("#dwSub").innerHTML = s.sub;
+    const b = $("#dwBody");
+    b.innerHTML = "";
+    s.nodes.forEach(function (n) { b.appendChild(n); });
+    b.scrollTop = s.scroll || 0;
+    updateBack();
+    return true;
+  }
+  function openDrawer(o, isBack) {
+    ensureDrawer();
+    if (!isBack && drw.classList.contains("on")) viewStack.push(snapshotView());
+    if (!isBack) {
+      try { history.pushState({ __drawer: 1 }, ""); histDepth++; } catch (e) { /* 老内核忽略 */ }
     }
     $("#dwTitle").textContent = o.title || "—";
     $("#dwSub").innerHTML = o.sub || "";
@@ -182,16 +198,18 @@
       }
       b.appendChild(n);
     });
+    b.scrollTop = 0;
     mask.classList.add("on");
     drw.classList.add("on");
     if (typeof o.onRender === "function") o.onRender(b);
+    updateBack();
     lockScroll();
   }
   function closeDrawer(fromHistory) {
     if (!drw) return;
     if (!fromHistory && histDepth > 0) { closingAll = true; history.go(-histDepth); return; }
     closingAll = false; histDepth = 0;
-    backStack.length = 0; lastShown = null;
+    viewStack.length = 0;
     drw.classList.remove("on");
     mask.classList.remove("on");
     unlockScroll();
@@ -201,10 +219,8 @@
     if (closingAll) { closingAll = false; closeDrawer(true); return; }
     if (!document.body.classList.contains("drawer-open")) { histDepth = 0; return; }
     histDepth = Math.max(0, histDepth - 1);
-    if (backStack.length) openDrawer(backStack.pop(), true);
-    else closeDrawer(true);
+    if (!restoreView()) closeDrawer(true);
   });
-
   /* 硬性项行：左侧状态圆点 + 名称/要求 + 右侧现值，抽屉里统一用它 */
   function itemRow(i) {
     const st = i.met === true ? "ok" : i.met === false ? "bad" : "unk";
@@ -386,6 +402,7 @@
     qs, hashFor, syncHash, on, isNarrow, printPage
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);
+
 
 
 
