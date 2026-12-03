@@ -22,6 +22,37 @@
     }
   };
 
+  /* 各阶段晋升规则（摘要口径；条款以《飞行技术管理手册》R08-28 原文为准） */
+  const RULES = {
+    STU: { next: "A1 类副驾驶（初始训练后）", text: "完成初始训练与本场带飞检查后进入 A1；该阶段硬性项数据源未单列，以训练记录为准。" },
+    CP_A1: { next: "A2 类副驾驶（自动晋级）", text: "建立航线运行经历：航线 ≥25h、100h 航线经历（本场训练检查合格后 120 天内）、跟班 2 个航段、本阶段起落 4 个。", clause: "3.4.4.3 建立航线运行经历" },
+    CP_A2: { next: "B 类副驾驶（晋级检查）", text: "转 B 类积累起落 ≥30 个、本机型经历 ≥300h、完成报务培训与一体化培训。" },
+    CP_B: { next: "C 类副驾驶（晋级检查）", text: "积累起落 ≥100 个、本机型经历 ≥600h、完成一体化培训。" },
+    CP_C: { next: "D 类副驾驶（晋级检查）", text: "积累起落 ≥200 个、本机型经历 ≥1500h、完成一体化培训。" },
+    CP_D: { next: "E 类副驾驶（升级训练）", text: "起落缺口 ≤0；升级次数满 3 次转资深副驾驶，不再进入升级训练；升级训练准入年龄 <45 岁。" },
+    CP_E: { next: "巡航机长（Z）", text: "左座累计时间 ≥250h、左座累计起落 ≥80 个，并完成航线飞行技术检查。" },
+    CAP_Z: { next: "A 类机长（首聘聘任）", text: "左座建立 25h/10 个起落的运行经历后可申请航线飞行技术检查；检查合格后按规定聘任 A 类机长。", clause: "3.4.4.6 机长聘任前的检查和审批" },
+    CAP_A: { next: "C 类机长", text: "二检通过后 210 个日历日内完成转 C 类检查；超过 180 天为内控提醒；逾期降为 D 类副驾驶并视为终止一次升级训练。", clause: "3.4.4.8(4)e 二检后 210 日历日转 C" },
+    CAP_C: { next: "D 类机长", text: "按机长技术等级划分与运行限制，满足 C 类机长的经历、检查与运行限制要求后进入 D 类。", clause: "3.4.4.8 机长技术等级划分及运行限制" },
+    CAP_D: { next: "E 类机长", text: "按机长技术等级划分与运行限制，满足 D 类机长的经历、检查与运行限制要求后进入 E 类。", clause: "3.4.4.8 机长技术等级划分及运行限制" },
+    CAP_E: { next: "F 类机长 / 教员", text: "进入高阶机长或教员通道，按高阶机长资格与教员等级要求执行。", clause: "3.4.4.8 机长技术等级划分及运行限制" },
+    CAP_F: { next: "教员通道", text: "F 类机长按教员资格要求进入教员通道。" },
+    INS: { next: "—", text: "教员资格每 36 个月更新一次（更新区间以手册为准），需保留带飞学员与检查记录。" }
+  };
+
+  function rulesOf(p) {
+    const r = RULES[p.stage] || {};
+    const next = r.next || "—";
+    const cite = r.clause ? r.clause : "3.4.4.5 升级训练培训规定";
+    const conds = (p.items || []).map(function (i) {
+      const need = i.need !== null && i.need !== undefined && i.need !== "" ? "（需 " + i.need + (i.unit ? " " + i.unit : "") + "）" : "";
+      return "<li>" + U.esc(i.name) + U.esc(need) + "</li>";
+    }).join("");
+    return "<b>下一阶段：</b>" + U.esc(next) + "<br>" + U.esc(r.text || "") +
+      (conds ? '<ol class="rulelist">' + conds + "</ol>" : "") +
+      '<div class="mini gray">依据《飞行技术管理手册》R08-28 · ' + U.esc(cite) + "（以手册原文为准）</div>";
+  }
+
   /* ---------- 小工具 ---------- */
 
   function ratio(p) {
@@ -120,13 +151,16 @@
       });
     }
     if (hasItems(p)) {
-      const rows = p.items.map(function (i) {
+      const row = function (i) {
         const tag = i.met ? '<span class="tag green">达标</span>' : i.met === false ? '<span class="tag red">未达标</span>' : '<span class="tag gray">未知</span>';
         const cur = i.cur === null || i.cur === undefined || i.cur === "" ? "—" : i.cur;
         const need = i.need !== null && i.need !== undefined && i.need !== "" ? " / " + i.need + (i.unit ? " " + U.esc(i.unit) : "") : "";
         return '<div class="itemrow">' + tag + " " + U.esc(i.name) + " <b>" + cur + "</b>" + need + "</div>";
-      }).join("");
-      secs.push({ h: "硬性项（" + unmet(p).length + " 项未达标）", html: rows });
+      };
+      const bad = p.items.filter(function (i) { return i.met !== true; });
+      const ok = p.items.filter(function (i) { return i.met === true; });
+      if (bad.length) secs.push({ h: "未满足（" + bad.length + " 项）", html: bad.map(row).join("") });
+      if (ok.length) secs.push({ h: "已满足（" + ok.length + " 项）", html: ok.map(row).join("") });
     }
     if (p.upg) {
       const u = p.upg;
@@ -155,6 +189,8 @@
         }).join("")
       });
     }
+    /* 晋升规则放最下面：下一阶段 + 条件清单 + 依据 */
+    secs.push({ h: "晋升规则", html: rulesOf(p) });
     U.openDrawer({ title: p.name + " · " + p.stageLabel, sub: U.esc(p.unit) + " 班组", sections: secs });
     const body = document.getElementById("dwBody");
     [].slice.call(body.querySelectorAll(".li[data-rid]")).forEach(function (n) {
@@ -496,8 +532,9 @@
     return c;
   }
 
-  root.SZChannel = { render: render, CH: CH };
+  root.SZChannel = { render: render, CH: CH, RULES: RULES, rulesOf: rulesOf };
 })(typeof globalThis !== "undefined" ? globalThis : this);
+
 
 
 

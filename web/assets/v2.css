@@ -209,6 +209,8 @@ h1,h2,h3,h4{margin:0;letter-spacing:-.01em}
 .dotdot.yellow{background:var(--yellow)} .dotdot.gray{background:var(--gray)}
 .itemrow{padding:5px 0;border-top:1px solid var(--line2);font-size:12.5px}
 .itemrow:first-child{border-top:0}
+.rulelist{margin:7px 0 6px 20px;padding:0;color:var(--ink2);font-size:12.5px;line-height:1.7}
+.rulelist li{padding:1px 0}
 
 /* 资质矩阵 */
 .tbl.matrix td,.tbl.matrix th{padding:6px 8px}

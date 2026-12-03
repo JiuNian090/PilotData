@@ -295,15 +295,18 @@
       secs.push({ h: "阶段与通道", html: stageHtml });
 
       if ((p.items || []).length) {
-        const html = p.items.map(function (i) {
-          const ok = i.met ? '<span class="tag green">达标</span>' : '<span class="tag red">未达标</span>';
+        const row = function (i) {
+          const ok = i.met ? '<span class="tag green">达标</span>' : i.met === false ? '<span class="tag red">未达标</span>' : '<span class="tag gray">未知</span>';
           const val = (i.cur === null || i.cur === undefined || i.cur === "") ? "—" : i.cur;
           return '<div class="itemrow">' + ok + " <b>" + U.esc(i.name) + "</b> " +
             val + (i.unit ? " " + U.esc(i.unit) : "") +
             (i.need !== null && i.need !== undefined && i.need !== "" ? " / 需 " + i.need + (i.unit ? " " + U.esc(i.unit) : "") : "") +
             (i.note ? '<span class="mini gray"> ' + U.esc(i.note) + "</span>" : "") + "</div>";
-        }).join("");
-        secs.push({ h: "阶段硬性项", html: html });
+        };
+        const bad = p.items.filter(function (i) { return i.met !== true; });
+        const ok = p.items.filter(function (i) { return i.met === true; });
+        if (bad.length) secs.push({ h: "阶段硬性项 · 未满足（" + bad.length + " 项）", html: bad.map(row).join("") });
+        if (ok.length) secs.push({ h: "阶段硬性项 · 已满足（" + ok.length + " 项）", html: ok.map(row).join("") });
       }
 
       if (list.length) {
@@ -326,6 +329,7 @@
         return '<span class="tag ' + cls + '">' + qn[k] + " " + U.esc(v || "未填") + "</span>";
       }).join(" ");
       secs.push({ h: "运行资质", html: qh });
+      if (root.SZChannel && root.SZChannel.rulesOf) secs.push({ h: "晋升规则", html: root.SZChannel.rulesOf(p) });
 
       U.openDrawer({
         title: p.name + " · " + p.stageLabel,
@@ -363,4 +367,5 @@
 
   root.SZRoster = { render: render };
 })(typeof globalThis !== "undefined" ? globalThis : this);
+
 
