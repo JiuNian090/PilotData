@@ -51,6 +51,9 @@
   .tbl tfoot { display: table-footer-group; }
   .tbl th { position: static !important; top: auto !important; padding: 3px 4px !important; }
   .tbl td { padding: 3px 4px !important; }
+  /* 屏上横滑用的冻结首列在纸上会叠字，打印时还原 */
+  .tblwrap.scroll-x .tbl td:first-child,
+  .tblwrap.scroll-x .tbl th:first-child { position: static !important; box-shadow: none !important; }
   .tbl tr { break-inside: avoid; }
   .tbl.matrix td, .tbl.matrix th, .tbl.matrix2 td, .tbl.matrix2 th { padding: 3px 3px !important; }
   .tbl.matrix td.mname, .tbl.matrix th.mname, .tbl.matrix2 td.mx-nm { min-width: 0 !important; }

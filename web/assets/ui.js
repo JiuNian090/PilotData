@@ -229,6 +229,37 @@
       w.parentNode.insertBefore(box, w.nextSibling);
       w.classList.add("tblhide");
     });
+    markScroll(host);
+  }
+
+  /* 宽表在平板上会超出卡片：不拆卡片（矩阵/名册靠列对齐看），
+     改成卡片内横向滑动 + 冻结第一列 + 一行提示，保证最右列可达。 */
+  function markScroll(host) {
+    host.querySelectorAll(".tblwrap").forEach(function (w) {
+      const tbl = w.querySelector("table.tbl");
+      if (!tbl) return;
+      const hidden = w.classList.contains("tblhide");
+      const over = !hidden && w.scrollWidth - w.clientWidth > 2;
+      w.classList.toggle("scroll-x", over);
+      let hint = w.nextElementSibling;
+      const has = hint && hint.classList && hint.classList.contains("thint");
+      if (over && !has) {
+        const h = el("div", "thint", "左右滑动查看全部列 →");
+        h.title = "点这里也可以往右翻";
+        h.onclick = function () {
+          w.scrollBy({ left: Math.min(320, w.scrollWidth - w.clientWidth), behavior: "smooth" });
+        };
+        w.parentNode.insertBefore(h, w.nextSibling);
+      } else if (!over && has) {
+        hint.remove();
+      }
+      if (!w.__sc) {
+        w.__sc = 1;
+        w.addEventListener("scroll", function () {
+          w.classList.toggle("scrolled", w.scrollLeft > 2);
+        }, { passive: true });
+      }
+    });
   }
 
   /* 打印 / 导出 PDF：先收起抽屉，等布局稳定再交给浏览器打印对话框 */

@@ -198,6 +198,30 @@ await guard("MOBILE", async () => {
   await page.cdp("Emulation.clearDeviceMetricsOverride");
 });
 
+/* 平板横屏：宽表在卡片内横滑，冻结首列，最右列可达，页面不横向溢出 */
+await guard("TABLET", async () => {
+  await page.cdp("Emulation.setDeviceMetricsOverride", { width: 1180, height: 820, deviceScaleFactor: 1, mobile: false });
+  const res = [];
+  for (const v of ["#/people", "#/quals"]) {
+    await open(v);
+    await installErrors();
+    res.push(await page.evaluate((view) => {
+      const wr = document.querySelector(".tblwrap");
+      const t = wr.querySelector("table.tbl");
+      const r = { view, ow: getComputedStyle(wr).overflowX, scrollX: wr.classList.contains("scroll-x") };
+      r.hint = wr.nextElementSibling && wr.nextElementSibling.classList.contains("thint");
+      r.bodyOver = document.body.scrollWidth - document.documentElement.clientWidth;
+      wr.scrollLeft = wr.scrollWidth;
+      const last = [...t.querySelectorAll("thead th")].pop();
+      r.lastVisible = Math.round(last.getBoundingClientRect().right) <= Math.round(wr.getBoundingClientRect().right) + 2;
+      r.firstStuck = Math.round(t.querySelector("tbody td:first-child").getBoundingClientRect().left) - Math.round(wr.getBoundingClientRect().left) <= 2;
+      wr.scrollLeft = 0;
+      return r;
+    }, v));
+  }
+  out("TABLET", res);
+  await page.cdp("Emulation.clearDeviceMetricsOverride");
+});
 /* 切屏耗时：hash 改完到两帧后 */
 await guard("TIMING", async () => {
   await open("#/overview");

@@ -704,3 +704,28 @@ h1,h2,h3,h4{margin:0;letter-spacing:-.01em}
   .mcard .mcr{padding:4px 0;font-size:12.5px}
   .mcard .mcl{flex-basis:68px}
 }
+
+/* ================= 平板（≤1280）：宽表卡片内横滑 =================
+   iPad 横屏约 1024~1194 CSS px，扣掉侧栏后正文只有 740~910，
+   名册 10 列 / 矩阵 13 列放不下。与其隐藏列或改卡片，不如：
+   ① 表格容器横向滑动 ② 冻结姓名列 ③ 右下角一行滑动提示。 */
+@media (max-width:1280px){
+  .tblwrap{overflow-x:auto;overflow-y:visible;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+  .stageblock .tblwrap{overflow-x:auto}
+  .tblwrap .tbl{font-size:12px}
+  .tblwrap .tbl th{padding:6px 8px;font-size:11px}
+  .tblwrap .tbl td{padding:6px 8px}
+  .tblwrap .tbl td.nm,.tblwrap .tbl th.nm{min-width:92px}
+}
+
+.tblwrap.scroll-x .tbl th:first-child,
+.tblwrap.scroll-x .tbl td:first-child{position:sticky;left:0;z-index:2;background:#fff}
+.tblwrap.scroll-x .tbl thead th:first-child{background:var(--navy-50);z-index:4}
+.tblwrap.scroll-x .tbl tbody tr:nth-child(even) td:first-child{background:#FBFCFE}
+.tblwrap.scroll-x .tbl tbody tr:nth-child(even):hover td:first-child{background:var(--navy-50)}
+.tblwrap.scroll-x .tbl tr:hover td:first-child{background:var(--navy-50)}
+.tblwrap.scroll-x.scrolled .tbl th:first-child,
+.tblwrap.scroll-x.scrolled .tbl td:first-child{box-shadow:10px 0 12px -12px rgba(0,0,0,.45)}
+
+.thint{display:flex;justify-content:flex-end;padding:6px 14px 10px;font-size:11.5px;color:var(--muted);cursor:pointer;user-select:none}
+@media print{ .thint{display:none !important} }
