@@ -4,7 +4,7 @@
   "use strict";
   const U = root.SZUI;
   const NAV = [
-    { g: "总览", items: [{ k: "overview", t: "驾驶舱", ic: "◎" }, { k: "alerts", t: "预警中心", ic: "⚠" }] },
+    { g: "总览", items: [{ k: "overview", t: "预警概览", ic: "◎" }, { k: "alerts", t: "预警中心", ic: "⚠" }] },
     { g: "人员", items: [{ k: "people", t: "人员名册", ic: "☰" }, { k: "quals", t: "资质矩阵", ic: "▤" }] },
     { g: "晋升通道", items: [
       { k: "fo", t: "副驾驶晋升", ic: "⇉" },
@@ -18,7 +18,7 @@
     { g: "数据", items: [{ k: "data", t: "数据与规则", ic: "⚙" }] }
   ];
   const TITLES = {
-    overview: ["驾驶舱", "分部健康度 · 今日必办"],
+    overview: ["预警概览", "分部健康度 · 今日必办"],
     alerts: ["预警中心", "按剩余天数分四级 · 点任一条看依据"],
     people: ["人员名册", "全员档案 · 搜索与筛选"],
     fo: ["副驾驶晋升", "A1 → A2 → B → C → D → E · 每段差什么"],
@@ -375,6 +375,7 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })(typeof globalThis !== "undefined" ? globalThis : this);
+
 
 
 

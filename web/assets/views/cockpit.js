@@ -1,4 +1,4 @@
-/* 驾驶舱：一眼看清"今天该找谁"。只读，不改数据。 */
+/* 预警概览：一眼看清"今天该找谁"。只读，不改数据。 */
 (function (root) {
   "use strict";
   const U = root.SZUI;
@@ -173,3 +173,4 @@
 
   root.SZCockpit = { render };
 })(typeof globalThis !== "undefined" ? globalThis : this);
+
