@@ -194,11 +194,8 @@ function loginPage(message, status) {
   .trails{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;opacity:.95}
   .flight{opacity:0;animation:flightFade var(--dur) linear var(--delay) infinite}
   @keyframes flightFade{0%{opacity:0}5%{opacity:1}82%{opacity:.92}100%{opacity:0}}
-  .wispwrap{filter:url(#wisp)}
-  .tr{fill:none;stroke-linecap:round}
-  .tr.core{stroke-width:1.7;opacity:.5}
-  .tr.thin{stroke-width:1.1;opacity:.32}
-  .tr.glow{stroke-width:14;opacity:.22;filter:url(#soft)}
+  .plume{stroke:none}
+  .plume.glow{filter:url(#soft);opacity:.4}
   .pl{fill:#FFFFFF}
 
   /* 登录卡 */
@@ -245,93 +242,62 @@ function loginPage(message, status) {
 
   <svg class="trails" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <defs>
-      <filter id="wisp" x="-8%" y="-8%" width="116%" height="116%">
-        <feTurbulence type="fractalNoise" baseFrequency="0.006 0.011" numOctaves="2" seed="7" result="n"/>
-        <feDisplacementMap in="SourceGraphic" in2="n" scale="10" xChannelSelector="R" yChannelSelector="G"/>
-      </filter>
       <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
-        <feGaussianBlur stdDeviation="4.2" result="b"/>
+        <feGaussianBlur stdDeviation="4.5" result="b"/>
         <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
       </filter>
       <radialGradient id="head">
-        <stop offset="0" stop-color="#FFFFFF" stop-opacity=".85"/>
-        <stop offset=".35" stop-color="#D6E6FF" stop-opacity=".38"/>
+        <stop offset="0" stop-color="#FFFFFF" stop-opacity=".9"/>
+        <stop offset=".38" stop-color="#D6E6FF" stop-opacity=".4"/>
         <stop offset="1" stop-color="#8FB7EE" stop-opacity="0"/>
       </radialGradient>
 
-      <linearGradient id="t1" gradientUnits="userSpaceOnUse" x1="-60" y1="760" x2="1500" y2="150">
+      <linearGradient id="g1" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1740" y2="0">
         <stop offset="0" stop-color="#A9C8F2" stop-opacity="0"/>
-        <stop offset=".22" stop-color="#B9D5F8" stop-opacity=".22"/>
-        <stop offset=".62" stop-color="#D7E8FF" stop-opacity=".62"/>
-        <stop offset="1" stop-color="#FFFFFF" stop-opacity=".98"/>
+        <stop offset=".15" stop-color="#BBD7FA" stop-opacity=".24"/>
+        <stop offset=".55" stop-color="#D9E9FF" stop-opacity=".46"/>
+        <stop offset="1" stop-color="#FFFFFF" stop-opacity=".62"/>
       </linearGradient>
-      <linearGradient id="t2" gradientUnits="userSpaceOnUse" x1="-40" y1="268" x2="1520" y2="30">
+      <linearGradient id="g2" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1700" y2="0">
         <stop offset="0" stop-color="#A9C8F2" stop-opacity="0"/>
-        <stop offset=".3" stop-color="#B9D5F8" stop-opacity=".18"/>
-        <stop offset="1" stop-color="#EAF3FF" stop-opacity=".8"/>
-      </linearGradient>
-      <linearGradient id="t3" gradientUnits="userSpaceOnUse" x1="880" y1="880" x2="1520" y2="470">
-        <stop offset="0" stop-color="#A9C8F2" stop-opacity="0"/>
-        <stop offset=".35" stop-color="#B9D5F8" stop-opacity=".2"/>
+        <stop offset=".15" stop-color="#BBD7FA" stop-opacity=".18"/>
         <stop offset="1" stop-color="#EAF3FF" stop-opacity=".72"/>
       </linearGradient>
 
-      <path id="p1" d="M-60 760 C 260 742 430 600 700 470 S 1120 232 1500 150"/>
-      <path id="p2" d="M-40 268 C 300 250 560 138 860 96 S 1280 34 1520 30"/>
-      <path id="p3" d="M880 880 C 1020 760 1180 640 1300 566 S 1460 486 1520 468"/>
-
-      <mask id="m1" maskUnits="userSpaceOnUse" x="-120" y="-120" width="1720" height="1120">
-        <use href="#p1" fill="none" stroke="#fff" stroke-width="10" stroke-dasharray="0 2600">
-          <animate attributeName="stroke-dasharray" values="0 2600;2600 0" dur="26s" begin="0s" repeatCount="indefinite"/>
-        </use>
-      </mask>
-      <mask id="m2" maskUnits="userSpaceOnUse" x="-120" y="-120" width="1720" height="1120">
-        <use href="#p2" fill="none" stroke="#fff" stroke-width="10" stroke-dasharray="0 2600">
-          <animate attributeName="stroke-dasharray" values="0 2600;2600 0" dur="34s" begin="9s" repeatCount="indefinite"/>
-        </use>
-      </mask>
-      <mask id="m3" maskUnits="userSpaceOnUse" x="820" y="400" width="760" height="560">
-        <use href="#p3" fill="none" stroke="#fff" stroke-width="10" stroke-dasharray="0 1200">
-          <animate attributeName="stroke-dasharray" values="0 1200;1200 0" dur="30s" begin="17s" repeatCount="indefinite"/>
-        </use>
-      </mask>
+      <clipPath id="c1"><rect x="0" y="-14" width="0" height="28">
+        <animate attributeName="width" values="0;1740" dur="26s" begin="0s" repeatCount="indefinite"/></rect></clipPath>
+      <clipPath id="c2"><rect x="0" y="-14" width="0" height="28">
+        <animate attributeName="width" values="0;1700" dur="34s" begin="9s" repeatCount="indefinite"/></rect></clipPath>
     </defs>
 
     <g class="flight" style="--dur:26s;--delay:0s">
-      <g class="wispwrap" mask="url(#m1)">
-        <use href="#p1" class="tr glow" stroke="url(#t1)"/>
-        <use href="#p1" class="tr core" stroke="url(#t1)"/>
-      </g>
-      <g>
-        <circle r="10" fill="url(#head)" opacity=".8"/>
-        <path class="pl" d="M-16-3.2 L-4-1.5 L11 0 L-4 1.5 L-16 3.2 L-8 0 Z"/>
-        <animateMotion dur="26s" begin="0s" repeatCount="indefinite" rotate="auto"><mpath href="#p1"/></animateMotion>
+      <g transform="translate(-140 706) rotate(-13.4)">
+        <g clip-path="url(#c1)">
+          <polygon class="plume glow" fill="url(#g1)" points="0,-5 1740,-1.3 1740,1.3 0,5"/>
+          <polygon class="plume" fill="url(#g1)" points="0,-2.2 1740,-.7 1740,.7 0,2.2"/>
+        </g>
+        <g>
+          <circle r="10" fill="url(#head)" opacity=".75"/>
+          <path class="pl" d="M9 0 L5-.9 L1.6-6.4 L-.4-6.4 L.4-1.1 L-7-2 L-9-.8 L-9 .8 L-7 2 L.4 1.1 L-.4 6.4 L1.6 6.4 L5 .9 Z" transform="scale(1.0)"/>
+          <animateMotion dur="26s" begin="0s" repeatCount="indefinite" rotate="auto" path="M15 0 L1755 0"/>
+        </g>
       </g>
     </g>
 
     <g class="flight" style="--dur:34s;--delay:9s">
-      <g class="wispwrap" mask="url(#m2)">
-        <use href="#p2" class="tr glow" stroke="url(#t2)"/>
-        <use href="#p2" class="tr core" stroke="url(#t2)"/>
-      </g>
-      <g>
-        <circle r="6" fill="url(#head)"/>
-        <path class="pl" d="M-10-2 L-2.6-1 L7.5 0 L-2.6 1 L-10 2 L-5 0 Z"/>
-        <animateMotion dur="34s" begin="9s" repeatCount="indefinite" rotate="auto"><mpath href="#p2"/></animateMotion>
+      <g transform="translate(-140 196) rotate(-4.6)">
+        <g clip-path="url(#c2)">
+          <polygon class="plume glow" fill="url(#g2)" points="0,-4 1700,-1.1 1700,1.1 0,4"/>
+          <polygon class="plume" fill="url(#g2)" points="0,-1.8 1700,-.6 1700,.6 0,1.8"/>
+        </g>
+        <g>
+          <circle r="8" fill="url(#head)" opacity=".7"/>
+          <path class="pl" d="M9 0 L5-.9 L1.6-6.4 L-.4-6.4 L.4-1.1 L-7-2 L-9-.8 L-9 .8 L-7 2 L.4 1.1 L-.4 6.4 L1.6 6.4 L5 .9 Z" transform="scale(.85)"/>
+          <animateMotion dur="34s" begin="9s" repeatCount="indefinite" rotate="auto" path="M13 0 L1713 0"/>
+        </g>
       </g>
     </g>
 
-    <g class="flight" style="--dur:30s;--delay:17s">
-      <g class="wispwrap" mask="url(#m3)">
-        <use href="#p3" class="tr glow" stroke="url(#t3)"/>
-        <use href="#p3" class="tr core" stroke="url(#t3)"/>
-      </g>
-      <g>
-        <circle r="5.5" fill="url(#head)"/>
-        <path class="pl" d="M-8-1.6 L-2-.8 L6 0 L-2 .8 L-8 1.6 L-4 0 Z"/>
-        <animateMotion dur="30s" begin="17s" repeatCount="indefinite" rotate="auto"><mpath href="#p3"/></animateMotion>
-      </g>
-    </g>
   </svg>
 </div>
 
