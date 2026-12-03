@@ -45,12 +45,17 @@
     const next = r.next || "—";
     const cite = r.clause ? r.clause : "3.4.4.5 升级训练培训规定";
     const conds = (p.items || []).map(function (i) {
-      const need = i.need !== null && i.need !== undefined && i.need !== "" ? "（需 " + i.need + (i.unit ? " " + i.unit : "") + "）" : "";
-      return "<li>" + U.esc(i.name) + U.esc(need) + "</li>";
+      const st = i.met === true ? "ok" : i.met === false ? "bad" : "unk";
+      const icon = st === "ok" ? "✓" : st === "bad" ? "!" : "○";
+      const need = i.need !== null && i.need !== undefined && i.need !== ""
+        ? U.esc(String(i.need)) + (i.unit ? " " + U.esc(i.unit) : "") : "";
+      return '<li class="rc-' + st + '"><span class="rc">' + icon + "</span><div>" + U.esc(i.name) +
+        (need ? '<span class="mini gray">需 ' + need + "</span>" : "") + "</div></li>";
     }).join("");
-    return "<b>下一阶段：</b>" + U.esc(next) + "<br>" + U.esc(r.text || "") +
-      (conds ? '<ol class="rulelist">' + conds + "</ol>" : "") +
-      '<div class="mini gray">依据《飞行技术管理手册》R08-28 · ' + U.esc(cite) + "（以手册原文为准）</div>";
+    return '<div class="nextstage"><span class="k">下一阶段</span><b>' + U.esc(next) + "</b>" +
+      (r.text ? '<div class="nstx">' + U.esc(r.text) + "</div>" : "") + "</div>" +
+      (conds ? '<ul class="ruleconds">' + conds + "</ul>" : "") +
+      '<div class="cite">依据《飞行技术管理手册》R08-28 · ' + U.esc(cite) + "（以手册原文为准）</div>";
   }
 
   /* ---------- 小工具 ---------- */
@@ -132,36 +137,42 @@
 
   function drawer(p, alerts) {
     const secs = [];
-    secs.push({
-      h: "位置",
-      html: U.esc(p.stageLabel) + " · 起始 <b>" + U.esc(p.stageSince || "—") + "</b>" +
-        (p.sinceSrc ? ' <span class="mini gray">（' + U.esc(p.sinceSrc) + "）</span>" : "") +
-        "<br>" + U.esc(p.unit) + " 班组 · 工号 " + U.esc(p.id || "—")
-    });
+    const pos = '<dl class="posgrid">' +
+      "<dt>本阶段</dt><dd>" + U.esc(p.stageLabel || "—") + "</dd>" +
+      "<dt>起始</dt><dd>" + U.esc(p.stageSince || "—") +
+        (p.sinceSrc ? ' <span class="mini gray">' + U.esc(p.sinceSrc) + "</span>" : "") + "</dd>" +
+      "<dt>班组</dt><dd>" + U.esc(p.unit || "—") + "</dd>" +
+      "<dt>工号</dt><dd>" + U.esc(p.id || "—") + "</dd></dl>";
+    secs.push({ h: "位置", html: pos });
+
     const pipe = p.pipe || {};
     if (pipe.ctlName) {
+      const tile = function (k, v, unit, tone) {
+        return '<div class="stat' + (tone ? " " + tone : "") + '"><div class="k">' + k +
+          '</div><div class="v">' + v + "<small>" + unit + "</small></div></div>";
+      };
+      const tiles = [];
+      if (pipe.used !== null && pipe.used !== undefined) tiles.push(tile("已用", pipe.used, "天", ""));
+      if (pipe.ctlLeft !== null && pipe.ctlLeft !== undefined) {
+        tiles.push(pipe.ctlLeft < 0 ? tile("已超期", Math.abs(pipe.ctlLeft), "天", "red")
+          : tile("剩余", pipe.ctlLeft, "天", pipe.ctlLeft <= 60 ? "amber" : ""));
+      }
+      if (pipe.gap !== null && pipe.gap !== undefined) tiles.push(tile("起落差", pipe.gap, "个", pipe.gap > 0 ? "amber" : "green"));
       secs.push({
         h: "分控线",
-        html: U.esc(pipe.ctlName) +
-          (pipe.used !== null && pipe.used !== undefined ? "：已用 <b>" + pipe.used + "</b> 天" : "") +
-          (pipe.ctlLeft !== null && pipe.ctlLeft !== undefined
-            ? "，剩余 <b>" + pipe.ctlLeft + "</b> 天" : "") +
-          (pipe.gap !== null && pipe.gap !== undefined ? "<br>起落还差 <b>" + pipe.gap + "</b> 个" : "") +
-          (pipe.eta ? "<br>按当前节奏预计 <b>" + U.esc(pipe.eta) + "</b> 达成" : "")
+        html: '<div class="ctlname">' + U.esc(pipe.ctlName) + "</div>" +
+          (tiles.length ? '<div class="statrow">' + tiles.join("") + "</div>" : "") +
+          (pipe.eta ? '<div class="note">按当前节奏预计 <b>' + U.esc(pipe.eta) + "</b> 达成</div>" : "")
       });
     }
+
     if (hasItems(p)) {
-      const row = function (i) {
-        const tag = i.met ? '<span class="tag green">达标</span>' : i.met === false ? '<span class="tag red">未达标</span>' : '<span class="tag gray">未知</span>';
-        const cur = i.cur === null || i.cur === undefined || i.cur === "" ? "—" : i.cur;
-        const need = i.need !== null && i.need !== undefined && i.need !== "" ? " / " + i.need + (i.unit ? " " + U.esc(i.unit) : "") : "";
-        return '<div class="itemrow">' + tag + " " + U.esc(i.name) + " <b>" + cur + "</b>" + need + "</div>";
-      };
       const bad = p.items.filter(function (i) { return i.met !== true; });
       const ok = p.items.filter(function (i) { return i.met === true; });
-      if (bad.length) secs.push({ h: "未满足（" + bad.length + " 项）", html: bad.map(row).join("") });
-      if (ok.length) secs.push({ h: "已满足（" + ok.length + " 项）", html: ok.map(row).join("") });
+      if (bad.length) secs.push({ h: "未满足（" + bad.length + " 项）", tone: "red", html: '<div class="itemlist">' + bad.map(U.itemRow).join("") + "</div>" });
+      if (ok.length) secs.push({ h: "已满足（" + ok.length + " 项）", tone: "green", html: '<div class="itemlist">' + ok.map(U.itemRow).join("") + "</div>" });
     }
+
     if (p.upg) {
       const u = p.upg;
       secs.push({
@@ -183,6 +194,7 @@
     if (alerts.length) {
       secs.push({
         h: "预警（" + alerts.length + " 条）",
+        tone: "red",
         html: alerts.map(function (a) {
           return '<div class="li" data-rid="' + U.esc(a.ruleId) + '" style="cursor:pointer"><div class="dot" style="background:var(--' + a.level + ')"></div>' +
             '<div><div class="tt">' + U.esc(a.topic) + '</div><div class="dd">' + U.esc(a.evidence || "") + "</div></div></div>";
@@ -190,8 +202,8 @@
       });
     }
     /* 晋升规则放最下面：下一阶段 + 条件清单 + 依据 */
-    secs.push({ h: "晋升规则", html: rulesOf(p) });
-    U.openDrawer({ title: p.name + " · " + p.stageLabel, sub: U.esc(p.unit) + " 班组", sections: secs });
+    secs.push({ h: "晋升规则", tone: "navy", html: rulesOf(p) });
+    U.openDrawer({ title: p.name + " · " + p.stageLabel, sub: U.esc(p.unit) + " 班组 · 工号 " + U.esc(p.id || "—"), sections: secs });
     const body = document.getElementById("dwBody");
     [].slice.call(body.querySelectorAll(".li[data-rid]")).forEach(function (n) {
       n.onclick = function () {

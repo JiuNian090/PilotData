@@ -272,41 +272,52 @@
 
     function personDrawer(p, list) {
       const secs = [];
+      const rowsHtml = function (rows) {
+        return '<dl class="posgrid">' + rows.map(function (r) { return "<dt>" + r[0] + "</dt><dd>" + r[1] + "</dd>"; }).join("") + "</dl>";
+      };
+      const stat = function (k, v, u, tone) {
+        return '<div class="stat' + (tone ? " " + tone : "") + '"><div class="k">' + k + '</div><div class="v">' + v + "<small>" + u + "</small></div></div>";
+      };
+      const age = p.age ? p.age + " 岁" + (p.ageEst ? "（按年龄列估算）" : "") : "";
       secs.push({
         h: "基本信息",
-        html: "员工号 <b>" + U.esc(short(p.id)) + "</b> · " + U.esc(short(p.unit)) + " 班组 · " +
-          "出生 <b>" + U.esc(short(p.birth)) + "</b>" + (p.age ? "（" + p.age + " 岁" + (p.ageEst ? "，按年龄列估算" : "") + "）" : "") + "<br>" +
-          "总经历 <b>" + (p.totalH ? Math.round(p.totalH) + " h" : "—") + "</b> · 总起落 <b>" + (p.totalLdg || "—") + "</b> · " +
-          "英语 <b>" + U.esc(short(p.enLevel)) + " 级</b>" + (p.enExp ? "（" + U.esc(p.enExp) + " 到期）" : "") + "<br>" +
-          "最后修改 <b>" + U.esc(short(p.modifiedAt)) + "</b>（" + U.esc(short(p.modifiedBy)) + "）" +
-          (p.staleDays ? " · 已 " + p.staleDays + " 天未更新" : "")
+        html: rowsHtml([
+          ["员工号", U.esc(short(p.id))],
+          ["班组", U.esc(short(p.unit)) + " 班组"],
+          ["出生", U.esc(short(p.birth)) + (age ? ' <span class="mini gray">' + age + "</span>" : "")],
+          ["经历", (p.totalH ? Math.round(p.totalH) + " h" : "—") + " · " + (p.totalLdg || "—") + " 起落"],
+          ["英语", U.esc(short(p.enLevel)) + " 级" + (p.enExp ? '<span class="mini gray"> ' + U.esc(p.enExp) + " 到期</span>" : "")],
+          ["最后修改", U.esc(short(p.modifiedAt)) + (p.modifiedBy ? " · " + U.esc(short(p.modifiedBy)) : "") +
+            (p.staleDays ? ' <span class="tag red">' + p.staleDays + " 天未更新</span>" : "")]
+        ])
       });
-      let stageHtml = U.esc(p.stageLabel) + " · 起始 <b>" + U.esc(short(p.stageSince)) + "</b>" +
-        (p.sinceSrc ? '<span class="mini gray">（' + U.esc(p.sinceSrc) + "）</span>" : "");
       const pipe = p.pipe || {};
-      if (pipe.ctlName && pipe.used !== null && pipe.used !== undefined) {
-        stageHtml += "<br>" + U.esc(pipe.ctlName) + "：已用 <b>" + pipe.used + "</b> 天" +
-          (pipe.ctlLeft !== null && pipe.ctlLeft !== undefined ? "，剩余 <b>" + pipe.ctlLeft + "</b> 天" : "");
-      }
       const upg = p.upg || {};
-      if (upg.times !== null && upg.times !== undefined) {
-        stageHtml += "<br>升级次数 <b>" + upg.times + "</b>" + (upg.remark ? " · " + U.esc(upg.remark) : "");
+      let stageHtml = rowsHtml([
+        ["本阶段", U.esc(p.stageLabel)],
+        ["起始", U.esc(short(p.stageSince)) + (p.sinceSrc ? ' <span class="mini gray">' + U.esc(p.sinceSrc) + "</span>" : "")]
+      ]);
+      if (pipe.ctlName && pipe.used !== null && pipe.used !== undefined) {
+        const tiles = [stat("已用", pipe.used, "天")];
+        if (pipe.ctlLeft !== null && pipe.ctlLeft !== undefined) {
+          tiles.push(pipe.ctlLeft < 0 ? stat("已超期", Math.abs(pipe.ctlLeft), "天", "red")
+            : stat("剩余", pipe.ctlLeft, "天", pipe.ctlLeft <= 60 ? "amber" : ""));
+        }
+        if (upg.times !== null && upg.times !== undefined) tiles.push(stat("升级", upg.times, "次"));
+        stageHtml += '<div class="ctlname" style="margin-top:9px">' + U.esc(pipe.ctlName) + "</div>" +
+          '<div class="statrow">' + tiles.join("") + "</div>" +
+          (upg.remark ? '<div class="note">' + U.esc(upg.remark) + "</div>" : "");
+      } else if (upg.times !== null && upg.times !== undefined) {
+        stageHtml += '<div class="ctlname" style="margin-top:9px">升级次数 ' + upg.times + " 次" +
+          (upg.remark ? " · " + U.esc(upg.remark) : "") + "</div>";
       }
       secs.push({ h: "阶段与通道", html: stageHtml });
 
       if ((p.items || []).length) {
-        const row = function (i) {
-          const ok = i.met ? '<span class="tag green">达标</span>' : i.met === false ? '<span class="tag red">未达标</span>' : '<span class="tag gray">未知</span>';
-          const val = (i.cur === null || i.cur === undefined || i.cur === "") ? "—" : i.cur;
-          return '<div class="itemrow">' + ok + " <b>" + U.esc(i.name) + "</b> " +
-            val + (i.unit ? " " + U.esc(i.unit) : "") +
-            (i.need !== null && i.need !== undefined && i.need !== "" ? " / 需 " + i.need + (i.unit ? " " + U.esc(i.unit) : "") : "") +
-            (i.note ? '<span class="mini gray"> ' + U.esc(i.note) + "</span>" : "") + "</div>";
-        };
         const bad = p.items.filter(function (i) { return i.met !== true; });
         const ok = p.items.filter(function (i) { return i.met === true; });
-        if (bad.length) secs.push({ h: "阶段硬性项 · 未满足（" + bad.length + " 项）", html: bad.map(row).join("") });
-        if (ok.length) secs.push({ h: "阶段硬性项 · 已满足（" + ok.length + " 项）", html: ok.map(row).join("") });
+        if (bad.length) secs.push({ h: "阶段硬性项 · 未满足（" + bad.length + " 项）", tone: "red", html: '<div class="itemlist">' + bad.map(U.itemRow).join("") + "</div>" });
+        if (ok.length) secs.push({ h: "阶段硬性项 · 已满足（" + ok.length + " 项）", tone: "green", html: '<div class="itemlist">' + ok.map(U.itemRow).join("") + "</div>" });
       }
 
       if (list.length) {
@@ -316,7 +327,7 @@
             "</div><div class=\"dd\">" + U.esc(a.evidence || "") + "</div></div>" +
             '<div class="num">' + U.esc(U.daysText(a.days) || "") + "</div></div>";
         }).join("");
-        secs.push({ h: "预警与缺口（" + list.length + " 条）", html: html });
+        secs.push({ h: "预警与缺口（" + list.length + " 条）", tone: "red", html: html });
       } else {
         secs.push({ h: "预警与缺口", text: "当前没有预警。若资质项缺字段，规则会沉默而不是误报。" });
       }
@@ -328,8 +339,8 @@
         const cls = v === "具备" ? "green" : v === "不涉及" ? "gray" : v ? "red" : "gray";
         return '<span class="tag ' + cls + '">' + qn[k] + " " + U.esc(v || "未填") + "</span>";
       }).join(" ");
-      secs.push({ h: "运行资质", html: qh });
-      if (root.SZChannel && root.SZChannel.rulesOf) secs.push({ h: "晋升规则", html: root.SZChannel.rulesOf(p) });
+      secs.push({ h: "运行资质", tone: "navy", html: qh });
+      if (root.SZChannel && root.SZChannel.rulesOf) secs.push({ h: "晋升规则", tone: "navy", html: root.SZChannel.rulesOf(p) });
 
       U.openDrawer({
         title: p.name + " · " + p.stageLabel,

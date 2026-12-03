@@ -148,7 +148,7 @@
     const b = $("#dwBody");
     b.innerHTML = "";
     (o.sections || []).forEach((s) => {
-      const n = el("div", "sec");
+      const n = el("div", "sec" + (s.tone ? " t-" + s.tone : ""));
       n.appendChild(el("h4", null, esc(s.h)));
       if (s.quote) {
         const q = el("div", "quote");
@@ -156,7 +156,7 @@
         if (s.page) q.appendChild(el("span", "pg", "《飞行技术管理手册》R08-28 · 第 " + esc(s.page) + " 页"));
         n.appendChild(q);
       } else if (s.html) {
-        n.appendChild(el("p", null, s.html));
+        n.appendChild(el("div", "secbody", s.html));
       } else {
         n.appendChild(el("p", null, esc(s.text || "")));
       }
@@ -171,6 +171,21 @@
     drw.classList.remove("on");
     mask.classList.remove("on");
     unlockScroll();
+  }
+
+  /* 硬性项行：左侧状态圆点 + 名称/要求 + 右侧现值，抽屉里统一用它 */
+  function itemRow(i) {
+    const st = i.met === true ? "ok" : i.met === false ? "bad" : "unk";
+    const icon = st === "ok" ? "✓" : st === "bad" ? "!" : "?";
+    const title = st === "ok" ? "已达到" : st === "bad" ? "未达到" : "数据未知";
+    const cur = (i.cur === null || i.cur === undefined || i.cur === "") ? "—" : esc(String(i.cur));
+    const need = (i.need === null || i.need === undefined || i.need === "") ? "" : esc(String(i.need)) + (i.unit ? " " + esc(i.unit) : "");
+    return '<div class="itrow st-' + st + '" title="' + title + '">' +
+      '<span class="itc">' + icon + "</span>" +
+      '<div class="itn"><b>' + esc(i.name) + "</b>" +
+        (i.note ? '<span class="itneed">' + esc(i.note) + "</span>" : "") +
+      "</div>" +
+      '<div class="itv">' + cur + (need ? "<i> / " + need + "</i>" : "") + "</div></div>";
   }
 
   /* 预警 → 抽屉（条款原文从 SZClauseText 取） */
@@ -335,7 +350,7 @@
 
   root.SZUI = {
     el, $, $$, esc, LEVEL, KIND, daysText, kpi, card,
-    levelTag, clauseTag, doubtTag, openDrawer, closeDrawer, alertDrawer, adaptTables, ask,
+    levelTag, clauseTag, doubtTag, openDrawer, closeDrawer, alertDrawer, adaptTables, ask, itemRow,
     qs, hashFor, syncHash, on, isNarrow, printPage
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);

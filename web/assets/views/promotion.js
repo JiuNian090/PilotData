@@ -24,7 +24,7 @@
       const u = p.upg;
       const needH = left(u.needH, u.totalH), needLdg = left(u.needLdg, u.totalLdg);
       secs.push({
-        h: "拟升级",
+        h: "拟升级", tone: "navy",
         html: "升级次数 <b>" + (u.times || 0) + " 次</b>　上次检查 <b>" + U.esc(fmtDate(u.lastCheck)) + "</b><br>" +
           "总经历 <b>" + fmtH(u.totalH) + "</b>　总起落 <b>" + (u.totalLdg || "—") + "</b><br>" +
           (needH > 0 || needLdg > 0
@@ -36,35 +36,29 @@
     if (p.seat) {
       const x = p.seat;
       secs.push({
-        h: "左座",
+        h: "左座", tone: "navy",
         html: "左座开始 <b>" + U.esc(fmtDate(x.start)) + "</b><br>" +
           "小时 <b>" + (x.h || 0) + " / " + (x.needH || "—") + "</b>　起落 <b>" + (x.ldg || 0) + " / " + (x.needLdg || "—") + "</b><br>" +
           "检查 <b>" + U.esc(x.checkType || "—") + "</b>　日期 <b>" + U.esc(fmtDate(x.checkDate)) + "</b>　结果 <b>" + U.esc(x.checkResult || "—") + "</b>"
       });
     }
     if ((p.items || []).length) {
-      const row = function (i) {
-        const ok = i.met ? '<span class="tag green">达标</span>' : i.met === false ? '<span class="tag red">未达标</span>' : '<span class="tag gray">未知</span>';
-        const val = (i.cur === null || i.cur === undefined || i.cur === "") ? "—" : i.cur;
-        return '<div class="itemrow">' + ok + " <b>" + U.esc(i.name) + "</b> " + val +
-          (i.need !== null && i.need !== undefined && i.need !== "" ? " / 需 " + i.need + (i.unit ? " " + U.esc(i.unit) : "") : "") + "</div>";
-      };
       const bad = p.items.filter(function (i) { return i.met !== true; });
       const ok = p.items.filter(function (i) { return i.met === true; });
-      if (bad.length) secs.push({ h: "硬性项 · 未满足（" + bad.length + " 项）", html: bad.map(row).join("") });
-      if (ok.length) secs.push({ h: "硬性项 · 已满足（" + ok.length + " 项）", html: ok.map(row).join("") });
+      if (bad.length) secs.push({ h: "硬性项 · 未满足（" + bad.length + " 项）", tone: "red", html: '<div class="itemlist">' + bad.map(U.itemRow).join("") + "</div>" });
+      if (ok.length) secs.push({ h: "硬性项 · 已满足（" + ok.length + " 项）", tone: "green", html: '<div class="itemlist">' + ok.map(U.itemRow).join("") + "</div>" });
     }
     const mine = (alerts || []).filter(function (a) { return a.pid === p.id; });
     secs.push(mine.length
       ? {
-        h: "预警（" + mine.length + " 条）",
+        h: "预警（" + mine.length + " 条）", tone: "red",
         html: mine.map(function (a) {
           return '<div class="itemrow"><span class="adot ' + a.level + '"></span><b>' + U.esc(a.topic) + "</b>" +
             '<span class="mini gray">' + U.esc(a.clause || "") + "</span><br><span class=\"mini\">" + U.esc(a.evidence || "") + "</span></div>";
         }).join("")
       }
       : { h: "预警", text: "当前没有预警" });
-    if (root.SZChannel && root.SZChannel.rulesOf) secs.push({ h: "晋升规则", html: root.SZChannel.rulesOf(p) });
+    if (root.SZChannel && root.SZChannel.rulesOf) secs.push({ h: "晋升规则", tone: "navy", html: root.SZChannel.rulesOf(p) });
     U.openDrawer({ title: p.name + " · " + (p.stageLabel || ""), sub: (p.unit || "") + " 班组 · " + (p.id || ""), sections: secs });
   }
 
@@ -201,6 +195,7 @@
 
   root.SZPromotion = { renderUpg: renderUpg, renderSeat: renderSeat };
 })(window);
+
 
 
 
