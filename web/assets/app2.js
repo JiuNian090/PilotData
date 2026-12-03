@@ -152,9 +152,6 @@
     bar.appendChild(ttl);
     bar.appendChild(U.el("span", "sp"));
     const D = root.DATA;
-    const tv = U.el("button", "btn", "投屏");
-    tv.onclick = () => { location.href = location.pathname + "?tv=1#/overview"; };
-    bar.appendChild(tv);
     const pr = U.el("button", "btn", "打印 / PDF");
     pr.title = "打印当前页；在打印对话框里选“另存为 PDF”";
     pr.onclick = () => { if (U.printPage) U.printPage(); else window.print(); };
@@ -530,7 +527,6 @@
       if (mq.addEventListener) mq.addEventListener("change", onTurn);
       else if (mq.addListener) mq.addListener(onTurn);
     }
-    if (/[?&]tv=1/.test(location.search)) document.body.classList.add("tv");
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);

@@ -9,7 +9,7 @@
 
   /* 外壳里只留内容 */
   .side, .topbar, .mnav, .mnav-mask, .mnav-btn, .filters,
-  .tvbar, .tvprog, .mask, .drawer, .dsacts, .modebtn, .stabs, .legend,
+  .mask, .drawer, .dsacts, .modebtn, .stabs, .legend,
   .btn, .fchip, .stab { display: none !important; }
   .app { display: block !important; }
   .main { padding: 0 !important; }
@@ -58,12 +58,6 @@
 
   .chip, .tag { font-size: 8.5px !important; padding: 0 3px !important; }
   .mini, .empty, .hint { font-size: 8.5px !important; }
-
-  /* 深色投屏页直接打印时也回白底黑字 */
-  body.tv { background: #fff !important; }
-  body.tv .card, body.tv .kpi, body.tv .col, body.tv .ac { background: #fff !important; color: #111 !important; border-color: #CDD5E1 !important; }
-  body.tv .card > header, body.tv .col > header { background: #F4F7FC !important; }
-  body.tv .kpi .vv, body.tv .li .tt, body.tv .card > header h3, body.tv .ac .who { color: #111 !important; }
 
   a { color: #111 !important; text-decoration: none !important; }
 }

@@ -2,7 +2,7 @@
 
 一个**纯静态、无后端、无构建**的网页工具：把金山多维表格导出的整份 Excel 拖进浏览器，就地算出每个人的**技术阶段、训练缺口、资质到期与预警**，并给出规章依据。数据不上传、不联网、只存在本机浏览器里。
 
-> 现在处于 P6：导入（P2）、规则层（P3）、外壳与驾驶舱/预警中心（P4）、四屏（P5）已完成；**投屏轮播（`?tv=1`）、打印/另存 PDF、筛选写进 URL、手机卡片流**已上线。名册、矩阵、预警中心的筛选可以直接收藏或转发链接。
+> 现在处于 P6：导入（P2）、规则层（P3）、外壳与驾驶舱/预警中心（P4）、四屏（P5）已完成；**打印/另存 PDF、筛选写进 URL、手机卡片流**已上线。名册、矩阵、预警中心的筛选可以直接收藏或转发链接。投屏（`?tv=1`）按用户要求取消，代码已移除。
 
 ---
 
@@ -43,7 +43,6 @@ web/              发布物（可直接静态托管）
   index.html      外壳：脚本顺序（xlsx→schema→ingest→engine→rules→boot→ui→views→app2）
   assets/
     app2.js       应用外壳：导航、路由、数据页（导入/报告/规则说明）、打印页眉
-    tv.js         投屏轮播（?tv=1）：三屏轮换、进度条、暂停与键控
     raw.js        原始记录表抽取（队伍与事务用的 8 张表，随 DATA 一起存）
     views/
       cockpit.js  驾驶舱：四级 KPI、阶段态势、班组对比、今日必办、数据缺口
@@ -74,7 +73,7 @@ tools/            本机脚本（不进网页，全部可提交）
   kb/             手册 → 知识库抽取管线 + 规则库生成 + 条款/同步回查
   test_ingest.mjs / test_rules.mjs   导入与规则回归（末行 PASS 才算过）
   gate_test.mjs  部署密码门自测（30 组用例）
-  ego-p6.mjs     P6 浏览器验收：投屏/打印/URL 筛选/手机卡片（需 Full Access）
+  ego-p6.mjs     P6 浏览器验收：打印/URL 筛选/手机卡片/空态/对比度（需 Full Access）
   make_datajs.cjs 从整份 xlsx 重新生成 data/build/data.js
   gen_schema.py + live-schema.json   重新生成 web/assets/schema.js
   ego-smoke.mjs   ego-browser 页面冒烟（需 danger-full-access）

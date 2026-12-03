@@ -1,4 +1,4 @@
-// P6 验收：投屏轮播 / 打印样式 / URL 筛选 / 手机卡片流 / 空态 / 对比度
+// P6 验收：打印样式 / URL 筛选 / 手机卡片流 / 空态 / 对比度
 const fs = await import("node:fs/promises");
 const { dirname, join } = await import("node:path");
 const { fileURLToPath } = await import("node:url");
@@ -60,49 +60,6 @@ await guard("CONTRAST", async () => {
   out("CONTRAST", data);
 });
 
-/* 投屏轮播 */
-await guard("TV", async () => {
-  await open("?tv=1&cycle=5");
-  await installErrors();
-  await page.waitForTimeout(600);
-  out("TV_BOOT", await page.evaluate(() => ({
-    tv: document.body.classList.contains("tv"),
-    bar: !!document.querySelector(".tvbar"),
-    prog: !!document.querySelector(".tvprog i"),
-    scene: (document.querySelector(".tvscene b") || {}).textContent,
-    hash: location.hash
-  })));
-  await shot("/p6-1-tv-overview.png");
-  const t0 = Date.now();
-  let hash = "";
-  while (Date.now() - t0 < 9000) {
-    await page.waitForTimeout(400);
-    hash = await page.evaluate(() => location.hash);
-    if (hash === "#/alerts") break;
-  }
-  const progW = await page.evaluate(() => parseFloat((document.querySelector(".tvprog i") || {}).style?.width || "0"));
-  out("TV_ROTATE", { hash, progress: progW, scene: await page.evaluate(() => (document.querySelector(".tvscene b") || {}).textContent) });
-  await shot("/p6-2-tv-alerts.png");
-  // 空格暂停
-  await page.evaluate(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: " ", code: "Space", bubbles: true })));
-  await page.waitForTimeout(200);
-  const c1 = await page.evaluate(() => (document.querySelector(".tvcnt") || {}).textContent);
-  await page.waitForTimeout(2500);
-  const c2 = await page.evaluate(() => (document.querySelector(".tvcnt") || {}).textContent);
-  const paused = await page.evaluate(() => !!document.querySelector(".tvbar.paused"));
-  out("TV_PAUSE", { paused, cnt1: c1, cnt2: c2, same: c1 === c2 });
-  // → 手动切屏
-  await page.evaluate(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
-  await page.waitForTimeout(400);
-  out("TV_NEXT", { hash: await page.evaluate(() => location.hash), scene: await page.evaluate(() => (document.querySelector(".tvscene b") || {}).textContent) });
-  // Esc 退出
-  await page.evaluate(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
-  await page.waitForLoadState("load");
-  await page.waitForTimeout(600);
-  out("TV_EXIT", await page.evaluate(() => ({ tv: document.body.classList.contains("tv"), bar: !!document.querySelector(".tvbar"), hash: location.hash, search: location.search })));
-  await shot("/p6-3-tv-exit.png");
-});
-
 /* URL 筛选：名册 */
 await guard("ROSTER_URL", async () => {
   await open("#/people");
@@ -113,7 +70,11 @@ await guard("ROSTER_URL", async () => {
     return op ? op.value : null;
   });
   if (!stage) return out("ROSTER_URL", { skipped: "no stage option" });
-  await page.evaluate((v) => { const s = document.querySelectorAll(".filters select")[0]; s.value = v; s.dispatchEvent(new Event("change", { bubbles: true })); }, stage);
+  await page.evaluate((v) => {
+    const s = document.querySelectorAll(".filters select")[0];
+    s.value = v;
+    s.dispatchEvent(new Event("change", { bubbles: true }));
+  }, stage);
   await page.waitForTimeout(500);
   const before = await page.evaluate(() => ({ hash: location.hash, rows: document.querySelectorAll(".tbl tbody tr").length }));
   await page.goto(PAGE + "#/people?stage=" + encodeURIComponent(stage));
@@ -144,7 +105,10 @@ await guard("MATRIX_URL", async () => {
     allRows,
     rows: document.querySelectorAll(".tbl.matrix2 tbody tr").length,
     lackOn: !!document.querySelector(".filters .fchip.on"),
-    reset: (() => { const b = [...document.querySelectorAll(".filters button")].find((n) => n.textContent.indexOf("清除") >= 0); return b ? b.textContent : null; })()
+    reset: (() => {
+      const b = [...document.querySelectorAll(".filters button")].find((n) => n.textContent.indexOf("清除") >= 0);
+      return b ? b.textContent : null;
+    })()
   }), all));
   await shot("/p6-5-matrix-url.png");
 });
@@ -191,7 +155,6 @@ await guard("PRINT", async () => {
       phTitle: (document.querySelector(".printhead .ph-t") || {}).textContent,
       phSub: (document.querySelector(".printhead .ph-s") || {}).textContent,
       mcards: vis(".mcards"),
-      tvbar: vis(".tvbar"),
       thead: vis(".tbl thead"),
       cardShadow: (() => { const c = document.querySelector(".card"); return c ? getComputedStyle(c).boxShadow : null; })()
     };

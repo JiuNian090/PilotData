@@ -45,17 +45,7 @@ console.log("DRAWER2", JSON.stringify(await page.evaluate(() => ({
   needs: ((document.querySelectorAll(".drawer .sec p")[2] || {}).innerText || "").slice(0, 60),
 }))));
 await page.screenshot({ path: DIR + "/p4-3-drawer.png" });
-
-// 投屏模式
-await page.evaluate((u) => { document.querySelector("#dwX").click(); location.href = u + "?tv=1#/overview"; }, PAGE);
-await page.waitForLoadState("load");
-await page.waitForTimeout(1200);
-console.log("TV", JSON.stringify(await page.evaluate(() => ({
-  tv: document.body.classList.contains("tv"),
-  side: !!document.querySelector(".side") && getComputedStyle(document.querySelector(".side")).display,
-  kpis: [...document.querySelectorAll(".kpi .vv")].map((n) => n.textContent.trim()),
-}))));
-await page.screenshot({ path: DIR + "/p4-5-tv.png" });
+await page.evaluate(() => { const x = document.querySelector("#dwX"); if (x) x.click(); });
 
 console.log("ERRORS", JSON.stringify(await page.evaluate(() => window.__errs || [])));
 await task.finish({ keep: [] });
