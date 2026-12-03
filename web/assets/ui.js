@@ -103,19 +103,31 @@
 
   /* ---------- 抽屉 ---------- */
   let mask = null, drw = null, lockY = 0;
+  function blockWheel(e) {
+    if (e.target && e.target.closest && e.target.closest(".drawer")) return;
+    if (e.cancelable) e.preventDefault();
+  }
+  function blockTouch(e) {
+    if (e.target && e.target.closest && e.target.closest(".drawer")) return;
+    if (e.cancelable) e.preventDefault();
+  }
+  /* 只锁滚动，不动 body 定位：body 一旦 fixed，内部 sticky 的侧栏与顶栏会跟着上移、露出白底 */
   function lockScroll() {
     if (document.body.classList.contains("drawer-open")) return;
     lockY = window.scrollY || document.documentElement.scrollTop || 0;
-    document.body.style.top = (-lockY) + "px";
     document.body.classList.add("drawer-open");
     document.documentElement.classList.add("drawer-open");
+    document.addEventListener("wheel", blockWheel, { passive: false });
+    document.addEventListener("touchmove", blockTouch, { passive: false });
   }
   function unlockScroll() {
     if (!document.body.classList.contains("drawer-open")) return;
     document.body.classList.remove("drawer-open");
     document.documentElement.classList.remove("drawer-open");
-    document.body.style.top = "";
-    window.scrollTo(0, lockY);
+    document.removeEventListener("wheel", blockWheel);
+    document.removeEventListener("touchmove", blockTouch);
+    const now = window.scrollY || document.documentElement.scrollTop || 0;
+    if (now !== lockY) window.scrollTo(0, lockY);
   }
   function ensureDrawer() {
     if (drw) return;
