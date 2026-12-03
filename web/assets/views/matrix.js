@@ -7,6 +7,9 @@
     ["enea", "ENEA"], ["esea", "ESEA"], ["rnea", "RNEA"], ["rsea", "RSEA"]
   ];
   const S = { unit: "all", stage: "all", lack: false, sort: "lack", dir: -1 };
+  const DEFAULTS = { unit: "all", stage: "all", lack: false, sort: "lack", dir: -1 };
+  const SORTABLE = ["name", "stage", "lack", "en", "alert"].concat(Q.map(function (q) { return "q_" + q[0]; }));
+  function hasFilter() { return S.unit !== "all" || S.stage !== "all" || S.lack; }
 
   function cellOf(v) {
     if (v === "具备") return { cls: "on", t: "●", tip: "具备" };
@@ -45,6 +48,14 @@
     });
     stages.sort(function (a, b) { return a.o - b.o; });
 
+    /* 筛选状态从地址栏复原：#/quals?unit=三分部&stage=CP_A1&lack=1&sort=name */
+    const su0 = U.qs();
+    S.unit = units.indexOf(su0.unit) >= 0 ? su0.unit : "all";
+    S.stage = stages.some(function (s) { return s.v === su0.stage; }) ? su0.stage : "all";
+    S.lack = U.on(su0.lack);
+    S.sort = SORTABLE.indexOf(su0.sort) >= 0 ? su0.sort : DEFAULTS.sort;
+    S.dir = su0.dir === "asc" ? 1 : su0.dir === "desc" ? -1 : (su0.sort ? 1 : DEFAULTS.dir);
+
     /* 覆盖度（紧凑条） */
     const cov = U.el("div", "covstrip");
     const n = D.people.length;
@@ -73,6 +84,13 @@
     const lk = U.el("button", "fchip" + (S.lack ? " on" : ""), "只看有缺项");
     lk.onclick = function () { S.lack = !S.lack; lk.classList.toggle("on", S.lack); paint(); };
     bar.appendChild(lk);
+    const reset = U.el("button", "btn ghost", "清除筛选");
+    reset.onclick = function () {
+      S.unit = "all"; S.stage = "all"; S.lack = false; S.sort = DEFAULTS.sort; S.dir = DEFAULTS.dir;
+      su.value = "all"; ss.value = "all"; lk.classList.remove("on");
+      paint();
+    };
+    bar.appendChild(reset);
     bar.appendChild(U.el("span", "sp"));
     const cnt = U.el("span", "cnt", "");
     bar.appendChild(cnt);
@@ -145,6 +163,14 @@
         return d * S.dir;
       });
       cnt.textContent = "命中 " + rows.length + " / " + D.people.length + " 人";
+      reset.style.display = hasFilter() ? "" : "none";
+      U.syncHash(U.hashFor("quals", {
+        unit: S.unit,
+        stage: S.stage,
+        lack: S.lack,
+        sort: S.sort === DEFAULTS.sort && S.dir === DEFAULTS.dir ? "" : S.sort,
+        dir: S.sort === DEFAULTS.sort && S.dir === DEFAULTS.dir ? "" : (S.dir < 0 ? "desc" : "asc")
+      }));
       [].slice.call(htr.children).forEach(function (th) {
         const k = th.getAttribute("data-k");
         const c = HCOLS.filter(function (x) { return x.k === k; })[0];
@@ -175,6 +201,7 @@
         tb.appendChild(tr);
       });
       if (!rows.length) tb.innerHTML = '<tr><td colspan="' + HCOLS.length + '"><div class="empty">没有匹配的人员</div></td></tr>';
+      if (U.adaptTables) U.adaptTables(card);
     }
     paint();
 

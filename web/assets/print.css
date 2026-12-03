@@ -1,0 +1,69 @@
+/* 打印 / 导出 PDF —— 平时不生效，只在 @media print 里改版
+   目标：A4 横向一页看全 KPI，表格跨页重复表头，页眉带来源与签字栏。 */
+@media print {
+  @page { size: A4 landscape; margin: 9mm 9mm 11mm; }
+
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { height: auto !important; background: #fff !important; }
+  body { font-size: 10.5px; color: #111; }
+
+  /* 外壳里只留内容 */
+  .side, .topbar, .mnav, .mnav-mask, .mnav-btn, .filters,
+  .tvbar, .tvprog, .mask, .drawer, .dsacts, .modebtn, .stabs, .legend,
+  .btn, .fchip, .stab { display: none !important; }
+  .app { display: block !important; }
+  .main { padding: 0 !important; }
+  .wrap { padding: 0 !important; max-width: none !important; }
+
+  /* 页眉：标题 / 数据源时间 / 签字栏 */
+  .printhead {
+    display: flex !important; flex-wrap: wrap; align-items: flex-end; gap: 4px 14px;
+    margin: 0 0 5mm; padding: 0 0 2.5mm; border-bottom: 1.4pt solid #001B59;
+  }
+  .printhead .ph-t { font-size: 14px; font-weight: 800; letter-spacing: .01em; }
+  .printhead .ph-s { font-size: 9.5px; color: #444; flex: 1 1 100%; }
+  .printhead .ph-sign { margin-left: auto; font-size: 10px; color: #222; white-space: nowrap; }
+
+  /* 卡片与栅格 */
+  .card { box-shadow: none !important; border: 1px solid #CDD5E1 !important; break-inside: auto; }
+  .card > header, .cardhead { border-color: #DDE3EC !important; background: #F4F7FC !important; }
+  .card > header h3, .cardhead h3 { font-size: 11.5px !important; }
+  .card .body, .card .bd { padding: 8px !important; }
+  .grid { gap: 8px !important; }
+  .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 6px !important; }
+  .kpi { break-inside: avoid; box-shadow: none !important; padding: 6px 8px !important; }
+  .kpi .vv { font-size: 20px !important; }
+  .kpi .lb, .kpi .sb { font-size: 9.5px !important; }
+
+  /* 列表与看板 */
+  .li, .ac, .pcard, .mcard, .ccard { break-inside: avoid; }
+  .li { padding: 5px 2px !important; }
+  .kanban { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
+  .col .cl, .kanban.lanes .cbody { max-height: none !important; overflow: visible !important; }
+  .col > header { position: static !important; }
+
+  /* 表格：不再滚动，表头每页重复 */
+  .tblwrap { max-height: none !important; overflow: visible !important; border: 0 !important; }
+  .tblhide { display: block !important; }
+  .mcards { display: none !important; }
+  .tbl { font-size: 9px !important; }
+  .tbl thead { display: table-header-group; }
+  .tbl tfoot { display: table-footer-group; }
+  .tbl th { position: static !important; top: auto !important; padding: 3px 4px !important; }
+  .tbl td { padding: 3px 4px !important; }
+  .tbl tr { break-inside: avoid; }
+  .tbl.matrix td, .tbl.matrix th, .tbl.matrix2 td, .tbl.matrix2 th { padding: 3px 3px !important; }
+  .tbl.matrix td.mname, .tbl.matrix th.mname, .tbl.matrix2 td.mx-nm { min-width: 0 !important; }
+  .qc { width: 13px !important; line-height: 13px !important; font-size: 8px !important; }
+
+  .chip, .tag { font-size: 8.5px !important; padding: 0 3px !important; }
+  .mini, .empty, .hint { font-size: 8.5px !important; }
+
+  /* 深色投屏页直接打印时也回白底黑字 */
+  body.tv { background: #fff !important; }
+  body.tv .card, body.tv .kpi, body.tv .col, body.tv .ac { background: #fff !important; color: #111 !important; border-color: #CDD5E1 !important; }
+  body.tv .card > header, body.tv .col > header { background: #F4F7FC !important; }
+  body.tv .kpi .vv, body.tv .li .tt, body.tv .card > header h3, body.tv .ac .who { color: #111 !important; }
+
+  a { color: #111 !important; text-decoration: none !important; }
+}

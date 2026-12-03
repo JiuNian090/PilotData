@@ -34,6 +34,40 @@
     return d < 0 ? "逾期 " + (-d) + " 天" : "剩 " + d + " 天";
   }
 
+  /* ---------- 筛选状态 ↔ URL（#/people?unit=三组&sort=name） ----------
+     名册、矩阵、预警中心共用一套：值 "all"/空/false 不写进地址，
+     刷新、复制链接、前进后退都能复原同一屏。 */
+  function qs() {
+    const h = location.hash || "";
+    const i = h.indexOf("?");
+    const o = {};
+    if (i < 0) return o;
+    h.slice(i + 1).split("&").forEach(function (kv) {
+      if (!kv) return;
+      const eq = kv.indexOf("=");
+      const k = eq < 0 ? kv : kv.slice(0, eq);
+      const v = eq < 0 ? "" : kv.slice(eq + 1);
+      try { o[decodeURIComponent(k)] = decodeURIComponent(v.replace(/\+/g, " ")); }
+      catch (e) { o[k] = v.replace(/\+/g, " "); }
+    });
+    return o;
+  }
+  function hashFor(view, obj) {
+    const parts = [];
+    Object.keys(obj || {}).forEach(function (k) {
+      const v = obj[k];
+      if (v === undefined || v === null || v === "" || v === "all" || v === false) return;
+      parts.push(encodeURIComponent(k) + "=" + encodeURIComponent(v === true ? "1" : v));
+    });
+    return "#/" + view + (parts.length ? "?" + parts.join("&") : "");
+  }
+  function syncHash(h) {
+    if (location.hash === h) return;
+    try { history.replaceState(null, "", h); }
+    catch (e) { location.hash = h; }
+  }
+  function on(v) { return v === "1" || v === "true" || v === 1 || v === true; }
+
   function kpi(o) {
     const n = el("div", "kpi" + (o.level ? " " + o.level : ""));
     n.innerHTML = '<div class="lb">' + esc(o.label) + "</div>" +
@@ -134,21 +168,25 @@
     });
   }
 
-  /* 竖屏：把 .tblwrap 里的表格转成卡片；横屏则还原。
-     行上的 onclick 是属性赋值，直接搬到卡片上即可保留点击行为。 */
-  const MQ_PORTRAIT = root.matchMedia ? root.matchMedia("(orientation: portrait)") : null;
-  function isPortrait() { return MQ_PORTRAIT ? MQ_PORTRAIT.matches : false; }
+  /* 窄屏（≤900px 或竖屏）：把 .tblwrap 里的表格转成卡片；宽屏则还原。
+     行上的 onclick 是属性赋值，直接搬到卡片上即可保留点击行为。
+     P6 起按“宽度或竖屏”判断，手机横屏也是卡片流（原来是纯 orientation）。 */
+  const MQ_NARROW = root.matchMedia ? root.matchMedia("(max-width: 900px), (orientation: portrait)") : null;
+  function isNarrow() { return MQ_NARROW ? MQ_NARROW.matches : (root.innerWidth <= 900 || root.innerHeight >= root.innerWidth); }
 
   function adaptTables(scope) {
     const host = scope || document;
-    const portrait = isPortrait();
+    const narrow = isNarrow();
     host.querySelectorAll(".tblwrap").forEach(function (w) {
       const tbl = w.querySelector("table.tbl");
       if (!tbl) return;
+      /* 资质矩阵 13 列，转成卡片每张要 13 行，不如保留表格横向滑；
+         名册/团队/健康这类 5~10 列的表才转卡片。 */
+      if (tbl.classList.contains("matrix2")) { w.classList.remove("tblhide"); return; }
       const old = w.nextElementSibling;
       const had = old && old.classList && old.classList.contains("mcards");
       if (had) old.remove();
-      if (!portrait) {
+      if (!narrow) {
         w.classList.remove("tblhide");
         return;
       }
@@ -158,7 +196,15 @@
       const rows = Array.prototype.filter.call(tbl.querySelectorAll("tbody tr"), function (tr) {
         return !tr.querySelector(".empty");
       });
-      if (!rows.length) return;
+      if (!rows.length) {
+        /* 空结果也走卡片流：表格在手机上要横向滚，空态没必要留一条长表 */
+        const empty = tbl.querySelector("tbody .empty");
+        const box = el("div", "mcards");
+        box.appendChild(el("div", "empty", empty ? empty.textContent : "没有数据"));
+        w.parentNode.insertBefore(box, w.nextSibling);
+        w.classList.add("tblhide");
+        return;
+      }
       const box = el("div", "mcards");
       rows.forEach(function (tr) {
         const tds = Array.prototype.slice.call(tr.children);
@@ -183,6 +229,15 @@
       w.parentNode.insertBefore(box, w.nextSibling);
       w.classList.add("tblhide");
     });
+  }
+
+  /* 打印 / 导出 PDF：先收起抽屉，等布局稳定再交给浏览器打印对话框 */
+  function printPage() {
+    closeDrawer();
+    document.body.classList.add("printing");
+    setTimeout(function () {
+      try { window.print(); } finally { setTimeout(function () { document.body.classList.remove("printing"); }, 600); }
+    }, 60);
   }
 
 
@@ -221,6 +276,7 @@
 
   root.SZUI = {
     el, $, $$, esc, LEVEL, KIND, daysText, kpi, card,
-    levelTag, clauseTag, doubtTag, openDrawer, closeDrawer, alertDrawer, adaptTables, ask
+    levelTag, clauseTag, doubtTag, openDrawer, closeDrawer, alertDrawer, adaptTables, ask,
+    qs, hashFor, syncHash, on, isNarrow, printPage
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);

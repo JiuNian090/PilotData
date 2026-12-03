@@ -2,7 +2,14 @@
 (function (root) {
   "use strict";
   const U = root.SZUI;
-  const S = { q: "", stage: "all", unit: "all", status: "all", hot: false, sort: "stage", dir: 1 };
+  const DEFAULTS = { q: "", stage: "all", unit: "all", status: "all", hot: false, sort: "stage", dir: 1 };
+  const S = Object.assign({}, DEFAULTS);
+  const SORTABLE = ["name", "unit", "stage", "since", "pct", "totalH", "en", "age", "alert", "stale"];
+  const STATUS = ["all", "grow", "ready", "red", "ins", "stu", "unknown", "missing"];
+
+  function hasFilter() {
+    return !!(S.q || S.stage !== "all" || S.unit !== "all" || S.status !== "all" || S.hot);
+  }
 
   function short(v) { return v === null || v === undefined || v === "" ? "—" : String(v); }
   function pct(p) {
@@ -46,6 +53,17 @@
     D.people.forEach(function (p) { if (units.indexOf(p.unit) < 0) units.push(p.unit); });
     units.sort();
 
+    /* 筛选状态从地址栏复原：#/people?unit=三分部&status=red&q=张&hot=1&sort=name&dir=desc
+       刷新、复制链接、从预警中心跳过来都能落到同一屏。 */
+    const u = U.qs();
+    S.q = typeof u.q === "string" ? u.q : "";
+    S.stage = stages.some(function (s) { return s.v === u.stage; }) ? u.stage : "all";
+    S.unit = units.indexOf(u.unit) >= 0 ? u.unit : "all";
+    S.status = STATUS.indexOf(u.status) >= 0 ? u.status : "all";
+    S.hot = U.on(u.hot);
+    S.sort = SORTABLE.indexOf(u.sort) >= 0 ? u.sort : DEFAULTS.sort;
+    S.dir = u.dir === "desc" ? -1 : 1;
+
     /* 概览条 */
     const kpis = U.el("div", "grid kpis");
     const hotN = D.people.filter(function (p) { const l = byPid[p.id] || []; return l.some(function (a) { return a.level === "red" || a.level === "amber"; }); }).length;
@@ -79,6 +97,15 @@
     const hotBtn = U.el("button", "fchip" + (S.hot ? " on" : ""), "只看红橙");
     hotBtn.onclick = function () { S.hot = !S.hot; hotBtn.classList.toggle("on", S.hot); paint(); };
     bar.appendChild(hotBtn);
+    const reset = U.el("button", "btn ghost", "清除筛选");
+    reset.onclick = function () {
+      S.q = ""; S.stage = "all"; S.unit = "all"; S.status = "all"; S.hot = false;
+      S.sort = DEFAULTS.sort; S.dir = DEFAULTS.dir;
+      q.value = ""; selStage.value = "all"; selUnit.value = "all"; selSt.value = "all";
+      hotBtn.classList.remove("on");
+      paint();
+    };
+    bar.appendChild(reset);
     bar.appendChild(U.el("span", "sp"));
     const cnt = U.el("span", "cnt", "");
     bar.appendChild(cnt);
@@ -187,6 +214,16 @@
         return d * S.dir;
       });
       cnt.textContent = "命中 " + rows.length + " / " + D.people.length + " 人";
+      reset.style.display = hasFilter() ? "" : "none";
+      U.syncHash(U.hashFor("people", {
+        q: S.q,
+        stage: S.stage,
+        unit: S.unit,
+        status: S.status,
+        hot: S.hot,
+        sort: S.sort === DEFAULTS.sort && S.dir === DEFAULTS.dir ? "" : S.sort,
+        dir: S.sort === DEFAULTS.sort && S.dir === DEFAULTS.dir ? "" : (S.dir < 0 ? "desc" : "asc")
+      }));
       [].slice.call(htr.children).forEach(function (th) {
         const k = th.getAttribute("data-k");
         th.className = COLS.filter(function (c) { return c.k === k; })[0].cls + (k === S.sort ? " on " + (S.dir > 0 ? "asc" : "desc") : "");
@@ -220,6 +257,7 @@
         tb.appendChild(tr);
       });
       if (!rows.length) tb.innerHTML = '<tr><td colspan="' + COLS.length + '"><div class="empty">没有匹配的人员</div></td></tr>';
+      if (U.adaptTables) U.adaptTables(card);
     }
     paint();
 

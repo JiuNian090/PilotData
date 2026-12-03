@@ -1,10 +1,11 @@
 /* 只缓存“页面骨架”。人员数据从不进来：它要么来自 data/build/data.js（不发布），
    要么由使用者在浏览器里手动导入后存 localStorage。 */
-const CACHE = "szc-ledger-v2026-12-04c";
+const CACHE = "szc-ledger-v2026-12-06a";
 const SHELL = [
   "./",
   "./index.html",
   "./assets/v2.css",
+  "./assets/print.css",
   "./assets/xlsx.js",
   "./assets/schema.js",
   "./assets/ingest.js",
@@ -24,6 +25,7 @@ const SHELL = [
   "./assets/views/team.js",
   "./assets/views/health.js",
   "./assets/app2.js",
+  "./assets/tv.js",
   "./assets/icon.svg",
   "./assets/icon-192.png",
   "./assets/icon-512.png",

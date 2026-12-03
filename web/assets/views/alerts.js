@@ -17,27 +17,8 @@
   let boundMq = null;
   let boundHandler = null;
 
-  function dec(s) {
-    try { return decodeURIComponent(s); } catch (e) { return s; }
-  }
-
-  function qs() {
-    const h = location.hash || "";
-    const i = h.indexOf("?");
-    const o = {};
-    if (i < 0) return o;
-    h.slice(i + 1).split("&").forEach((kv) => {
-      if (!kv) return;
-      const eq = kv.indexOf("=");
-      const k = eq < 0 ? kv : kv.slice(0, eq);
-      const v = eq < 0 ? "" : kv.slice(eq + 1);
-      o[dec(k)] = dec(v.replace(/\+/g, " "));
-    });
-    return o;
-  }
-
   function readState(all) {
-    const q = qs();
+    const q = U.qs();
     const units = Array.from(new Set(all.map((a) => a.unit).filter(Boolean))).sort();
     let level = q.level || "all";
     if (level !== "all" && LV_KEYS.indexOf(level) < 0) level = "all";
@@ -49,22 +30,11 @@
   }
 
   function hashFor(st) {
-    const parts = [];
-    ["level", "kind", "unit"].forEach((k) => {
-      if (st[k] && st[k] !== "all") parts.push(encodeURIComponent(k) + "=" + encodeURIComponent(st[k]));
-    });
-    if (st.text) parts.push("q=" + encodeURIComponent(st.text));
-    return "#/alerts" + (parts.length ? "?" + parts.join("&") : "");
+    return U.hashFor("alerts", { level: st.level, kind: st.kind, unit: st.unit, q: st.text });
   }
 
   function syncHash(st) {
-    const h = hashFor(st);
-    if (location.hash === h) return;
-    try {
-      history.replaceState(null, "", h);
-    } catch (e) {
-      location.hash = h;
-    }
+    U.syncHash(hashFor(st));
   }
 
   function hay(a) {
@@ -313,6 +283,15 @@
     const cnt = U.el("span", "cnt", "");
     ctlRow.appendChild(cnt);
 
+    const reset = U.el("button", "btn ghost", "清除筛选");
+    reset.onclick = () => {
+      if (!host.isConnected) return;
+      st.level = "all"; st.kind = "all"; st.unit = "all"; st.text = "";
+      search.value = ""; usel.value = "all";
+      apply();
+    };
+    ctlRow.appendChild(reset);
+
     const exp = U.el("button", "btn", "导出 CSV");
     exp.onclick = () => download("预警清单-" + new Date().toISOString().slice(0, 10) + ".csv", csv(current));
     ctlRow.appendChild(exp);
@@ -338,9 +317,24 @@
       LV_TABS.forEach((d) => { lvBtns[d.k].classList.toggle("on", st.level === d.k); });
       KIND_TABS.forEach((d) => { kindBtns[d.k].classList.toggle("on", st.kind === d.k); });
       cnt.textContent = "命中 " + current.length + " 条 / 共 " + all.length + " 条";
+      const filtered = st.level !== "all" || st.kind !== "all" || st.unit !== "all" || !!st.text;
+      reset.style.display = filtered ? "" : "none";
       syncHash(st);
 
       body.innerHTML = "";
+      if (!current.length && filtered) {
+        /* 全被筛空：给一个能一键回到全量的空态，而不是四个空分栏 */
+        const c = U.el("div", "card");
+        const e = U.el("div", "empty", "没有符合条件的预警");
+        e.style.padding = "34px 16px";
+        const b = U.el("button", "btn", "清除筛选，看全部");
+        b.style.marginTop = "12px";
+        b.onclick = () => { if (!host.isConnected) return; st.level = "all"; st.kind = "all"; st.unit = "all"; st.text = ""; search.value = ""; usel.value = "all"; apply(); };
+        e.appendChild(b);
+        c.appendChild(e);
+        body.appendChild(c);
+        return;
+      }
       const shown = SECTIONS.filter((s) => st.level === "all" || s.lv === st.level);
       shown.forEach((def) => {
         const list = current.filter((a) => a.level === def.lv).sort(byDays);

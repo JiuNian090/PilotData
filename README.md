@@ -2,7 +2,7 @@
 
 一个**纯静态、无后端、无构建**的网页工具：把金山多维表格导出的整份 Excel 拖进浏览器，就地算出每个人的**技术阶段、训练缺口、资质到期与预警**，并给出规章依据。数据不上传、不联网、只存在本机浏览器里。
 
-> 现在处于 P5：导入（P2）、规则层（P3）、外壳与驾驶舱/预警中心（P4）已完成；**人员名册、晋升通道（副驾驶/机长/教员三页）、资质矩阵、队伍与事务、健康与体检**已上线。下一步 P6 做投屏轮播、导出与打印。
+> 现在处于 P6：导入（P2）、规则层（P3）、外壳与驾驶舱/预警中心（P4）、四屏（P5）已完成；**投屏轮播（`?tv=1`）、打印/另存 PDF、筛选写进 URL、手机卡片流**已上线。名册、矩阵、预警中心的筛选可以直接收藏或转发链接。
 
 ---
 
@@ -42,7 +42,8 @@ powershell -ExecutionPolicy Bypass -File .\tools\更新台账.ps1
 web/              发布物（可直接静态托管）
   index.html      外壳：脚本顺序（xlsx→schema→ingest→engine→rules→boot→ui→views→app2）
   assets/
-    app2.js       应用外壳：导航、路由、数据页（导入/报告/规则说明）
+    app2.js       应用外壳：导航、路由、数据页（导入/报告/规则说明）、打印页眉
+    tv.js         投屏轮播（?tv=1）：三屏轮换、进度条、暂停与键控
     raw.js        原始记录表抽取（队伍与事务用的 8 张表，随 DATA 一起存）
     views/
       cockpit.js  驾驶舱：四级 KPI、阶段态势、班组对比、今日必办、数据缺口
@@ -55,6 +56,7 @@ web/              发布物（可直接静态托管）
       team.js     队伍与事务：八类记录分页表、页内搜索、日期归一
     ui.js         共享小件：元素工厂、级别语义、抽屉、标签
     v2.css        设计系统 v2：机身深蓝 + 状态语义色（状态色只表示状态）
+    print.css     打印/另存 PDF 版式：A4 横向、页眉与签字栏、表头重复
     engine.js     ★ 事实计算：阶段、剩余天数、缺口（Node 与浏览器共用）
     rules.js      ★ 规则判定：40 条可执行规则 + 条款/证据/动作（P3）
     rules-catalog.js  规则说明页目录（267 条，生成物）
@@ -71,7 +73,8 @@ tools/            本机脚本（不进网页，全部可提交）
   kb.py           条款查询：python tools\kb.py 3.4.4.8
   kb/             手册 → 知识库抽取管线 + 规则库生成 + 条款/同步回查
   test_ingest.mjs / test_rules.mjs   导入与规则回归（末行 PASS 才算过）
-  gate_test.mjs  部署密码门自测（10 组用例）
+  gate_test.mjs  部署密码门自测（30 组用例）
+  ego-p6.mjs     P6 浏览器验收：投屏/打印/URL 筛选/手机卡片（需 Full Access）
   make_datajs.cjs 从整份 xlsx 重新生成 data/build/data.js
   gen_schema.py + live-schema.json   重新生成 web/assets/schema.js
   ego-smoke.mjs   ego-browser 页面冒烟（需 danger-full-access）
@@ -92,7 +95,7 @@ data/             全部 gitignore：raw 导出、work 中间产物、build/data
 # 1. 回归（改 ingest/engine/rules 后必跑，末行要 PASS）
 node tools\test_ingest.mjs
 node tools\test_rules.mjs
-node tools\gate_test.mjs          # 部署密码门：10 组用例
+node tools\gate_test.mjs          # 部署密码门：30 组用例
 node tools\kb\clause_check.js     # 代码里的条款号是否真在手册正文
 node tools\kb\sync_check.js       # 知识库与网页发布物是否一致（部署前必跑）
 
@@ -133,7 +136,7 @@ python tools\kb\build_kb4.py
 
 ## 部署
 
-`web/` 目录即发布物（`wrangler.jsonc` 的 `assets.directory` 就是 `./web`，实测整个目录 23 个文件 0.43MB）。也可直接丢到任意静态服务器或共享盘。
+`web/` 目录即发布物（`wrangler.jsonc` 的 `assets.directory` 就是 `./web`，实测整个目录 32 个文件 0.58MB）。也可直接丢到任意静态服务器或共享盘。
 
 ### 部署密码门（可选，只在云端生效）
 

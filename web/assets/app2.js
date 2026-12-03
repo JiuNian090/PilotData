@@ -67,6 +67,14 @@
     return src && src.name ? src.name : "\u672a\u5bfc\u5165";
   }
 
+  /* 打印页眉的时间戳（本机时区，精确到分钟） */
+  function stamp() {
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, "0");
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " +
+      p(d.getHours()) + ":" + p(d.getMinutes());
+  }
+
   /* 数据源操作条：切换 / 清除 / 退出登录 */
   function dataActions() {
     const bar = U.el("div", "dsacts");
@@ -147,6 +155,10 @@
     const tv = U.el("button", "btn", "投屏");
     tv.onclick = () => { location.href = location.pathname + "?tv=1#/overview"; };
     bar.appendChild(tv);
+    const pr = U.el("button", "btn", "打印 / PDF");
+    pr.title = "打印当前页；在打印对话框里选“另存为 PDF”";
+    pr.onclick = () => { if (U.printPage) U.printPage(); else window.print(); };
+    bar.appendChild(pr);
     return bar;
   }
 
@@ -407,6 +419,13 @@
     const wrap = U.el("div", "wrap");
     main.appendChild(wrap);
 
+    /* 打印页眉：屏幕上是隐藏的，@media print 才显示；签字栏供经理手签后扫描 */
+    const ph = U.el("div", "printhead");
+    ph.innerHTML = '<div class="ph-t">飞行技术台账 · 深圳飞行五分部</div>' +
+      '<div class="ph-s"></div>' +
+      '<div class="ph-sign">审核签字：____________________　　日期：____________________</div>';
+    wrap.appendChild(ph);
+
     const C = (k) => ({ render: (w) => root.SZChannel.render(w, { D: root.DATA, alerts: state.alerts }, k) });
     const view = {
       overview: root.SZCockpit, alerts: root.SZAlerts,
@@ -423,6 +442,11 @@
     app.appendChild(sideEl);
     app.appendChild(main);
     buildMNav(key);
+    const sub = ph.querySelector(".ph-s");
+    if (sub) {
+      sub.textContent = (TITLES[key] || TITLES.overview)[0] + " · 数据源 " + srcName() +
+        " · 在册 " + ((root.DATA.people || []).length) + " 人 · 打印 " + stamp();
+    }
     const tb = document.querySelector(".topbar");
     if (tb) document.documentElement.style.setProperty("--top-h", tb.offsetHeight + "px");
     if (U.adaptTables) U.adaptTables(document);
