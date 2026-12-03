@@ -141,7 +141,7 @@ h1,h2,h3,h4{margin:0;letter-spacing:-.01em}
 .filters .cnt{font-size:12px;color:var(--muted)}
 
 /* ---------- 抽屉 ---------- */
-.mask{position:fixed;inset:0;background:rgba(10,20,36,.42);opacity:0;pointer-events:none;transition:opacity .18s;z-index:60}
+.mask{position:fixed;inset:0;background:transparent;opacity:0;pointer-events:none;transition:opacity .18s;z-index:60}
 .mask.on{opacity:1;pointer-events:auto}
 /* 抽屉打开时锁住主页面滚动：body 固定、html 截断，关闭时还原滚动位置 */
 html.drawer-open{overflow:hidden}
