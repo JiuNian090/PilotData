@@ -133,7 +133,7 @@
       });
       location.reload();
     }).catch(function (err) {
-      renderGuide("云端台账没取到（" + errText(err) + "）。可以先用下面的方式导入 Excel。");
+      renderGuide("云端台账没取到（" + errText(err) + "）。请回登录页重新选择进入方式。");
     });
   }
 
@@ -271,9 +271,29 @@
       '<div style="color:#5b6f82;font-size:13px">' + escapeHtml(s) + "</div></div></div>";
   }
 
-  /* ---------- 4. 引导页 ---------- */
+  /** 线上取不到数据时的兜底：说明原因 + 回登录页，不再出现 Excel 导入界面 */
+  function renderAuthFallback(warn) {
+    const msg = String(warn || "").trim() ||
+      "云端台账还没有取到：可能还没推送过数据，或者这次登录没有生效。回到登录页重新选择进入方式即可。";
+    document.title = "没有取到台账 · 飞行员资质台账";
+    document.body.innerHTML =
+      '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:32px 20px;' +
+      'background:radial-gradient(1200px 600px at 20% -10%,#e8f2fb,transparent),#f4f7fa;' +
+      'font:14px/1.7 \'PingFang SC\',\'Microsoft YaHei\',system-ui,sans-serif;color:#0f1f2e">' +
+      '<div style="width:100%;max-width:480px;background:#fff;border:1px solid #e5ebf2;border-radius:18px;' +
+      'box-shadow:0 30px 70px -50px rgba(9,26,42,.55);padding:30px 32px 26px;text-align:center">' +
+      '<div style="font-size:12px;letter-spacing:.14em;color:#0b5cab;font-weight:700">PILOT QUAL · LEDGER</div>' +
+      '<div style="font-size:22px;font-weight:800;margin:8px 0 6px">没有取到台账</div>' +
+      '<div style="color:#5b6f82;font-size:13px;line-height:1.8">' + escapeHtml(msg) + "</div>" +
+      '<a href="/?logout=1" style="display:inline-block;margin-top:22px;background:#0b5cab;color:#fff;' +
+      'text-decoration:none;font-weight:600;font-size:14px;padding:10px 22px;border-radius:9px">回到登录页</a>' +
+      "</div></div>";
+  }
+
+  /* ---------- 4. 引导页（仅本地 file:// 使用） ---------- */
   function renderGuide(warn) {
-  const css = `
+    if (location.protocol !== "file:") { renderAuthFallback(warn); return; }
+    const css = `
   .boot-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:32px 20px;
     background:radial-gradient(1200px 600px at 20% -10%,#e8f2fb,transparent),#f4f7fa;
     font:14px/1.7 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:#0f1f2e}
