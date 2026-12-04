@@ -245,7 +245,12 @@ function loginPage(message, status) {
 <html lang="zh-CN"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#001B59">
 <meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/assets/favicon-32.png?v=20261209f" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=20261209f" sizes="180x180">
+<meta name="apple-mobile-web-app-title" content="飞行技术台账">
 <title>飞行技术台账 · 访问验证</title>
 <style>
   :root{--ink:#EAF0FA;--muted:#93A5BF;--edge:rgba(255,255,255,.13)}
