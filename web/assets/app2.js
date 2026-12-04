@@ -259,8 +259,26 @@
 
     /* 数据源 */
     const info = U.el("div");
-    const srcAt = (src && src.at) || (D.meta && D.meta.builtAt) || "—";
-    const srcHow = src && src.kind === "xlsx" ? "本机导入" : "由整份工作簿生成";
+    const fmtAt = (v) => {
+      const s = String(v || "");
+      const m = s.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
+      if (!m) return s;
+      if (/Z$|[+-]\d{2}:\d{2}$/.test(s)) {
+        const d = new Date(s);
+        if (!isNaN(d.getTime())) {
+          const p = (n) => (n < 10 ? "0" + n : String(n));
+          return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) +
+            " " + p(d.getHours()) + ":" + p(d.getMinutes());
+        }
+      }
+      return m[1] + "-" + m[2] + "-" + m[3] + " " + m[4] + ":" + m[5];
+    };
+    const srcKind = src && src.kind;
+    const srcRaw = (src && src.at) || (D.meta && D.meta.builtAt) || "";
+    const srcAt = srcRaw ? fmtAt(srcRaw) : "—";
+    const srcHow = srcKind === "xlsx" ? "本机导入"
+      : srcKind === "cloud" ? "云端快照 · WPS 多维表格"
+        : "由整份工作簿生成";
     info.innerHTML =
       '<div class="li"><div class="dot"></div><div><div class="tt">' +
       U.esc(D.people && D.people.length ? srcName() : "未导入") + "</div>" +
@@ -268,7 +286,11 @@
       '<div class="li"><div class="dot"></div><div><div class="tt">' + (D.people || []).length + " 人 · " + (D.meta && D.meta.updatedCount || 0) + " 条近期变更</div>" +
       '<div class="dd">最后修改人：' + U.esc((D.meta && D.meta.updatedBy) || "—") + "</div></div><div></div></div>";
     info.appendChild(dataActions());
-    wrap.appendChild(U.card({ title: "当前数据", hint: "全部在本机解析，不上传", body: info }));
+    wrap.appendChild(U.card({
+      title: "当前数据",
+      hint: srcKind === "cloud" ? "云端快照在本机解析；原始文件不上传" : "全部在本机解析，不上传",
+      body: info
+    }));
 
     /* 导入 */
     const imp = U.el("div");
