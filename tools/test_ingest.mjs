@@ -1,4 +1,5 @@
-// 导入管线自测：用真实工作簿跑一遍，断言关键数字。 node _work/test_ingest.mjs
+// 导入管线自测：用真实工作簿跑一遍，断言关键数字。 node tools/test_ingest.mjs
+// 工作簿含人员数据、不入库；本机没有 data/深圳飞行五分部.xlsx 时会打印 SKIP 并正常退出。
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -11,6 +12,10 @@ const Ingest = require(path.join(ROOT, 'web/assets/ingest.js'));
 const Engine = require(path.join(ROOT, 'web/assets/engine.js'));
 
 const xlsxPath = path.join(ROOT, 'data/深圳飞行五分部.xlsx');
+if (!fs.existsSync(xlsxPath)) {
+  console.log('SKIP 本机没有 ' + xlsxPath + '（含人员数据，不入库），跳过导入回归');
+  process.exit(0);
+}
 const buf = fs.readFileSync(xlsxPath);
 const file = {
   name: path.basename(xlsxPath),
