@@ -13,6 +13,7 @@
   const SRC_KEY = "szw5_data_src_v1";
   const REQUIRED = "人员基础信息";
   const BUILD = "2026-12-03 00:20";
+  const CLOUD_TTL = 5 * 60 * 1000;
 
   function readCache() {
     try {
@@ -46,8 +47,10 @@
   const cached = readCache();
   const cachedSrc = readSrc();
   // 用户刚导入的工作簿优先：否则刷新一下就被 data.js 盖回去，导入等于没做
-  // 但 P5 起队伍页要用 raw（原始记录），老缓存没有 raw 时让 data.js 顶上
-  if (cached && cached.people && cachedSrc && cachedSrc.kind === "xlsx" && (cached.raw || !root.DATA)) {
+  // 但只认「5 分钟内」的导入——再早的导入应该让位给云端快照，否则那份旧表格会永远挡着
+  // 云端数据进不来。P5 起队伍页要用 raw（原始记录），老缓存没有 raw 时让 data.js 顶上
+  const recentlyImported = cachedSrc && cachedSrc.kind === "xlsx" && isRecentImport(cachedSrc.at);
+  if (cached && cached.people && recentlyImported && (cached.raw || !root.DATA)) {
     root.DATA = cached;
     return;
   }
@@ -57,7 +60,6 @@
     return;
   }
 
-  const CLOUD_TTL = 5 * 60 * 1000;
   const cloudAllowed = typeof fetch === "function" && location.protocol !== "file:";
   const staleCache = cached && cached.people ? cached : null;
 
@@ -78,6 +80,14 @@
 
   function isFresh(src) {
     const t = Date.parse((src && src.fetchedAt) || "");
+    return t > 0 && Date.now() - t < CLOUD_TTL;
+  }
+
+  /** 导入缓存里的 at 形如 "2026-12-03 12:24"：只认最近 5 分钟的导入 */
+  function isRecentImport(at) {
+    const m = String(at || "").match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+    if (!m) return false;
+    const t = Date.parse(m[1] + "-" + m[2] + "-" + m[3] + "T" + m[4] + ":" + m[5] + ":00");
     return t > 0 && Date.now() - t < CLOUD_TTL;
   }
 
