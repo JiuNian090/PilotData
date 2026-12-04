@@ -13,7 +13,6 @@
   const SRC_KEY = "szw5_data_src_v1";
   const REPORT_KEY = "szw5_import_report_v1";
   const REQUIRED = "人员基础信息";
-  const BUILD = "2026-12-03 00:20";
   const CLOUD_TTL = 5 * 60 * 1000;
   /* 登录页带来的进入方式：cloud=密码进入（只认云端）、local=选 Excel 进入（只认本地文件） */
   const ENTRY = (function () {
@@ -290,169 +289,15 @@
       "</div></div>";
   }
 
-  /* ---------- 4. 引导页（仅本地 file:// 使用） ---------- */
+
+  /* ---------- 4. 本地 file://：导入入口由 app2.js 的遮罩负责 ---------- */
   function renderGuide(warn) {
-    if (location.protocol !== "file:") { renderAuthFallback(warn); return; }
-    const css = `
-  .boot-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:32px 20px;
-    background:radial-gradient(1200px 600px at 20% -10%,#e8f2fb,transparent),#f4f7fa;
-    font:14px/1.7 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:#0f1f2e}
-  .boot-card{width:100%;max-width:660px;background:#fff;border:1px solid #e5ebf2;border-radius:18px;
-    box-shadow:0 30px 70px -50px rgba(9,26,42,.55);padding:30px 32px 26px}
-  .boot-kicker{font-size:12px;letter-spacing:.14em;color:#0b5cab;font-weight:700;text-transform:uppercase}
-  .boot-h1{font-size:22px;font-weight:800;margin:6px 0 4px;letter-spacing:-.01em}
-  .boot-sub{color:#5b6f82;font-size:13.5px}
-  .boot-drop{margin:20px 0 14px;border:1.5px dashed #b9cde2;border-radius:14px;background:#fbfdff;
-    padding:26px 18px;text-align:center;cursor:pointer;transition:.15s}
-  .boot-drop:hover,.boot-drop.over{border-color:#0b5cab;background:#f2f8ff}
-  .boot-drop b{display:block;font-size:15px;margin-bottom:4px}
-  .boot-drop span{color:#5b6f82;font-size:12.5px}
-  .boot-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-  .boot-btn{border:1px solid #d5e2ef;background:#fff;color:#0b5cab;font:inherit;font-size:13px;font-weight:600;
-    padding:8px 14px;border-radius:9px;cursor:pointer}
-  .boot-btn:hover{background:#f2f8ff;border-color:#9cc0e2}
-  .boot-btn.primary{background:#0b5cab;border-color:#0b5cab;color:#fff}
-  .boot-btn.primary:hover{background:#0a529b}
-  .boot-state{margin-top:12px;font-size:12.5px;color:#5b6f82;min-height:20px}
-  .boot-state.err{color:#c0392b}
-  .boot-state.ok{color:#1b7a49}
-  .boot-note{margin-top:18px;padding-top:14px;border-top:1px solid #eef2f7;color:#7b8ea1;font-size:12px;line-height:1.8}
-  .boot-note code{background:#f2f6fa;border-radius:4px;padding:1px 5px;font-size:11.5px}
-  .boot-pick{display:none}
-  .boot-warn{margin:14px 0 0; padding:10px 12px; border-radius:9px; background:#fdeceb; border:1px solid #f3c9c5;
-    color:#a32b23; font-size:12.5px; line-height:1.7}
-  `;
-
-  const style = document.createElement("style");
-  style.textContent = css;
-  document.head.appendChild(style);
-
-  const _miss = [];
-  if (!root.SZEngine) _miss.push("assets/engine.js");
-  if (!root.SZXlsx) _miss.push("assets/xlsx.js");
-  const _warn = _miss.length
-    ? '<div class="boot-warn">页面没加载到 ' + _miss.join("、") + '，导入会失败。先刷新一次；如果还是这样，说明部署里缺了这几个文件。</div>'
-    : "";
-
-  document.title = "载入数据 · 飞行员资质台账";
-  document.body.innerHTML = `
-    <div class="boot-wrap"><div class="boot-card">
-      <div class="boot-kicker">PILOT QUAL · LEDGER</div>
-      <div class="boot-h1">飞行员资质台账</div>
-      <div class="boot-sub">把资质表载入浏览器，就能看到阶段、缺口和到期预警。解析与计算都在本机完成，文件不会上传。</div>
-      ${_warn}${warn ? '<div class="boot-warn">' + escapeHtml(warn) + "</div>" : ""}
-
-      <div class="boot-drop" id="bootDrop">
-        <b>把整份台账工作簿拖到这里，或点击选择</b>
-        <span>.xlsx · 从多维表格导出全部工作表（48 张），拖进来立刻校验、算出阶段/缺口/预警</span>
-      </div>
-      <div class="boot-row">
-        <button class="boot-btn primary" id="bootPickXlsx">选择 Excel</button>
-        <button class="boot-btn" id="bootPickJs">选择 data.js</button>
-      </div>
-      <div class="boot-state" id="bootState"></div>
-
-      <div class="boot-note">
-        只发网页、不发数据：仓库里的 <code>data/</code> 从不入库，线上只有 html/css/js。
-        <code>data.js</code> 是本地跑 <code>tools/更新台账.ps1</code> 生成的成品，选中它同样不会联网。<br>
-        计算规则与 <code>tools/gen.js</code> 共用 <code>assets/engine.js</code>，线上线下一套逻辑。<br>
-        <span style="opacity:.65">build ${BUILD}</span>
-      </div>
-
-      <input type="file" class="boot-pick" id="bootFileXlsx" accept=".xlsx,.csv">
-      <input type="file" class="boot-pick" id="bootFileJs" accept=".js,.json,.txt">
-    </div></div>`;
-
-  const $ = (s) => document.querySelector(s);
-  const state = (msg, cls) => { const n = $("#bootState"); n.textContent = msg || ""; n.className = "boot-state" + (cls ? " " + cls : ""); };
-
-  const REPORT_KEY = "szw5_import_report_v1";
-  function packReport(res, file) {
-    return root.SZIngest.report(res, { file: file });
-  }
-
-  async function applyXlsx(file) {
-    state("正在解析 " + file.name + " …");
-    try {
-      const miss = [];
-      if (!root.SZXlsx) miss.push("assets/xlsx.js");
-      if (!root.SZEngine) miss.push("assets/engine.js");
-      if (miss.length) {
-        state("页面没加载到计算脚本（" + miss.join("、") + "）。先刷新一次；如果仍然这样，说明部署里少了 web/assets 目录，或者路径大小写不对。", "err");
-        return;
-      }
-      if (/\.csv$/i.test(file.name)) {
-        state("CSV 只有一张表，算不出阶段和内控线。请选择从多维表格导出的整份 .xlsx 工作簿，或先在本机跑一遍 tools/更新台账.ps1。", "err");
-        return;
-      }
-      const sheets = await root.SZXlsx.readSheets(file);
-      let tables, how, report = null;
-      if (root.SZIngest) {
-        state("正在校验 " + sheets.list.length + " 张表 …");
-        const res = root.SZIngest.run(sheets.list);
-        if (!res.ok) {
-          state("表格读到了，但「人员基础信息」没有解析出人员。检查一下表头是否在第一行、姓名列有没有值。", "err");
-          return;
-        }
-        tables = res.tables;
-        report = res;
-        how = sheets.list.length + " 张表 / " + res.stats.people + " 人 / " + res.stats.issues + " 条数据问题";
-      } else if (sheets.data[REQUIRED]) {
-        tables = sheets.data;
-        how = "多表 " + sheets.list.length + " 张";
-      } else {
-        state("这份表里没有「" + REQUIRED + "」工作表。" +
-          "读到的表是：" + sheets.list.join("、") + "。" +
-          "请导出整个多维表格的全部工作表（不要只导一张），并确认第一行是表头。", "err");
-        return;
-      }
-      state("解析完成（" + how + "），正在计算 …");
-      const data = root.SZEngine.computeEngine(tables);
-      if (!data.people || !data.people.length) {
-        state("表读到了，但没解析出人员。检查一下表头是否在第一行、姓名列有没有值。", "err");
-        return;
-      }
-      writeCache(data, { kind: "xlsx", name: file.name, at: new Date().toISOString().slice(0, 16).replace("T", " ") });
-      if (report) { try { localStorage.setItem(REPORT_KEY, JSON.stringify(packReport(report, file.name))); } catch (e) {} }
-      state("已算出 " + data.people.length + " 人、" + data.alertsAll.length + " 条预警，正在打开看板 …", "ok");
-      setTimeout(() => location.reload(), 320);
-    } catch (e) {
-      state("解析失败：" + (e && e.message ? e.message : e), "err");
+    if (location.protocol === "file:") {
+      // 本地开发：app2.js 会渲染“选择工作簿”的遮罩，这里只把原因写到控制台
+      if (warn) console.warn("[boot] " + warn);
+      return;
     }
-  }
-
-  async function applyDataJs(file) {
-    state("正在读取 " + file.name + " …");
-    try {
-      const text = await file.text();
-      const body = text.trim().replace(/^window\.DATA\s*=\s*/, "").replace(/;\s*$/, "");
-      const data = JSON.parse(body);
-      if (!data.people || !data.people.length) throw new Error("这个文件里没有 people 数据");
-      writeCache(data, { kind: "data.js", name: file.name, at: new Date().toISOString().slice(0, 16).replace("T", " ") });
-      state("已载入 " + data.people.length + " 人，正在打开看板 …", "ok");
-      setTimeout(() => location.reload(), 300);
-    } catch (e) {
-      state("读取失败：" + (e && e.message ? e.message : e) + "（应当是本机生成的 data.js）", "err");
-    }
-  }
-
-  const drop = $("#bootDrop");
-  const fx = $("#bootFileXlsx");
-  const fj = $("#bootFileJs");
-
-  drop.onclick = () => fx.click();
-  drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
-  drop.ondragleave = () => drop.classList.remove("over");
-  drop.ondrop = (e) => {
-    e.preventDefault(); drop.classList.remove("over");
-    const f = e.dataTransfer.files[0];
-    if (!f) return;
-    if (/\.js$/i.test(f.name)) applyDataJs(f); else applyXlsx(f);
-  };
-  $("#bootPickXlsx").onclick = () => fx.click();
-  $("#bootPickJs").onclick = () => fj.click();
-  fx.onchange = () => { if (fx.files[0]) applyXlsx(fx.files[0]); };
-  fj.onchange = () => { if (fj.files[0]) applyDataJs(fj.files[0]); };
+    renderAuthFallback(warn);
   }
 
 })(typeof globalThis !== "undefined" ? globalThis : this);

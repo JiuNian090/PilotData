@@ -9,8 +9,8 @@
 ## 快速开始
 
 1. 双击 `web/index.html`（Chrome/Edge）。
-2. 把从多维表格导出的**整份工作簿**（48 张工作表）拖进页面，或点"选择 Excel"。
-3. 首次进来没有数据时，页面会停在引导页；导入后看板自动打开，刷新也不会丢（浏览器本地缓存）。
+2. 线上打开 https://szxpd.776645.xyz ，两种进入方式：**输入密码**（读云端最新快照）或**选择 Excel**（本机解析，免密码）。
+3. 云端数据取回后自动打开看板，并缓存在本机浏览器；本机 Excel 导入只在那台电脑生效，不写云端。
 
 命令行/离线方式：
 
@@ -30,7 +30,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\更新台账.ps1
 |---|---|---|
 | 金山多维表格《深圳飞行五分部》 | **唯一真源** | 48 张工作表、约 123 人、1130 数据行 |
 | 导出的 `.xlsx` | 网页导入 | 必须导出全部工作表，表头在第一行 |
-| 云端快照 `/api/ledger`（可选） | 网页自动读取 | WPS AirScript 每次推整份快照到 Cloudflare KV；未配置时接口 404，自动回到手动导入 |
+| 云端快照 `/api/ledger`（可选） | 密码进入后网页自动读取 | WPS AirScript 每次推整份快照到 Cloudflare KV；未配置或还没推送时，登录页会提示没有取到台账 |
 | 《飞行技术管理手册》CSN-FLT-02 R08-28 | 规则与条款依据 | PDF 已转成知识库 `docs/kb/`，不用再翻原页 |
 
 **只读约定**：云端那张多维表格只读，任何脚本/页面都不得写入、增删或改结构。`tools/pull-cloud.ps1` 只拉分页数据。
@@ -43,7 +43,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\更新台账.ps1
 web/              发布物（可直接静态托管）
   index.html      外壳：脚本顺序（xlsx→schema→ingest→engine→rules→boot→ui→views→app2）
   assets/
-    app2.js       应用外壳：导航、路由、数据页（导入/报告/规则说明）、打印页眉
+    app2.js       应用外壳：导航、路由、数据与规则页（数据源面板/规则说明）、打印页眉、无数据时的加载与本地导入遮罩
     raw.js        原始记录表抽取（队伍与事务用的 8 张表，随 DATA 一起存）
     views/
       cockpit.js  驾驶舱：四级 KPI、阶段态势、班组对比、今日必办、数据缺口
@@ -174,7 +174,7 @@ npx wrangler deploy
 
 再到 WPS 多维表格的 AirScript 里粘贴 `tools/wps-airscript/推送快照.js` 并填写 `TOKEN`，`DOC_NAME` 改成台账名（会显示在网页「数据源」卡片上）；先把 `DRY_RUN` 保持 `true` 干跑，行数对得上再改 `false` 发送；最后在 WPS「自动化」里加定时触发或手动运行。
 
-没配置 `LEDGER` / `INGEST_TOKEN` 时，`/api/ingest` 返回 503、`/api/ledger` 返回 404，网页自动落回“导入 Excel”，行为与之前一致。完整步骤、Pages 版本配置、回滚与安全说明见 **`docs/云数据源-AirScript.md`**。
+没配置 `LEDGER` / `INGEST_TOKEN` 时，`/api/ingest` 返回 503、`/api/ledger` 返回 404；密码进入后页面显示“没有取到台账 + 回到登录页”，改用登录页的 Excel 入口仍可正常使用。完整步骤、Pages 版本配置、回滚与安全说明见 **`docs/云数据源-AirScript.md`**。
 
 **知识库与部署的关系（容易踩的坑）**
 

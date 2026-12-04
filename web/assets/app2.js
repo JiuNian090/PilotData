@@ -1,4 +1,4 @@
-/* 应用外壳：导航、路由、数据页（导入 / 报告 / 规则说明）、P5 占位。
+/* 应用外壳：导航、路由、数据与规则页、无数据时的加载与导入遮罩。
    数据只来自 window.DATA（boot.js 或 data.js），本文件不做任何联网。 */
 (function (root) {
   "use strict";
@@ -29,27 +29,14 @@
     quals: ["资质矩阵", "九类运行资质 · 到期与缺口"],
     health: ["健康与体检", "月度 BMI · 血压 · 锻炼/饮酒/抽烟 · 与体检结论相关"],
     team: ["队伍与事务", "谈心 · 检查 · 整改 · 任务"],
-    data: ["数据与规则", "导入整份台账 · 查看校验报告 · 规则说明"],
+    data: ["数据与规则", "数据源 · 规则说明"],
     person: ["人员详情", "阶段 · 硬性项 · 预警记录 · 晋升规则"]
   };
-  const P5 = {
-    people: ["人员名册", "全员 360 卡片：阶段、总经历、英语、资质、当前卡点、最近变动；支持姓名/员工号/班组/阶段筛选，点开看个人时间线。", (D) => D.people.length + " 人在册"],
-    fo: ["副驾驶晋升", "A1→A2→B→C→D→E 每段人数与卡点。", (D) => D.people.filter((p) => /^CP_|^STU$/.test(p.stage)).length + " 人"],
-    cap: ["机长晋升", "Z→A→C→D→E→F 分控线与拟升级。", (D) => D.people.filter((p) => /^CAP_/.test(p.stage)).length + " 人"],
-    ins: ["教员资格", "教员等级与带飞学员。", (D) => D.people.filter((p) => p.teacher || p.stage === "INS").length + " 人"],
-    quals: ["资质矩阵", "RNP / 三类 / 昆明 / 大连 / FBOP / ENEA / ESEA / RNEA / RSEA 九类，人×资质矩阵视图，空格=缺，颜色=到期远近。", (D) => {
-      const n = D.people.filter((p) => p.quals && Object.keys(p.quals).some((k) => p.quals[k])).length; return n + " 人有资质记录";
-    }],
-    team: ["队伍与事务", "重点人员管控、谈心谈话、检查计划、整改帮扶、工作任务；从预警一键生成待办，关闭要留痕。", (D) => (D.gaps ? D.gaps.length + " 类共性缺口" : "待接入")]
-  };
 
-  const state = { alerts: [], cat: null, dataTab: "import", catQ: "", catKind: "all", catLimit: 60 };
+  const state = { alerts: [], cat: null, catQ: "", catKind: "all", catLimit: 60 };
 
   function srcInfo() {
     try { return JSON.parse(localStorage.getItem("szw5_data_src_v1") || "null"); } catch (e) { return null; }
-  }
-  function reportInfo() {
-    try { return JSON.parse(localStorage.getItem("szw5_import_report_v1") || "null"); } catch (e) { return null; }
   }
 
   const DATA_KEY = "szw5_data_v1", SRC_KEY = "szw5_data_src_v1", REP_KEY = "szw5_import_report_v1";
@@ -401,18 +388,6 @@
     }
   }
 
-  /* ---------------- 占位页（P5） ---------------- */
-  function placeholder(main, key) {
-    const D = root.DATA;
-    const p = P5[key];
-    const c = U.el("div", "card");
-    const b = U.el("div", "ph");
-    b.innerHTML = '<div class="ic">◷</div><h3>' + U.esc(p[0]) + '</h3><p>' + U.esc(p[1]) + '</p>' +
-      '<p style="margin-top:10px"><span class="tag navy">当前：' + U.esc(p[2](D)) + "</span></p>" +
-      '<p style="margin-top:6px;color:var(--muted)">该页按 P5 计划建设，数据与规则已就绪。</p>';
-    c.appendChild(b);
-    main.appendChild(c);
-  }
 
   /* ---------------- 路由 ---------------- */
   function route() {
@@ -459,7 +434,6 @@
     }[key];
     if (key === "data") dataPage(wrap);
     else if (view) view.render(wrap, { D: root.DATA, alerts: state.alerts });
-    else if (P5[key]) placeholder(wrap, key);
     else { location.hash = "#/overview"; return; }
 
     app.appendChild(sideEl);
