@@ -246,5 +246,25 @@ async function login(password) {
   ok(/szx_gate=/.test(cc) && !/szx_local=/.test(cc), "密码进入只发 szx_gate，不发 szx_local");
 }
 
+/* 图标与 manifest 免密：PWA 安装器取图时不带 cookie，拦成 401 就会退回标题首字占位图 */
+{
+  for (const path of [
+    "/manifest.webmanifest",
+    "/assets/icon-192.png",
+    "/assets/icon-512.png",
+    "/assets/icon-maskable-512.png",
+    "/assets/apple-touch-icon.png",
+    "/assets/favicon-32.png",
+  ]) {
+    const r = await worker.fetch(req(path), env("S3cret-123"));
+    ok(r.status === 200, `未登录也能取到 ${path}`);
+  }
+  const legacy = await worker.fetch(req("/apple-touch-icon.png"), env("S3cret-123"));
+  ok(legacy.status === 200, "根路径 /apple-touch-icon.png 可访问");
+  ok((await legacy.text()) === "ASSET:/assets/apple-touch-icon.png", "根路径映射到真实图标文件");
+  const clauses = await worker.fetch(req("/assets/clauses-lite.js"), env("S3cret-123"));
+  ok(clauses.status === 401, "图标免密不放宽条款库（仍 401）");
+}
+
 console.log(fail === 0 ? "\nPASS 密码门用例全部通过" : `\nFAIL ${fail} 项未通过`);
 process.exit(fail === 0 ? 0 : 1);

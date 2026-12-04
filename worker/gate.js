@@ -26,6 +26,28 @@ const RENEW_AFTER = 60 * 60 * 6;         // 6 小时内的重复请求不再重�
 const SCOPE = "szx-gate-v1";             // 改这个字符串 = 让所有已发出去的 cookie 立刻失效
 const LOCAL_SCOPE = "szx-local-v1";      // 本地 Excel 模式的 cookie：能看页面，读不到云端
 
+// PWA 安装器（iOS 的“添加到主屏幕”、华为/小米浏览器）取图标和清单时不带 cookie。
+// 这些请求若被密码门拦成 401 HTML，系统就只能拿标题首字生成占位图（iPad 显示“飞”、
+// 华为显示“数”）。所以图标与清单必须免密；页面、脚本、条款库仍然要登录。
+const PUBLIC_PATHS = new Set([
+  "/manifest.webmanifest",
+  "/favicon.ico",
+  "/assets/icon.svg",
+  "/assets/icon-192.png",
+  "/assets/icon-512.png",
+  "/assets/icon-maskable-512.png",
+  "/assets/apple-touch-icon.png",
+  "/assets/favicon-32.png",
+]);
+
+// iOS/旧安卓会直接请求根路径的这几个名字（不看 <link>），映射到真实图标文件；
+// 否则它们拿到 404，同样退回标题首字占位图。
+const ASSET_ALIASES = new Map([
+  ["/apple-touch-icon.png", "/assets/apple-touch-icon.png"],
+  ["/apple-touch-icon-precomposed.png", "/assets/apple-touch-icon.png"],
+  ["/favicon.ico", "/assets/favicon-32.png"],
+]);
+
 export default {
   async fetch(request, env, next) {
     // Pages 传进来的是 () => context.next()；Workers Assets / wrangler dev 则没有 next，回退到 ASSETS
@@ -77,6 +99,18 @@ export default {
       }
       await sleep(400); // 让暴力尝试慢下来（真正的限流交给 Cloudflare 侧）
       return loginPage("密码不对。注意区分大小写，也不要带多余空格。", 401);
+    }
+
+    // 图标与 manifest 免密（PWA 安装器不带 cookie），且不写任何 cookie。
+    // 别名必须直接找 ASSETS：Pages 的 next() 只能服务原始 URL，改不了路径。
+    if (ASSET_ALIASES.has(url.pathname)) {
+      const target = new URL(ASSET_ALIASES.get(url.pathname), url).toString();
+      return env.ASSETS.fetch(
+        new Request(target, { method: request.method, headers: request.headers }),
+      );
+    }
+    if (PUBLIC_PATHS.has(url.pathname)) {
+      return serve();
     }
 
     // 已登录：放行；cookie 超过 6 小时就顺手续期，实现"7 天按最近一次打开滚动"

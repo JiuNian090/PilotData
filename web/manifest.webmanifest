@@ -8,18 +8,18 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "any",
   "background_color": "#eef3f9",
-  "theme_color": "#0b5cab",
-  "categories": ["productivity", "business"],
+  "theme_color": "#001B59",
+  "categories": [
+    "productivity",
+    "business"
+  ],
   "icons": [
-    {
-      "src": "./assets/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    },
     {
       "src": "./assets/icon-192.png",
       "sizes": "192x192",
@@ -44,13 +44,23 @@
       "name": "全员台账",
       "short_name": "台账",
       "url": "./#/roster",
-      "icons": [{ "src": "./assets/icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "./assets/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     },
     {
       "name": "预警台",
       "short_name": "预警",
       "url": "./#/overview",
-      "icons": [{ "src": "./assets/icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "./assets/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ]
 }

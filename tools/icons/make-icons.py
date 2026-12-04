@@ -71,7 +71,8 @@ def save(img, name):
 os.makedirs(OUT, exist_ok=True)
 save(make(512), "icon-512.png")
 save(make(192), "icon-192.png")
-save(make(180), "apple-touch-icon.png")
+# iOS 不支持透明，主屏图标必须满底不透明；圆角由系统自己裁
+save(make(180, rounded=False).convert("RGB"), "apple-touch-icon.png")  # 无 alpha 通道，iOS 最稳
 save(make(32, cnt=2), "favicon-32.png")
 # maskable：满底不透明 + 内容收到安全区（80%），桌面图标被裁成圆/方形都不切内容
 save(make(512, rounded=False, scale=0.78), "icon-maskable-512.png")
