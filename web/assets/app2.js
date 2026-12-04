@@ -527,8 +527,30 @@
     f.onchange = function () { if (f.files && f.files[0]) runImport(f.files[0], say); };
   }
 
+  /* 线上还没有数据时：只显示「正在加载」，绝不出现导入界面。
+     boot.js 会把云端快照取回来再刷新；取不到时由 boot.js 给出兜底页。 */
+  function loadingGate() {
+    const host = U.el("div", "needgate");
+    const card = U.el("div", "ngcard");
+    card.innerHTML = '<div class="ng-k">LOADING</div>' +
+      '<h2>正在加载台账…</h2>' +
+      '<div class="ng-spin" aria-hidden="true"></div>' +
+      '<p class="ng-p">正在从云端取最新数据。第一次打开、或者数据刚更新时，需要几秒钟。</p>' +
+      '<p class="ng-note" id="ngWait">如果一直停在这里，点下面的按钮回到登录页重试。</p>' +
+      '<div style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="ngBack">回到登录页</button></div>';
+    host.appendChild(card);
+    document.body.appendChild(host);
+    const back = document.getElementById("ngBack");
+    if (back) back.onclick = function () { location.href = "/?logout=1"; };
+  }
+
   function start() {
-    if (!hasData()) { skeleton(); needDataGate(); return; }
+    if (!hasData()) {
+      skeleton();
+      if (location.protocol === "file:") needDataGate();
+      else loadingGate();
+      return;
+    }
     root.DATA.__alerts = root.SZRules ? root.SZRules.evaluate(root.DATA) : (root.DATA.alertsAll || []);
     state.alerts = root.DATA.__alerts;
     if (root.DATA.__alerts.length && root.DATA.__alerts[0].ruleId) {
