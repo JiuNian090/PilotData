@@ -33,6 +33,7 @@ _wps/
 _work/
 .vscode/
 .idea/
+.wrangler/
 Thumbs.db
 desktop.ini
 .DS_Store

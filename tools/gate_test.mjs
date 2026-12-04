@@ -3,7 +3,8 @@
  *
  * 跑法：node tools\gate_test.mjs
  * 覆盖：未配密码直通 / 未登录拦脚本 / 错密码 / 对密码发 cookie / cookie 篡改 /
- *       cookie 换密码失效 / 退出登录 / cookie 属性 / 登录页不缓存
+ *       cookie 换密码失效 / 退出登录 / cookie 属性 / 登录页不缓存 /
+ *       /api/ingest 绕过密码门 / /api/ledger 在门内 / Pages 的 next 回调
  */
 
 import worker, { signToken } from "../worker/gate.js";
@@ -188,6 +189,28 @@ async function login(password) {
   const otherPw = await signToken("Another-Pass", now);
   const r4 = await worker.fetch(req("/", { headers: { Cookie: "szx_gate=" + otherPw } }), env(p));
   ok(r4.status === 401, "用别的密码签的 cookie 不认");
+}
+
+/* 12. 台账数据接口：ingest 不受密码门拦截，ledger 仍在门内 */
+{
+  const e = { SITE_PASSWORD: "S3cret-123", ASSETS }; // 故意不绑 LEDGER / INGEST_TOKEN
+  const r0 = await worker.fetch(req("/api/ingest", { method: "POST", body: "{}" }), e);
+  ok(r0.status === 503, "未登录也能到达 /api/ingest（503 未绑 KV，不是登录页）");
+
+  const r1 = await worker.fetch(req("/api/ledger"), e);
+  ok(r1.status === 401, "未登录读 /api/ledger → 401");
+  ok((r1.headers.get("content-type") || "").includes("json"), "401 返回的是 JSON 而不是登录页");
+  ok(r1.headers.get("cache-control") === "no-store", "401 不缓存");
+
+  const now = Math.floor(Date.now() / 1000);
+  const tok = await signToken("S3cret-123", now);
+  const r2 = await worker.fetch(req("/api/ledger", { headers: { Cookie: "szx_gate=" + tok } }), e);
+  ok(r2.status === 503, "登录后读 /api/ledger、没绑 KV → 503");
+
+  let called = 0;
+  const next = () => { called++; return new Response("NEXT", { status: 200 }); };
+  const r3 = await worker.fetch(req("/assets/rules.js", { headers: { Cookie: "szx_gate=" + tok } }), e, next);
+  ok(r3.status === 200 && (await r3.text()) === "NEXT" && called === 1, "Pages 的 next 回调被用作静态资源通道");
 }
 
 console.log(fail === 0 ? "\nPASS 密码门用例全部通过" : `\nFAIL ${fail} 项未通过`);

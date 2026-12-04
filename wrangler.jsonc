@@ -3,6 +3,9 @@
   "name": "pilot-qual-ledger",
   "main": "worker/gate.js",
   "compatibility_date": "2025-06-01",
+  // 云端台账（可选）。先运行 `npx wrangler kv namespace create LEDGER`，
+  // 把返回的 id 填进来并取消下面这行注释；不配置时站点照旧、接口自动 503/404。
+  // "kv_namespaces": [{ "binding": "LEDGER", "id": "<你的 KV 命名空间 id>" }],
   "assets": {
     "directory": "./web",
     "binding": "ASSETS",

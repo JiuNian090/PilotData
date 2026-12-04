@@ -10,7 +10,14 @@
  *
  * 注意：这是"门锁"，不是堡垒。真正要防住的人应当用 Cloudflare Access（Zero Trust），
  * 或者把站点放到内网/VPN。这个门负责挡住随手打开的链接、搜索引擎和转发出去的消息。
+ *
+ * 另外挂了两条台账数据接口（见 ledger-api.js）：
+ *   POST /api/ingest  WPS AirScript 推送快照，用 Bearer INGEST_TOKEN 鉴权，不走密码门
+ *   GET  /api/ledger  网页读快照，仍在密码门之后（同域 cookie）
+ * 没配置 LEDGER / INGEST_TOKEN 时这两条接口自然失效，站点与原来一模一样。
  */
+
+import { handleIngest, handleLedger } from "./ledger-api.js";
 
 const COOKIE = "szx_gate";
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 7; // 7 天：按"最近一次打开"滚动续期
@@ -18,12 +25,20 @@ const RENEW_AFTER = 60 * 60 * 6;         // 6 小时内的重复请求不再重�
 const SCOPE = "szx-gate-v1";             // 改这个字符串 = 让所有已发出去的 cookie 立刻失效
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, next) {
+    // Pages 传进来的是 () => context.next()；Workers Assets / wrangler dev 则没有 next，回退到 ASSETS
+    const serve = typeof next === "function" ? next : () => env.ASSETS.fetch(request);
+    const url = new URL(request.url);
+
+    // AirScript 推送：独立 Bearer 鉴权，不经过密码门（服务端到服务端）
+    if (url.pathname === "/api/ingest") return handleIngest(request, env);
+
     const expected = env && env.SITE_PASSWORD;
     // 没配密码：完全放行（本机 wrangler dev、或不想设密码的部署）
-    if (!expected) return env.ASSETS.fetch(request);
-
-    const url = new URL(request.url);
+    if (!expected) {
+      if (url.pathname === "/api/ledger") return handleLedger(request, env);
+      return serve();
+    }
 
     // 主动退出
     if (url.pathname === "/" && url.searchParams.get("logout") === "1") {
@@ -68,7 +83,8 @@ export default {
     const token = readCookie(request.headers.get("Cookie"), COOKIE);
     const hit = token ? await verifyToken(token, expected) : null;
     if (hit) {
-      const res = await env.ASSETS.fetch(request);
+      if (url.pathname === "/api/ledger") return handleLedger(request, env);
+      const res = await serve();
       if (hit.age <= RENEW_AFTER) return res;
       const fresh = await signToken(expected, nowSec());
       const headers = new Headers(res.headers);
@@ -76,7 +92,13 @@ export default {
       return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
     }
 
-    // 未登录：一律给登录页（不泄露任何资源）
+    // 未登录：接口返回 JSON，其余一律给登录页（不泄露任何资源）
+    if (url.pathname.indexOf("/api/") === 0) {
+      return new Response(JSON.stringify({ ok: false, error: "unauthorized" }), {
+        status: 401,
+        headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+      });
+    }
     return loginPage("", 401);
   },
 };
@@ -314,7 +336,7 @@ function loginPage(message, status) {
     <input id="pw" name="password" type="password" autocomplete="current-password" autofocus required>
     <button type="submit">进入</button>
   </form>
-  <p class="foot">登录后 <b>7 天</b>内免输密码（按最近一次打开滚动续期）；本站不含人员数据，数据只在你本机浏览器里。</p>
+  <p class="foot">登录后 <b>7 天</b>内免输密码（按最近一次打开滚动续期）；启用云端台账时，数据经本域接口读取，浏览器不会向第三方发送数据。</p>
 </main>
 </body></html>`;
   return new Response(html, {

@@ -1,6 +1,6 @@
 # 深圳飞行五分部 · 飞行员资质台账
 
-一个**纯静态、无后端、无构建**的网页工具：把金山多维表格导出的整份 Excel 拖进浏览器，就地算出每个人的**技术阶段、训练缺口、资质到期与预警**，并给出规章依据。数据不上传、不联网、只存在本机浏览器里。
+一个**纯静态、无构建**的网页工具：把金山多维表格导出的整份 Excel 拖进浏览器，就地算出每个人的**技术阶段、训练缺口、资质到期与预警**，并给出规章依据。默认数据不上传、不联网、只存在本机浏览器里；也支持**可选的云端数据源**——WPS AirScript 把整份快照推到自己的 Cloudflare KV，网页自动读取（见 `docs/云数据源-AirScript.md`）。
 
 > 现在处于 P6：导入（P2）、规则层（P3）、外壳与驾驶舱/预警中心（P4）、四屏（P5）已完成；**打印/另存 PDF、筛选写进 URL、手机卡片流**已上线。名册、矩阵、预警中心的筛选可以直接收藏或转发链接。投屏（`?tv=1`）按用户要求取消，代码已移除。
 
@@ -30,6 +30,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\更新台账.ps1
 |---|---|---|
 | 金山多维表格《深圳飞行五分部》 | **唯一真源** | 48 张工作表、约 123 人、1130 数据行 |
 | 导出的 `.xlsx` | 网页导入 | 必须导出全部工作表，表头在第一行 |
+| 云端快照 `/api/ledger`（可选） | 网页自动读取 | WPS AirScript 每次推整份快照到 Cloudflare KV；未配置时接口 404，自动回到手动导入 |
 | 《飞行技术管理手册》CSN-FLT-02 R08-28 | 规则与条款依据 | PDF 已转成知识库 `docs/kb/`，不用再翻原页 |
 
 **只读约定**：云端那张多维表格只读，任何脚本/页面都不得写入、增删或改结构。`tools/pull-cloud.ps1` 只拉分页数据。
@@ -63,7 +64,7 @@ web/              发布物（可直接静态托管）
     ingest.js     48 表导入、清洗、校验
     schema.js     48 表字段字典（生成物）
     xlsx.js       工作簿解析（零依赖）
-    boot.js       数据来源选择与引导页
+    boot.js       数据来源选择、云端快照拉取与引导页
   sw.js / manifest.webmanifest / _headers   PWA 与部署头
 tools/            本机脚本（不进网页，全部可提交）
   更新台账.ps1    一键：云端或本地 → dump → data.js
@@ -72,14 +73,18 @@ tools/            本机脚本（不进网页，全部可提交）
   kb.py           条款查询：python tools\kb.py 3.4.4.8
   kb/             手册 → 知识库抽取管线 + 规则库生成 + 条款/同步回查
   test_ingest.mjs / test_rules.mjs   导入与规则回归（末行 PASS 才算过）
-  gate_test.mjs  部署密码门自测（30 组用例）
+  test_ledger_api.mjs  云端台账接口自测（内存 KV，不联网）
+  gate_test.mjs  密码门与数据接口路由自测
   ego-p6.mjs     P6 浏览器验收：打印/URL 筛选/手机卡片/空态/对比度（需 Full Access）
   make_datajs.cjs 从整份 xlsx 重新生成 data/build/data.js
   gen_schema.py + live-schema.json   重新生成 web/assets/schema.js
   ego-smoke.mjs   ego-browser 页面冒烟（需 danger-full-access）
+  wps-airscript/  WPS 侧脚本：探针.js、推送快照.js（整份快照 → /api/ingest）
   icons/          PWA 图标生成
   hooks/          pre-commit：拦截数据文件入库
-worker/           部署密码门（Cloudflare Worker，读环境变量 SITE_PASSWORD）
+worker/           部署密码门 + 云端台账接口（Cloudflare Worker，读 SITE_PASSWORD / INGEST_TOKEN）
+  gate.js         密码门与路由
+  ledger-api.js   /api/ingest（AirScript 推送）、/api/ledger（网页读取，走密码门）
 functions/        Pages 版适配器：_middleware.js 把请求转发给 worker/gate.js
 docs/             方案、数据解剖、手册知识库、原件 PDF（PDF 不入库）
 data/             全部 gitignore：raw 导出、work 中间产物、build/data.js
@@ -94,7 +99,8 @@ data/             全部 gitignore：raw 导出、work 中间产物、build/data
 # 1. 回归（改 ingest/engine/rules 后必跑，末行要 PASS）
 node tools\test_ingest.mjs
 node tools\test_rules.mjs
-node tools\gate_test.mjs          # 部署密码门：30 组用例
+node tools\gate_test.mjs          # 密码门与 /api 路由用例
+node tools\test_ledger_api.mjs    # 云端台账接口：内存 KV 往返
 node tools\kb\clause_check.js     # 代码里的条款号是否真在手册正文
 node tools\kb\sync_check.js       # 知识库与网页发布物是否一致（部署前必跑）
 
@@ -120,7 +126,7 @@ python tools\kb\build_kb4.py
 ## 设计约束（不要破）
 
 1. **无后端、无框架、无构建**：双击可用、断网可看。改代码不需要 `npm`。
-2. **数据不出本机**：解析与计算都在浏览器；仓库里 `data/**` 整目录忽略，`*.xlsx/*.csv/*.pdf` 全局忽略，另有 pre-commit 与 CI 双闸。
+2. **默认数据不出本机**：解析与计算都在浏览器；仓库里 `data/**` 整目录忽略，`*.xlsx/*.csv/*.pdf` 全局忽略，另有 pre-commit 与 CI 双闸。启用云端数据源时，快照只进使用者自己的 Cloudflare KV（需显式配置 `LEDGER` + `INGEST_TOKEN`），不经过任何第三方服务。
 3. **规则只有一份**：事实与阈值写在 `web/assets/engine.js`（算）与 `web/assets/rules.js`（判），页面里出现 `120`/`210`/`45` 这类数字就是 bug。
 4. **每条预警可解释**：必须带条款号、算式、建议动作（见 `docs/架构-v2-确认.md` §7）。
 5. **手册是权威**：判定口径以 R08-28 为准；存疑条款按更严一侧实现并标"待确认"。
@@ -130,6 +136,8 @@ python tools\kb\build_kb4.py
 ## 隐私
 
 `人员综合信息`、`健康信息收集_月度` 含身份证、家庭、健康等信息。页面默认遮蔽敏感字段，导出前弹确认；不要把这些数据发给外部工具或粘贴到网上。
+
+启用云端数据源后，整份快照（含上述敏感表）会存进你账号下的 Cloudflare KV（键 `ledger:current`），并由 `/api/ledger` 在密码门之后提供给浏览器。Cloudflare 账号请开 2FA；`INGEST_TOKEN` 只发给 WPS AirScript，泄露后立即轮换。不想上云就删掉 `LEDGER` 绑定，接口自动 404，网页回到手动导入。
 
 ---
 
@@ -150,9 +158,23 @@ npx wrangler deploy
 
 行为：未登录时所有路径（包括 `/assets/clauses-lite.js`）返回 401 登录页（深蓝夜空 + 航迹云动画，纯 CSS/SVG，无外部图片），连条款原文都取不到；登录后发 **7 天**的 `HttpOnly; Secure; SameSite=Lax` cookie（时间戳 + HMAC，不含明文密码；每次打开自动续期，超过 7 天没打开才需要重输）；改密码后旧 cookie 全部失效；访问 `/?logout=1` 可主动退出；被 401 过之后 Service Worker 会清缓存，避免断网时翻出旧外壳。
 
-`sync_check.js` 会检查 `run_worker_first: true`、`ASSETS` 绑定、以及代码里有没有写死密码；`node tools\gate_test.mjs` 有 10 组用例。细节见 `docs/部署-密码门.md`。
+`sync_check.js` 会检查 `run_worker_first: true`、`ASSETS` 绑定、以及代码里有没有写死密码；`node tools\gate_test.mjs` 覆盖密码门与 `/api` 路由。细节见 `docs/部署-密码门.md`。
 
 > 说明：这是门锁不是堡垒（密码共享即谁都能进）。要按内部资料级别保护，用 Cloudflare Access 或内网托管；`worker/gate.js` 与 Access 可以并存，也可以只要 Access。
+
+### 云端数据源（可选）
+
+想让网页打开就是最新台账，不再手动导 Excel：
+
+```powershell
+npx wrangler kv namespace create LEDGER   # 把返回的 id 填进 wrangler.jsonc
+npx wrangler secret put INGEST_TOKEN      # 交互输入一串随机令牌（32 位以上）
+npx wrangler deploy
+```
+
+再到 WPS 多维表格的 AirScript 里粘贴 `tools/wps-airscript/推送快照.js`，先把 `DRY_RUN` 保持 `true` 干跑，行数对得上再改 `false` 发送；最后在 WPS「自动化」里加定时触发或手动运行。
+
+没配置 `LEDGER` / `INGEST_TOKEN` 时，`/api/ingest` 返回 503、`/api/ledger` 返回 404，网页自动落回“导入 Excel”，行为与之前一致。完整步骤、Pages 版本配置、回滚与安全说明见 **`docs/云数据源-AirScript.md`**。
 
 **知识库与部署的关系（容易踩的坑）**
 
@@ -169,7 +191,7 @@ npx wrangler deploy
 
 手册换版时，PDF 只存在于本地：把新 PDF 放到 `docs/`，按"四条命令"第 3 步重跑，再重生成两个 js，最后跑一遍 `sync_check.js` 与三套回归。
 
-发布前确认：仓库里没有 `data/`，`sw.js` 的缓存版本号已随资源更新，`sync_check.js` 末行 PASS；要开密码门就先 `wrangler secret put SITE_PASSWORD` 再部署。
+发布前确认：仓库里没有 `data/`，`sw.js` 的缓存版本号已随资源更新，`sync_check.js` 末行 PASS，`node tools\test_ledger_api.mjs` 末行“全部通过”；要开密码门就先 `wrangler secret put SITE_PASSWORD` 再部署。
 
 > 公开站提示：`web/` 里的 267 条规则与 138 条条款原文会随站点公开（人员数据始终不进站点）。要么开上面那个密码门，要么用 Cloudflare Access，要么内网托管。
 
@@ -187,6 +209,7 @@ npx wrangler deploy
 | `docs/P5-四屏-实现说明.md` | 人员名册/晋升通道/资质矩阵/队伍与事务：数据流、每屏实现、实测、限制 |
 | `docs/数据源管理与退出登录.md` | 配置页切换/清除数据源、退出登录（保留或清空）、无数据遮罩 |
 | `docs/部署-密码门.md` | 环境变量 `SITE_PASSWORD` 密码门：原理、配置、行为、自测、局限 |
+| `docs/云数据源-AirScript.md` | WPS AirScript → Cloudflare KV → 网页：KV/令牌配置、WPS 操作、行为、回滚、安全 |
 | `docs/kb/README.md` | 手册知识库：抽取原理、文件说明、查询方式、重生成步骤 |
 | `docs/kb/rules-train.md` / `rules-qual.md` | 267 条规则表（训练章 166 / 资格章 101）与存疑清单 |
 | `docs/kb/rules-v2.json` | 规则库机器可读版（规则代码与说明页的数据源） |

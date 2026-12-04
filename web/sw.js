@@ -1,6 +1,6 @@
-/* 只缓存“页面骨架”。人员数据从不进来：它要么来自 data/build/data.js（不发布），
-   要么由使用者在浏览器里手动导入后存 localStorage。 */
-const CACHE = "szc-ledger-v2026-12-07m";
+/* 只缓存“页面骨架”。人员数据从不进来：它要么来自 /api/ledger 的云端快照
+   （只进 localStorage，不进 CacheStorage），要么由使用者在浏览器里手动导入后存 localStorage。 */
+const CACHE = "szc-ledger-v2026-12-08a";
 const SHELL = [
   "./",
   "./index.html",
@@ -51,6 +51,7 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;      // 不碰第三方
+  if (url.pathname.startsWith("/api/")) return;    // 数据接口直连，绝不进 CacheStorage
   if (url.pathname.endsWith("/data/build/data.js")) return;  // 数据文件不进缓存
 
   // 网络优先：线上改了什么，刷新就拿到什么；断网才回落缓存

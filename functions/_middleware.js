@@ -9,4 +9,5 @@
  */
 import gate from "../worker/gate.js";
 
-export const onRequest = (context) => gate.fetch(context.request, context.env);
+export const onRequest = (context) =>
+  gate.fetch(context.request, context.env, () => context.next());

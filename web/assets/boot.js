@@ -1,10 +1,11 @@
 /* 启动引导：决定看板的数据从哪来。
-   三种来源，优先级从高到低：
+   四种来源，优先级从高到低：
      1. localStorage 里"用户亲手导入的 xlsx" —— 刚拖进来的工作簿优先，否则刷新后又变回 data.js
      2. window.DATA —— 页面同级 ../data/build/data.js 存在时（本地开发用）
-     3. localStorage 旧缓存 —— 上一次算出来的结果
+     3. 云端快照 —— /api/ledger（WPS 多维表格经 AirScript 推送到 Cloudflare KV）；5 分钟内直接用缓存
+     4. localStorage 旧缓存 —— 上一次算出来的结果
    都没有则渲染引导页，让用户拖一份表格进来就地计算。
-   所有解析与计算都在浏览器内完成，不发起任何网络请求。 */
+   除 /api/ledger 外不发起任何网络请求；导入的文件不会上传。 */
 (function (root) {
   "use strict";
 
@@ -41,7 +42,7 @@
     hasData: () => !!readCache()
   };
 
-  /* ---------- 1/2. 已有数据 ---------- */
+  /* ---------- 1/2/3. 已有数据 + 云端快照 ---------- */
   const cached = readCache();
   const cachedSrc = readSrc();
   // 用户刚导入的工作簿优先：否则刷新一下就被 data.js 盖回去，导入等于没做
@@ -55,12 +56,110 @@
     try { writeCache(root.DATA, { kind: "data.js", name: "data/build/data.js", at: new Date().toISOString().slice(0, 16).replace("T", " ") }); } catch (e) {}
     return;
   }
-  if (cached && cached.people) {
-    root.DATA = cached;
+
+  const CLOUD_TTL = 5 * 60 * 1000;
+  const cloudAllowed = typeof fetch === "function" && location.protocol !== "file:";
+  const staleCache = cached && cached.people ? cached : null;
+
+  // 先把旧数据显示出来：即使云端没更新/没连上，页面也照常打开
+  if (staleCache) root.DATA = staleCache;
+
+  if (cloudAllowed) {
+    const isCloud = cachedSrc && cachedSrc.kind === "cloud";
+    if (!staleCache) { hydrateFromCloud(); return; }        // 第一次打开：拉云端，失败才给引导页
+    if (!isCloud || !isFresh(cachedSrc)) refreshFromCloud(); // 已有数据：后台对一次云端
     return;
   }
+  if (staleCache) return;
 
-  /* ---------- 3. 引导页 ---------- */
+  renderGuide("");
+
+  /* ---------- 云端快照（AirScript → Cloudflare KV） ---------- */
+
+  function isFresh(src) {
+    const t = Date.parse((src && src.fetchedAt) || "");
+    return t > 0 && Date.now() - t < CLOUD_TTL;
+  }
+
+  /** 首页没有数据：必须等云端结果，成功就写成缓存并重开看板 */
+  function hydrateFromCloud() {
+    showBooting();
+    fetchLedger().then(function (payload) {
+      if (!payload) { renderGuide(""); return; } // 服务端没配置数据源（404）
+      const data = compile(payload);
+      writeCache(data, {
+        kind: "cloud", name: "云端多维表格",
+        fetchedAt: new Date().toISOString(),
+        at: payload.at || "", runId: payload.runId || ""
+      });
+      location.reload();
+    }).catch(function (err) {
+      renderGuide("云端台账没取到（" + errText(err) + "）。可以先用下面的方式导入 Excel。");
+    });
+  }
+
+  /** 已有缓存：静默对一次云端，只有内容真的变了才刷新页面 */
+  function refreshFromCloud() {
+    fetchLedger().then(function (payload) {
+      if (!payload) return;
+      const data = compile(payload);
+      const changed = !cachedSrc || !cachedSrc.at || cachedSrc.at !== (payload.at || "");
+      writeCache(data, {
+        kind: "cloud", name: "云端多维表格",
+        fetchedAt: new Date().toISOString(),
+        at: payload.at || "", runId: payload.runId || ""
+      });
+      if (changed) location.reload();
+    }).catch(function (err) {
+      if (root.console && console.warn) console.warn("云端台账暂不可用，继续用缓存：", errText(err));
+    });
+  }
+
+  function fetchLedger() {
+    return fetch("/api/ledger", { credentials: "same-origin", cache: "no-store" }).then(function (r) {
+      if (r.status === 404) return null; // 没配置云端数据源
+      if (r.status === 503) {
+        // 绑了 KV 但还没建 / 没配令牌：当作“没配置”，安静回落，不吓用户
+        return r.json().then(function (body) {
+          if (body && (body.error === "kv_not_bound" || body.error === "ingest_token_not_set")) return null;
+          throw new Error("HTTP " + r.status);
+        }, function () { return null; });
+      }
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    });
+  }
+
+  function compile(payload) {
+    if (!payload || !Array.isArray(payload.sheets) || !payload.sheets.length) throw new Error("快照为空");
+    if (!root.SZIngest || !root.SZEngine) throw new Error("页面缺少解析脚本");
+    const res = root.SZIngest.run(payload.sheets);
+    if (!res.ok) throw new Error("快照没解析出人员");
+    const data = root.SZEngine.computeEngine(res.tables);
+    if (!data.people || !data.people.length) throw new Error("快照里没有人员");
+    return data;
+  }
+
+  function errText(err) { return err && err.message ? err.message : String(err); }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function showBooting() {
+    document.title = "正在获取云端台账 · 飞行员资质台账";
+    document.body.innerHTML =
+      '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f4f7fa;' +
+      'font:14px/1.7 \'PingFang SC\',\'Microsoft YaHei\',system-ui,sans-serif;color:#0f1f2e">' +
+      '<div style="text-align:center"><div style="font-size:12px;letter-spacing:.14em;color:#0b5cab;font-weight:700">' +
+      'PILOT QUAL · LEDGER</div><div style="font-size:20px;font-weight:800;margin:8px 0 4px">正在从云端获取台账…</div>' +
+      '<div style="color:#5b6f82;font-size:13px">WPS 多维表格 · 云端快照</div></div></div>';
+  }
+
+  /* ---------- 4. 引导页 ---------- */
+  function renderGuide(warn) {
   const css = `
   .boot-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:32px 20px;
     background:radial-gradient(1200px 600px at 20% -10%,#e8f2fb,transparent),#f4f7fa;
@@ -108,7 +207,7 @@
       <div class="boot-kicker">PILOT QUAL · LEDGER</div>
       <div class="boot-h1">飞行员资质台账</div>
       <div class="boot-sub">把资质表载入浏览器，就能看到阶段、缺口和到期预警。解析与计算都在本机完成，文件不会上传。</div>
-      ${_warn}
+      ${_warn}${warn ? '<div class="boot-warn">' + escapeHtml(warn) + "</div>" : ""}
 
       <div class="boot-drop" id="bootDrop">
         <b>把整份台账工作簿拖到这里，或点击选择</b>
@@ -221,4 +320,6 @@
   $("#bootPickJs").onclick = () => fj.click();
   fx.onchange = () => { if (fx.files[0]) applyXlsx(fx.files[0]); };
   fj.onchange = () => { if (fj.files[0]) applyDataJs(fj.files[0]); };
+  }
+
 })(typeof globalThis !== "undefined" ? globalThis : this);
