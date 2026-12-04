@@ -100,13 +100,16 @@
     const cl = U.el("button", "btn ghost", "清除本机数据");
     cl.onclick = function () {
       U.ask({
-        title: "清除本机数据？",
-        desc: "只删这台浏览器里存的台账数据（localStorage），不会动云端表格。清了以后页面会重新取一次云端数据，取不到就要重新导入。",
-        options: [{ label: "清除并重新载入", value: "ok", kind: "danger" }],
+        title: "清除本机数据并退出？",
+        desc: isLocalFile
+          ? "会清空这台电脑里保存的台账数据，然后重新载入页面。"
+          : "会清掉这台浏览器里的台账缓存并退出登录，回到登录页重新选择进入方式。云端表格本身不受影响。",
+        options: [{ label: isLocalFile ? "清除并重新载入" : "清除并回到登录页", value: "ok", kind: "danger" }],
       }).then(function (v) {
         if (v !== "ok") return;
         clearLocalData();
-        location.reload();
+        if (isLocalFile) location.reload();
+        else location.href = "/?logout=1";
       });
     };
 
