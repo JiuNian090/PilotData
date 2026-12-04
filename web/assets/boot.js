@@ -117,7 +117,7 @@
       if (!payload) { renderGuide(""); return; } // 服务端没配置数据源（404）
       const data = compile(payload);
       writeCache(data, {
-        kind: "cloud", name: payload.doc || "云端多维表格",
+        kind: "cloud", name: payload.doc || "深圳飞行五分部台账",
         fetchedAt: new Date().toISOString(),
         at: payload.at || "", runId: payload.runId || ""
       });
@@ -134,7 +134,7 @@
       const data = compile(payload);
       const changed = !cachedSrc || !cachedSrc.at || cachedSrc.at !== (payload.at || "");
       writeCache(data, {
-        kind: "cloud", name: payload.doc || "云端多维表格",
+        kind: "cloud", name: payload.doc || "深圳飞行五分部台账",
         fetchedAt: new Date().toISOString(),
         at: payload.at || "", runId: payload.runId || ""
       });

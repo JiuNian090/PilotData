@@ -306,7 +306,7 @@
       '<div class="ds-grid">' +
       '<div class="ds-kv"><span>获取时间</span><b>' + U.esc(srcAt) + "</b></div>" +
       '<div class="ds-kv"><span>最后修改时间</span><b>' + U.esc(updAt) + "</b></div>" +
-      '<div class="ds-kv"><span>最后修改人</span><b>' + U.esc(shownBy || "—") + "</b></div>" +
+      '<div class="ds-kv"><span>最后修改人</span><b>' + U.esc(shownBy || "未记录") + "</b></div>" +
       '<div class="ds-kv"><span>数据规模</span><b>' + (D.people || []).length + " 人 · " +
       (D.meta && D.meta.updatedCount || 0) + " 条近期变更</b></div>" +
       "</div>";
