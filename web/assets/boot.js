@@ -102,9 +102,12 @@
     return t > 0 && Date.now() - t < CLOUD_TTL;
   }
 
-  /** 云端快照的文档名；AirScript 有时把产品名当文档名报上来，这类值一律不用 */
+  /** 云端快照的文档名；窗口标题可能带「- WPS表格」，产品名一律不算 */
   function cloudDocName(d) {
-    const s = String(d || "").trim();
+    let s = String(d || "").trim();
+    s = s.replace(/\s*[-–—|]\s*(WPS表格|WPS文字|WPS演示|WPS|金山文档|金山办公|Kdocs)\s*$/i, "");
+    s = s.replace(/^(WPS表格|WPS文字|WPS演示|WPS|金山文档|金山办公|Kdocs)\s*[-–—|]\s*/i, "");
+    s = s.replace(/\.(xlsx|xls|dbt|docx|doc)$/i, "");
     if (/^(wps表格|wps文字|wps演示|wps|金山文档|kdocs|金山办公)$/i.test(s)) return "深圳飞行五分部台账";
     return s || "深圳飞行五分部台账";
   }

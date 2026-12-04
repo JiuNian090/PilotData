@@ -190,22 +190,32 @@ function nameOf(s) {
 // 不同版本 AirScript 暴露文档名的位置不一样，逐个试；产品名（WPS表格 等）不算文档名
 function detectDocName() {
   var candidates = [
+    function () { return Application.ActiveWindow && Application.ActiveWindow.Caption; },
+    function () { return Application.Caption; },
+    function () { return Application.ThisWorkbook && Application.ThisWorkbook.Name; },
+    function () { return Application.ActiveWorkbook && Application.ActiveWorkbook.Name; },
+    function () { return Application.Workbooks && Application.Workbooks.Item && Application.Workbooks.Item(1).Name; },
     function () { return Application.DocName; },
-    function () { return Application.Info && Application.Info.Name; },
-    function () { return Application.Info && Application.Info.GetName && Application.Info.GetName(); },
-    function () { return Application.Doc && Application.Doc.Name; },
-    function () { return Application.Name; }
+    function () { return Application.Info && Application.Info.Name; }
   ];
   for (var i = 0; i < candidates.length; i++) {
     try {
-      var v = candidates[i]();
-      if (!v) continue;
-      var s = String(v).trim();
-      if (/^(wps表格|wps文字|wps演示|wps|金山文档|kdocs|金山办公)$/i.test(s)) continue;
-      return s;
+      var s = cleanDocName(candidates[i]());
+      if (s) return s;
     } catch (e) {}
   }
   return "";
+}
+
+// 窗口标题常写成「文档名 - WPS表格」，去掉产品名部分；纯产品名返回空
+function cleanDocName(v) {
+  var s = String(v === null || v === undefined ? "" : v).trim();
+  if (!s) return "";
+  s = s.replace(/\s*[-–—|]\s*(WPS表格|WPS文字|WPS演示|WPS|金山文档|金山办公|Kdocs)\s*$/i, "");
+  s = s.replace(/^(WPS表格|WPS文字|WPS演示|WPS|金山文档|金山办公|Kdocs)\s*[-–—|]\s*/i, "");
+  s = s.replace(/\.(xlsx|xls|dbt|docx|doc)$/i, "");
+  if (/^(wps表格|wps文字|wps演示|wps|金山文档|kdocs|金山办公)$/i.test(s)) return "";
+  return s;
 }
 
 /* ---------------- 单元格转字符串 ---------------- */
