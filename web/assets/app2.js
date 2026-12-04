@@ -76,24 +76,32 @@
       p(d.getHours()) + ":" + p(d.getMinutes());
   }
 
-  /* 数据源操作条：切换 / 清除 / 退出登录 */
+  /* 数据源操作条：切换数据源 / 清除本机数据 / 退出登录 */
   function dataActions() {
     const bar = U.el("div", "dsacts");
-    const f = U.el("input");
-    f.type = "file"; f.accept = ".xlsx"; f.style.display = "none";
 
     const sw = U.el("button", "btn", "切换数据源");
-    sw.onclick = function () { f.click(); };
-    f.onchange = function () { if (f.files && f.files[0]) runImport(f.files[0], function (m, err) {
-      const st = document.getElementById("dsState");
-      if (st) { st.textContent = m; st.style.color = err ? "var(--red)" : "var(--muted)"; }
-    }); };
+    sw.title = "回到登录页，重新选择「密码进入」或「选择 Excel 进入」";
+    sw.onclick = function () {
+      U.ask({
+        title: "切换数据源？",
+        desc: isLocalFile
+          ? "会清空这台电脑里保存的台账数据，然后重新载入页面，再选择一份工作簿。"
+          : "会先清空这台电脑里保存的台账数据并退出登录，回到登录页重新选择进入方式。云端表格本身不受影响。",
+        options: [{ label: isLocalFile ? "清空并重新载入" : "清空并回到登录页", value: "ok", kind: "danger" }],
+      }).then(function (v) {
+        if (v !== "ok") return;
+        clearLocalData();
+        if (isLocalFile) location.reload();
+        else location.href = "/?logout=1";
+      });
+    };
 
     const cl = U.el("button", "btn ghost", "清除本机数据");
     cl.onclick = function () {
       U.ask({
         title: "清除本机数据？",
-        desc: "只删这台浏览器里存的台账数据（localStorage），不会动云端表格，也不影响随站点内置的那份数据。清了以后要重新导入才能看页面。",
+        desc: "只删这台浏览器里存的台账数据（localStorage），不会动云端表格。清了以后页面会重新取一次云端数据，取不到就要重新导入。",
         options: [{ label: "清除并重新载入", value: "ok", kind: "danger" }],
       }).then(function (v) {
         if (v !== "ok") return;
@@ -112,7 +120,7 @@
       out.onclick = function () {
         U.ask({
           title: "退出登录",
-          desc: "退出后需要重新输入访问密码（7 天免输会失效）。是否同时清空这台电脑上保存的台账数据？",
+          desc: "退出后需要重新选择进入方式（密码进入需要重新输入密码）。是否同时清空这台电脑上保存的台账数据？",
           options: [
             { label: "保留数据，退出", value: "keep", kind: "primary" },
             { label: "清空数据，退出", value: "clear", kind: "danger" },
@@ -128,12 +136,13 @@
     const st = U.el("div", "dd");
     st.id = "dsState";
     st.style.marginTop = "8px";
-    st.textContent = isLocalFile ? "本地打开：没有密码门，数据只在这台电脑。" : "退出登录由站点密码门处理，不影响云端表格。";
+    st.textContent = isLocalFile
+      ? "本地打开：没有密码门，数据只在这台电脑。"
+      : "切换数据源会退出登录并清空本机数据；退出登录不影响云端表格。";
 
     bar.appendChild(sw);
     bar.appendChild(cl);
     bar.appendChild(out);
-    bar.appendChild(f);
     bar.appendChild(st);
     return bar;
   }
@@ -253,11 +262,10 @@
   function dataPage(main) {
     const D = root.DATA;
     const src = srcInfo();
-    const rep = reportInfo();
-    const wrap = U.el("div", "grid");
+      const wrap = U.el("div", "grid");
     wrap.style.gap = "14px";
 
-    /* 数据源 */
+    /* 数据源面板 */
     const info = U.el("div");
     const fmtAt = (v) => {
       const s = String(v || "");
@@ -276,75 +284,34 @@
     const srcKind = src && src.kind;
     const srcRaw = (src && src.at) || (D.meta && D.meta.builtAt) || "";
     const srcAt = srcRaw ? fmtAt(srcRaw) : "—";
-    const srcHow = srcKind === "xlsx" ? "本机导入"
-      : srcKind === "cloud" ? "云端快照 · WPS 多维表格"
-        : "由整份工作簿生成";
-    const updRaw = (D.meta && D.meta.updatedAt) || "";
+    const updAt = D.meta && D.meta.updatedAt ? fmtAt(D.meta.updatedAt) : "—";
     const updBy = String((D.meta && D.meta.updatedBy) || "").trim();
     const shownBy = updBy && updBy !== "未记录" && updBy !== "脚本" ? updBy : "";
-    const updLine = "最后修改时间：" + (updRaw ? fmtAt(updRaw) : "—") +
-      (shownBy ? " · 修改人：" + shownBy : "");
+    const kindTag = srcKind === "cloud"
+      ? '<span class="tag cloud">云端</span>'
+      : srcKind === "xlsx"
+        ? '<span class="tag local">本地</span>'
+        : '<span class="tag gray">内置</span>';
+    const kindName = srcKind === "cloud"
+      ? "云端快照 · WPS 多维表格自动同步，文件不上传"
+      : srcKind === "xlsx"
+        ? "本机 Excel 工作簿 · 只在这台电脑解析"
+        : "随站点内置的数据 · 仅本地开发使用";
+    info.className = "ds-panel";
     info.innerHTML =
-      '<div class="li"><div class="dot"></div><div><div class="tt">' +
-      U.esc(D.people && D.people.length ? srcName() : "未导入") + "</div>" +
-      '<div class="dd">来源：' + U.esc(srcHow) + " · 获取时间：" + U.esc(srcAt) + "</div></div><div></div></div>" +
-      '<div class="li"><div class="dot"></div><div><div class="tt">' + (D.people || []).length + " 人 · " + (D.meta && D.meta.updatedCount || 0) + " 条近期变更</div>" +
-      '<div class="dd">' + U.esc(updLine) + "</div></div><div></div></div>";
+      '<div class="ds-head">' +
+      '<div class="ds-name">' + U.esc(D.people && D.people.length ? srcName() : "未导入") + kindTag + "</div>" +
+      '<div class="ds-kind">' + U.esc(kindName) + "</div>" +
+      "</div>" +
+      '<div class="ds-grid">' +
+      '<div class="ds-kv"><span>获取时间</span><b>' + U.esc(srcAt) + "</b></div>" +
+      '<div class="ds-kv"><span>最后修改时间</span><b>' + U.esc(updAt) + "</b></div>" +
+      '<div class="ds-kv"><span>最后修改人</span><b>' + U.esc(shownBy || "—") + "</b></div>" +
+      '<div class="ds-kv"><span>数据规模</span><b>' + (D.people || []).length + " 人 · " +
+      (D.meta && D.meta.updatedCount || 0) + " 条近期变更</b></div>" +
+      "</div>";
     info.appendChild(dataActions());
-    wrap.appendChild(U.card({
-      title: "当前数据",
-      hint: srcKind === "cloud" ? "云端快照在本机解析；原始文件不上传" : "全部在本机解析，不上传",
-      body: info
-    }));
-
-    /* 导入 */
-    const imp = U.el("div");
-    const dz = U.el("div");
-    dz.style.cssText = "border:1.5px dashed var(--navy-100);border-radius:14px;background:var(--navy-50);padding:26px 18px;text-align:center;cursor:pointer";
-    dz.innerHTML = '<div style="font-weight:700;font-size:15px;margin-bottom:4px">把整份台账工作簿拖到这里</div>' +
-      '<div style="color:var(--muted);font-size:12.5px">.xlsx · 48 张表一次导入，自动校验表名、列名、日期与人员关联</div>' +
-      '<div id="impState" style="margin-top:10px;font-size:12.5px;color:var(--muted);min-height:18px"></div>';
-    const file = U.el("input");
-    file.type = "file";
-    file.id = "cfgFile";
-    file.accept = ".xlsx";
-    file.style.cssText = "position:absolute;left:-9999px;width:1px;height:1px;opacity:0";
-    dz.onclick = () => file.click();
-    dz.ondragover = (e) => { e.preventDefault(); dz.style.borderColor = "var(--navy-500)"; };
-    dz.ondragleave = () => { dz.style.borderColor = "var(--navy-100)"; };
-    dz.ondrop = (e) => { e.preventDefault(); dz.style.borderColor = "var(--navy-100)"; if (e.dataTransfer.files[0]) doImport(e.dataTransfer.files[0]); };
-    file.onchange = () => { if (file.files[0]) doImport(file.files[0]); };
-    imp.appendChild(dz);
-    imp.appendChild(file);
-    wrap.appendChild(U.card({ title: "整份工作簿导入", hint: "替换当前数据", body: imp }));
-
-    /* 报告 */
-    const rb = U.el("div");
-    if (!rep) {
-      rb.appendChild(U.el("div", "empty", "还没有在本机导入过。导入后这里会列出 48 张表的读取结果与数据问题。"));
-    } else {
-      const s = rep.stats || {};
-      const rowsOut = s.rowsOut || s.rows || 0;
-      const chips = U.el("div");
-      chips.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px";
-      chips.innerHTML = '<span class="tag navy">' + (s.sheetsIn || 0) + " 张表</span>" +
-        '<span class="tag green">' + (s.people || 0) + " 人</span>" +
-        '<span class="tag navy">' + rowsOut + " 行</span>" +
-        '<span class="tag amber">' + (s.issues || 0) + " 条数据问题</span>";
-      rb.appendChild(chips);
-      if (rep.byCode) {
-        const c2 = U.el("div");
-        c2.style.cssText = "display:flex;flex-wrap:wrap;gap:6px";
-        Object.keys(rep.byCode).forEach((k) => {
-          if (!rep.byCode[k]) return;
-          c2.appendChild(U.el("span", "tag gray", rep.codeLabel && rep.codeLabel[k] ? rep.codeLabel[k] : k) + "");
-          c2.lastChild.innerHTML = (rep.codeLabel && rep.codeLabel[k] ? rep.codeLabel[k] : k) + " " + rep.byCode[k];
-        });
-        rb.appendChild(c2);
-      }
-      rb.appendChild(U.el("div", "dd", "文件：" + (rep.file || "—") + " · " + (rep.at || "")));
-    }
-    wrap.appendChild(U.card({ title: "导入报告", hint: "上次导入的校验结果", body: rb }));
+    wrap.appendChild(U.card({ title: "数据源", hint: "当前页面正在使用的数据", body: info }));
 
     /* 规则说明 */
     const cat = root.SZRuleCatalog;
@@ -402,13 +369,6 @@
       });
       if (!rows.length) tbody.innerHTML = '<tr><td colspan="6"><div class="empty">没有匹配的规则</div></td></tr>';
     }
-  }
-
-  async function doImport(f) {
-    return runImport(f, function (m, err) {
-      const st = document.getElementById("impState");
-      if (st) { st.textContent = m; st.style.color = err ? "var(--red)" : "var(--muted)"; }
-    });
   }
 
   async function runImport(f, say) {

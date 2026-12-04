@@ -156,9 +156,9 @@ npx wrangler deploy
 
 项目是 **Pages**（Git 自动部署）而不是 Worker 时：同一份逻辑由 `functions/_middleware.js` 转发，密码在 Dashboard → Pages 项目 → Settings → Environment variables（Production，选 Encrypt）里加，加完必须 **Retry deployment** 才生效。两种类型的分步截图级说明见 `docs/部署-密码门.md`。
 
-行为：未登录时所有路径（包括 `/assets/clauses-lite.js`）返回 401 登录页（深蓝夜空 + 航迹云动画，纯 CSS/SVG，无外部图片），连条款原文都取不到；登录后发 **7 天**的 `HttpOnly; Secure; SameSite=Lax` cookie（时间戳 + HMAC，不含明文密码；每次打开自动续期，超过 7 天没打开才需要重输）；改密码后旧 cookie 全部失效；访问 `/?logout=1` 可主动退出；被 401 过之后 Service Worker 会清缓存，避免断网时翻出旧外壳。
+行为：未登录时所有路径（包括 `/assets/clauses-lite.js`）返回 401 登录页（深蓝夜空 + 航迹云动画，纯 CSS/SVG，无外部图片），连条款原文都取不到；登录页提供两种进入方式——**密码进入**（只认云端快照，7 天 `HttpOnly; Secure; SameSite=Lax` cookie，时间戳 + HMAC，不含明文密码，自动续期）与**选择 Excel 进入**（免密码，本地模式，读不到云端接口）；改密码后旧 cookie 全部失效；访问 `/?logout=1` 可主动退出；被 401 过之后 Service Worker 会清缓存，避免断网时翻出旧外壳。本地 Excel 模式能看静态页面与规则，但拿不到人员数据。
 
-`sync_check.js` 会检查 `run_worker_first: true`、`ASSETS` 绑定、以及代码里有没有写死密码；`node tools\gate_test.mjs` 覆盖密码门与 `/api` 路由。细节见 `docs/部署-密码门.md`。
+`sync_check.js` 会检查 `run_worker_first: true`、`ASSETS` 绑定、以及代码里有没有写死密码；`node tools\gate_test.mjs` 覆盖密码门、两种进入方式与 `/api` 路由。细节见 `docs/部署-密码门.md`。
 
 > 说明：这是门锁不是堡垒（密码共享即谁都能进）。要按内部资料级别保护，用 Cloudflare Access 或内网托管；`worker/gate.js` 与 Access 可以并存，也可以只要 Access。
 
@@ -172,7 +172,7 @@ npx wrangler secret put INGEST_TOKEN      # 交互输入一串随机令牌（32 
 npx wrangler deploy
 ```
 
-再到 WPS 多维表格的 AirScript 里粘贴 `tools/wps-airscript/推送快照.js`，先把 `DRY_RUN` 保持 `true` 干跑，行数对得上再改 `false` 发送；最后在 WPS「自动化」里加定时触发或手动运行。
+再到 WPS 多维表格的 AirScript 里粘贴 `tools/wps-airscript/推送快照.js` 并填写 `TOKEN`，`DOC_NAME` 改成台账名（会显示在网页「数据源」卡片上）；先把 `DRY_RUN` 保持 `true` 干跑，行数对得上再改 `false` 发送；最后在 WPS「自动化」里加定时触发或手动运行。
 
 没配置 `LEDGER` / `INGEST_TOKEN` 时，`/api/ingest` 返回 503、`/api/ledger` 返回 404，网页自动落回“导入 Excel”，行为与之前一致。完整步骤、Pages 版本配置、回滚与安全说明见 **`docs/云数据源-AirScript.md`**。
 

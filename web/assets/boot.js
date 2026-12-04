@@ -11,9 +11,14 @@
 
   const DATA_KEY = "szw5_data_v1";
   const SRC_KEY = "szw5_data_src_v1";
+  const REPORT_KEY = "szw5_import_report_v1";
   const REQUIRED = "人员基础信息";
   const BUILD = "2026-12-03 00:20";
   const CLOUD_TTL = 5 * 60 * 1000;
+  /* 登录页带来的进入方式：cloud=密码进入（只认云端）、local=选 Excel 进入（只认本地文件） */
+  const ENTRY = (function () {
+    try { return new URLSearchParams(location.search).get("entry") || ""; } catch (e) { return ""; }
+  })();
 
   function readCache() {
     try {
@@ -44,13 +49,27 @@
   };
 
   /* ---------- 1/2/3. 已有数据 + 云端快照 ---------- */
-  const cached = readCache();
-  const cachedSrc = readSrc();
+  let cached = readCache();
+  let cachedSrc = readSrc();
+
+  // 从登录页“密码进入”：这次只认云端，旧的本地 Excel 缓存让位（否则会一直显示旧表）
+  if (ENTRY === "cloud" && cachedSrc && cachedSrc.kind === "xlsx") {
+    clearCache();
+    cached = null;
+    cachedSrc = null;
+  }
+  // 从登录页“选 Excel 进入”：先把暂存的文件取出来解析，成功后才显示看板
+  if (ENTRY === "local") {
+    importPendingFile();
+    return;
+  }
+
   // 用户刚导入的工作簿优先：否则刷新一下就被 data.js 盖回去，导入等于没做
   // 但只认「5 分钟内」的导入——再早的导入应该让位给云端快照，否则那份旧表格会永远挡着
   // 云端数据进不来。P5 起队伍页要用 raw（原始记录），老缓存没有 raw 时让 data.js 顶上
+  const localImport = cachedSrc && cachedSrc.kind === "xlsx" && cachedSrc.local === true;
   const recentlyImported = cachedSrc && cachedSrc.kind === "xlsx" && isRecentImport(cachedSrc.at);
-  if (cached && cached.people && recentlyImported && (cached.raw || !root.DATA)) {
+  if (cached && cached.people && (localImport || recentlyImported) && (cached.raw || !root.DATA)) {
     root.DATA = cached;
     return;
   }
@@ -69,7 +88,7 @@
   if (cloudAllowed) {
     const isCloud = cachedSrc && cachedSrc.kind === "cloud";
     if (!staleCache) { hydrateFromCloud(); return; }        // 第一次打开：拉云端，失败才给引导页
-    if (!isCloud || !isFresh(cachedSrc)) refreshFromCloud(); // 已有数据：后台对一次云端
+    if (!localImport && (!isCloud || !isFresh(cachedSrc))) refreshFromCloud(); // 已有数据：后台对一次云端
     return;
   }
   if (staleCache) return;
@@ -98,7 +117,7 @@
       if (!payload) { renderGuide(""); return; } // 服务端没配置数据源（404）
       const data = compile(payload);
       writeCache(data, {
-        kind: "cloud", name: "云端多维表格",
+        kind: "cloud", name: payload.doc || "云端多维表格",
         fetchedAt: new Date().toISOString(),
         at: payload.at || "", runId: payload.runId || ""
       });
@@ -115,7 +134,7 @@
       const data = compile(payload);
       const changed = !cachedSrc || !cachedSrc.at || cachedSrc.at !== (payload.at || "");
       writeCache(data, {
-        kind: "cloud", name: "云端多维表格",
+        kind: "cloud", name: payload.doc || "云端多维表格",
         fetchedAt: new Date().toISOString(),
         at: payload.at || "", runId: payload.runId || ""
       });
@@ -128,6 +147,7 @@
   function fetchLedger() {
     return fetch("/api/ledger", { credentials: "same-origin", cache: "no-store" }).then(function (r) {
       if (r.status === 404) return null; // 没配置云端数据源
+      if (r.status === 401) return null; // 本地 Excel 模式：云端锁着，不打扰
       if (r.status === 503) {
         // 绑了 KV 但还没建 / 没配令牌：当作“没配置”，安静回落，不吓用户
         return r.json().then(function (body) {
@@ -140,8 +160,79 @@
     });
   }
 
-  function compile(payload) {
-    if (!payload || !Array.isArray(payload.sheets) || !payload.sheets.length) throw new Error("快照为空");
+  /* ---------- 登录页“选 Excel 进入”：从 IndexedDB 取回暂存文件 ---------- */
+  function pendingDb(onOk, onErr) {
+    if (typeof indexedDB === "undefined") { onErr(); return; }
+    let req;
+    try { req = indexedDB.open("szx-pending", 1); } catch (e) { onErr(); return; }
+    req.onupgradeneeded = function () { req.result.createObjectStore("files"); };
+    req.onerror = function () { onErr(); };
+    req.onsuccess = function () { onOk(req.result); };
+  }
+
+  function clearPending(db) {
+    try {
+      const tx = db.transaction("files", "readwrite");
+      tx.objectStore("files").delete("pending");
+      tx.oncomplete = function () { try { db.close(); } catch (e) {} };
+    } catch (e) {}
+  }
+
+  function minuteStamp() {
+    return new Date().toISOString().slice(0, 16).replace("T", " ");
+  }
+
+  function importPendingFile() {
+    showBooting("正在读取你选择的 Excel…", "文件只在这台电脑解析，不会上传");
+    pendingDb(function (db) {
+      let got;
+      try {
+        const tx = db.transaction("files", "readonly");
+        got = tx.objectStore("files").get("pending");
+      } catch (e) {
+        renderGuide("浏览器不允许读取暂存文件，请回到登录页重新选择。");
+        return;
+      }
+      got.onerror = function () { renderGuide("读取暂存文件失败，请回到登录页重新选择。"); };
+      got.onsuccess = function () {
+        const f = got.result;
+        if (!f) {
+          try { db.close(); } catch (e) {}
+          renderGuide("没有拿到你选择的文件，请回到登录页重新选择 Excel。");
+          return;
+        }
+        applyLocalFile(f, db);
+      };
+    }, function () {
+      renderGuide("这个浏览器不支持暂存文件，请回到登录页重新选择。");
+    });
+  }
+
+  function applyLocalFile(f, db) {
+    showBooting("正在解析 " + f.name + " …", "校验表名与列名，算出阶段、缺口和预警");
+    const missing = [];
+    if (!root.SZXlsx) missing.push("xlsx.js");
+    if (!root.SZIngest) missing.push("ingest.js");
+    if (!root.SZEngine) missing.push("engine.js");
+    if (missing.length) {
+      renderGuide("页面没加载到 " + missing.join("、") + "，先刷新一次再试。");
+      return;
+    }
+    root.SZXlsx.readSheets(f).then(function (sheets) {
+      const res = root.SZIngest.run(sheets.list);
+      if (!res.ok) throw new Error("「" + REQUIRED + "」里没有解析出人员，确认表头在第一行、姓名列有值");
+      const data = root.SZEngine.computeEngine(res.tables);
+      if (!data.people || !data.people.length) throw new Error("没有解析出人员");
+      writeCache(data, { kind: "xlsx", local: true, name: f.name, at: minuteStamp() });
+      try { localStorage.setItem(REPORT_KEY, JSON.stringify(root.SZIngest.report(res, { file: f.name }))); } catch (e) {}
+      clearPending(db);
+      location.replace("/"); // 去掉 ?entry=local，之后按普通页面打开
+    }).catch(function (err) {
+      renderGuide("这份 Excel 没读成功：" + errText(err) + "。请回到登录页重新选择，或确认它是多维表格导出的整份工作簿。");
+    });
+  }
+
+  function compile(payload) {    if (!payload || !Array.isArray(payload.sheets) || !payload.sheets.length) throw new Error("快照为空");
     if (!root.SZIngest || !root.SZEngine) throw new Error("页面缺少解析脚本");
     const res = root.SZIngest.run(payload.sheets);
     if (!res.ok) throw new Error("快照没解析出人员");
@@ -158,14 +249,16 @@
     });
   }
 
-  function showBooting() {
-    document.title = "正在获取云端台账 · 飞行员资质台账";
+  function showBooting(title, sub) {
+    const h = title || "正在从云端获取台账…";
+    const s = sub || "WPS 多维表格 · 云端快照";
+    document.title = h + " · 飞行员资质台账";
     document.body.innerHTML =
       '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f4f7fa;' +
       'font:14px/1.7 \'PingFang SC\',\'Microsoft YaHei\',system-ui,sans-serif;color:#0f1f2e">' +
       '<div style="text-align:center"><div style="font-size:12px;letter-spacing:.14em;color:#0b5cab;font-weight:700">' +
-      'PILOT QUAL · LEDGER</div><div style="font-size:20px;font-weight:800;margin:8px 0 4px">正在从云端获取台账…</div>' +
-      '<div style="color:#5b6f82;font-size:13px">WPS 多维表格 · 云端快照</div></div></div>';
+      'PILOT QUAL · LEDGER</div><div style="font-size:20px;font-weight:800;margin:8px 0 4px">' + escapeHtml(h) + "</div>" +
+      '<div style="color:#5b6f82;font-size:13px">' + escapeHtml(s) + "</div></div></div>";
   }
 
   /* ---------- 4. 引导页 ---------- */

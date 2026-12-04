@@ -20,9 +20,11 @@
 import { handleIngest, handleLedger } from "./ledger-api.js";
 
 const COOKIE = "szx_gate";
+const LOCAL_COOKIE = "szx_local";
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 7; // 7 天：按"最近一次打开"滚动续期
 const RENEW_AFTER = 60 * 60 * 6;         // 6 小时内的重复请求不再重发 cookie，避免每次加载都写
 const SCOPE = "szx-gate-v1";             // 改这个字符串 = 让所有已发出去的 cookie 立刻失效
+const LOCAL_SCOPE = "szx-local-v1";      // 本地 Excel 模式的 cookie：能看页面，读不到云端
 
 export default {
   async fetch(request, env, next) {
@@ -40,40 +42,38 @@ export default {
       return serve();
     }
 
-    // 主动退出
+    // 主动退出：两种 cookie 一起清
     if (url.pathname === "/" && url.searchParams.get("logout") === "1") {
-      return new Response(null, {
-        status: 303,
-        headers: {
-          Location: "/",
-          "Set-Cookie": `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`,
-          "Cache-Control": "no-store",
-        },
-      });
+      const h = new Headers();
+      h.append("Set-Cookie", `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
+      h.append("Set-Cookie", `${LOCAL_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
+      h.set("Location", "/");
+      h.set("Cache-Control", "no-store");
+      return new Response(null, { status: 303, headers: h });
     }
 
-    // 提交密码
+    // 提交密码 / 选择本地 Excel 模式
     if (url.pathname === "/__gate" && request.method === "POST") {
       let given = "";
+      let mode = "cloud";
       try {
         const form = await request.formData();
         // 登录页的 input 是 name="password"；p 是早期/脚本用的短名，保留兼容。
         // 注意：这两个名字必须与 loginPage() 里的 input name 保持一致，
         // 曾因为只读 "p" 而表单提交 "password"，导致密码永远判错。
         given = String(form.get("password") ?? form.get("p") ?? "");
+        mode = String(form.get("mode") || "cloud");
       } catch {
         given = "";
       }
+      // 本地模式：不发密码。只能看自己选的文件，/api/ledger 仍然要密码
+      if (mode === "local") {
+        const token = await signToken(expected, nowSec(), LOCAL_SCOPE);
+        return redirectWithCookie(`/?entry=local`, LOCAL_COOKIE, token);
+      }
       if (await sameSecret(given, expected)) {
         const token = await signToken(expected, nowSec());
-        return new Response(null, {
-          status: 303,
-          headers: {
-            Location: "/",
-            "Set-Cookie": cookieHeader(token, COOKIE_MAX_AGE),
-            "Cache-Control": "no-store",
-          },
-        });
+        return redirectWithCookie("/?entry=cloud", COOKIE, token);
       }
       await sleep(400); // 让暴力尝试慢下来（真正的限流交给 Cloudflare 侧）
       return loginPage("密码不对。注意区分大小写，也不要带多余空格。", 401);
@@ -89,6 +89,24 @@ export default {
       const fresh = await signToken(expected, nowSec());
       const headers = new Headers(res.headers);
       headers.append("Set-Cookie", cookieHeader(fresh, COOKIE_MAX_AGE));
+      return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+    }
+
+    // 本地 Excel 模式：页面可以看，云端台账接口一律拒绝（要密码）
+    const localToken = readCookie(request.headers.get("Cookie"), LOCAL_COOKIE);
+    const localHit = localToken ? await verifyToken(localToken, expected, LOCAL_SCOPE) : null;
+    if (localHit) {
+      if (url.pathname === "/api/ledger") {
+        return new Response(JSON.stringify({ ok: false, error: "cloud_locked" }), {
+          status: 401,
+          headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+        });
+      }
+      const res = await serve();
+      if (localHit.age <= RENEW_AFTER) return res;
+      const fresh = await signToken(expected, nowSec(), LOCAL_SCOPE);
+      const headers = new Headers(res.headers);
+      headers.append("Set-Cookie", cookieHeader(fresh, COOKIE_MAX_AGE, LOCAL_COOKIE));
       return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
     }
 
@@ -109,34 +127,43 @@ function nowSec() {
   return Math.floor(Date.now() / 1000);
 }
 
-function cookieHeader(token, maxAge) {
-  return `${COOKIE}=${token}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
+function cookieHeader(token, maxAge, name) {
+  return `${name || COOKIE}=${token}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
+}
+
+function redirectWithCookie(location, name, token) {
+  const h = new Headers();
+  h.set("Location", location);
+  h.append("Set-Cookie", cookieHeader(token, COOKIE_MAX_AGE, name));
+  h.set("Cache-Control", "no-store");
+  return new Response(null, { status: 303, headers: h });
 }
 
 /**
  * 令牌 = 签发时间戳 + HMAC(密码, SCOPE|时间戳)
  * 带上时间戳才能算"距上次打开多久"：7 天内有效，超过就要求重输；
  * 每次有效期过半（6 小时）再访问时换发新令牌，把 7 天重新开始算。
+ * scope 区分"密码进入"和"本地 Excel 进入"两种身份。
  */
-export async function signToken(password, ts) {
-  return ts + "." + (await sign(password, ts));
+export async function signToken(password, ts, scope) {
+  return ts + "." + (await sign(password, ts, scope || SCOPE));
 }
 
-async function verifyToken(token, password) {
+async function verifyToken(token, password, scope) {
   const dot = token.indexOf(".");
   if (dot <= 0) return null;
   const raw = token.slice(0, dot);
   if (!/^\d{10}$/.test(raw)) return null;
   const ts = Number(raw);
   const sig = token.slice(dot + 1);
-  if (!(await sameSecret(sig, await sign(password, ts)))) return null;
+  if (!(await sameSecret(sig, await sign(password, ts, scope || SCOPE)))) return null;
   const age = nowSec() - ts;
   if (age < -60) return null;              // 未来时间戳（时钟被改）不认
   if (age > COOKIE_MAX_AGE) return null;   // 超过 7 天没打开
   return { ts, age };
 }
 
-async function sign(password, ts) {
+async function sign(password, ts, scope) {
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey(
     "raw",
@@ -145,7 +172,7 @@ async function sign(password, ts) {
     false,
     ["sign"],
   );
-  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(SCOPE + "|" + ts));
+  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(scope + "|" + ts));
   return b64url(new Uint8Array(sig));
 }
 
@@ -242,6 +269,23 @@ function loginPage(message, status) {
   button:hover{filter:brightness(1.06)}
   .foot{margin:16px 0 0;font-size:11.5px;line-height:1.75;color:var(--muted)}
 
+  /* 两种进入方式 */
+  .way{margin-bottom:14px}
+  .way-h{display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:700}
+  .way-d{color:var(--muted);font-size:11.5px;margin:3px 0 9px;line-height:1.6}
+  .tag2{font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:99px;letter-spacing:.03em}
+  .tag2.cloud{background:rgba(78,134,200,.22);color:#9CC4F0;border:1px solid rgba(78,134,200,.5)}
+  .tag2.local{background:rgba(63,160,120,.18);color:#8BD8B4;border:1px solid rgba(63,160,120,.45)}
+  .dotc{width:7px;height:7px;border-radius:50%}
+  .dotc.cloud{background:#4E86C8;box-shadow:0 0 8px rgba(78,134,200,.9)}
+  .dotc.local{background:#3FA078;box-shadow:0 0 8px rgba(63,160,120,.85)}
+  .or{display:flex;align-items:center;gap:10px;color:#5C718C;font-size:11px;margin:2px 0 14px}
+  .or::before,.or::after{content:"";height:1px;flex:1;background:rgba(255,255,255,.1)}
+  .lo-drop{border:1.5px dashed rgba(255,255,255,.2);border-radius:11px;padding:14px;text-align:center;
+    font-size:12.5px;color:#B9CAE2;cursor:pointer;transition:.15s;background:#071326}
+  .lo-drop:hover{border-color:#3FA078;color:#EAF0FA;background:#08192E}
+  .lo-state{margin-top:8px;font-size:11.5px;color:var(--muted);min-height:16px}
+
   @media (max-width:700px){ .trails{display:none} }
   @media (max-width:420px){ h1{font-size:20px} .box{padding:26px 20px 20px} }
 
@@ -331,12 +375,66 @@ function loginPage(message, status) {
   <h1>飞行技术台账</h1>
   <p class="sub">深圳飞行五分部 · 内部使用</p>
   ${message ? '<div class="err">' + escapeHtml(message) + "</div>" : ""}
-  <form method="post" action="/__gate">
-    <label for="pw">访问密码</label>
-    <input id="pw" name="password" type="password" autocomplete="current-password" autofocus required>
-    <button type="submit">进入</button>
-  </form>
-  <p class="foot">登录后 <b>7 天</b>内免输密码（按最近一次打开滚动续期）；启用云端台账时，数据经本域接口读取，浏览器不会向第三方发送数据。</p>
+
+  <div class="way">
+    <div class="way-h"><span class="dotc cloud"></span>密码进入 <span class="tag2 cloud">云端</span></div>
+    <div class="way-d">读取最新的云端台账（WPS 多维表格自动同步），适合日常工作。</div>
+    <form method="post" action="/__gate">
+      <input id="pw" name="password" type="password" autocomplete="current-password" autofocus required placeholder="访问密码">
+      <button type="submit">进入云端台账</button>
+    </form>
+  </div>
+
+  <div class="or"><span>或</span></div>
+
+  <div class="way">
+    <div class="way-h"><span class="dotc local"></span>选择 Excel 进入 <span class="tag2 local">本地</span></div>
+    <div class="way-d">用本机的整份工作簿查看，文件不会上传；此方式看不到云端数据。</div>
+    <div class="lo-drop" id="loDrop">点击选择 Excel 工作簿（.xlsx）</div>
+    <div class="lo-state" id="loState"></div>
+    <input type="file" id="loFile" accept=".xlsx" style="display:none">
+  </div>
+
+  <p class="foot">密码进入后 <b>7 天</b>内免输（按最近一次打开滚动续期）。本地 Excel 模式只在本机解析，云端接口仍需密码。</p>
+
+  <script>
+  (function () {
+    var drop = document.getElementById("loDrop");
+    var input = document.getElementById("loFile");
+    var state = document.getElementById("loState");
+    function say(t) { state.textContent = t || ""; }
+    function go(f) {
+      if (!/\.xlsx$/i.test(f.name)) { say("请选择 .xlsx 工作簿（多维表格导出的整份文件）"); return; }
+      if (f.size > 60 * 1024 * 1024) { say("文件太大了（超过 60MB），请先确认导出的是整份工作簿"); return; }
+      say("正在暂存 " + f.name + " …");
+      var req;
+      try { req = indexedDB.open("szx-pending", 1); } catch (e) { say("这个浏览器不支持暂存文件，请用 Chrome / Edge"); return; }
+      req.onupgradeneeded = function () { req.result.createObjectStore("files"); };
+      req.onerror = function () { say("浏览器不允许暂存文件，请换用 Chrome / Edge"); };
+      req.onsuccess = function () {
+        var db = req.result;
+        var tx = db.transaction("files", "readwrite");
+        tx.objectStore("files").put(f, "pending");
+        tx.oncomplete = function () {
+          db.close();
+          fetch("/__gate", {
+            method: "POST",
+            body: new URLSearchParams({ mode: "local" }),
+            credentials: "same-origin",
+            redirect: "manual",
+          }).then(function () {
+            location.href = "/?entry=local";
+          }).catch(function () {
+            say("进入失败，请检查网络后重试");
+          });
+        };
+        tx.onerror = function () { say("暂存失败，请重试或换一个浏览器"); };
+      };
+    }
+    drop.onclick = function () { input.click(); };
+    input.onchange = function () { if (input.files && input.files[0]) go(input.files[0]); };
+  })();
+  </script>
 </main>
 </body></html>`;
   return new Response(html, {

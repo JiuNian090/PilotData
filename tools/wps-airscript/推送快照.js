@@ -22,7 +22,8 @@ var CFG = {
   TOKEN: "把 INGEST_TOKEN 填在这里",
   DRY_RUN: true,
   PAGE_SIZE: 1000,  // 实测一次可返回 1000 条；服务端若仍按 100 切，会靠 offset 游标继续翻
-  MAX_PAGES: 200    // 防御：每张表最多翻 200 页
+  MAX_PAGES: 200,   // 防御：每张表最多翻 200 页
+  DOC_NAME: "深圳飞行五分部台账"  // 台账名，会显示在网页「数据源」卡片上，随你改
 };
 
 var DATA_SHEET_TYPE = "xlEtDataBaseSheet";
@@ -54,6 +55,7 @@ function main() {
   var payload = {
     v: 1,
     source: "wps-airscript",
+    doc: CFG.DOC_NAME || "",
     at: isoNow(),
     sheets: out
   };

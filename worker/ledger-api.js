@@ -51,6 +51,7 @@ export async function handleIngest(request, env) {
     at: new Date().toISOString(),
     runId: String((body && body.runId) || "").slice(0, 64),
     source: String((body && body.source) || "wps-airscript").slice(0, 64),
+    doc: String((body && body.doc) || "").slice(0, 120),
     sheets: cleaned.sheets,
   };
   const text = JSON.stringify(snapshot);
@@ -60,6 +61,7 @@ export async function handleIngest(request, env) {
     at: snapshot.at,
     runId: snapshot.runId,
     source: snapshot.source,
+    doc: snapshot.doc,
     sheets: snapshot.sheets.length,
     rows: cleaned.rows,
     bytes: text.length,

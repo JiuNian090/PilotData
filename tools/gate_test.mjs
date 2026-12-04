@@ -74,7 +74,7 @@ async function login(password) {
   const r = await login("S3cret-123");
   const c = r.headers.get("set-cookie") || "";
   ok(r.status === 303, "对密码 → 303 跳回首页");
-  ok(r.headers.get("location") === "/", "跳转目标是 /");
+  ok(r.headers.get("location") === "/?entry=cloud", "跳转目标是 /?entry=cloud");
   ok(/^szx_gate=\d{10}\.[\w-]{20,}/.test(c), "发出 szx_gate cookie（时间戳+HMAC，不含明文密码）");
   ok(/HttpOnly/.test(c) && /Secure/.test(c) && /SameSite=Lax/.test(c), "cookie 带 HttpOnly+Secure+SameSite");
   ok(/Max-Age=604800/.test(c), "cookie 有效期 7 天");
@@ -211,6 +211,39 @@ async function login(password) {
   const next = () => { called++; return new Response("NEXT", { status: 200 }); };
   const r3 = await worker.fetch(req("/assets/rules.js", { headers: { Cookie: "szx_gate=" + tok } }), e, next);
   ok(r3.status === 200 && (await r3.text()) === "NEXT" && called === 1, "Pages 的 next 回调被用作静态资源通道");
+}
+
+/* 13. 两种进入方式：密码进云端 / 免密码进本地 Excel */
+{
+  const e = { SITE_PASSWORD: "S3cret-123", ASSETS };
+
+  const local = await worker.fetch(
+    req("/__gate", {
+      method: "POST",
+      body: new URLSearchParams({ mode: "local" }),
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    }),
+    e,
+  );
+  const lc = local.headers.get("set-cookie") || "";
+  ok(local.status === 303, "免密码进入本地模式 → 303");
+  ok(local.headers.get("location") === "/?entry=local", "本地模式跳转到 /?entry=local");
+  ok(/^szx_local=\d{10}\.[\w-]{20,}/.test(lc), "发出 szx_local cookie（不是 szx_gate）");
+
+  const localTok = lc.match(/szx_local=([^;]+)/)[1];
+  const r1 = await worker.fetch(req("/assets/rules.js", { headers: { Cookie: "szx_local=" + localTok } }), e);
+  ok(r1.status === 200, "本地 cookie 可读静态资源");
+  const r2 = await worker.fetch(req("/api/ledger", { headers: { Cookie: "szx_local=" + localTok } }), e);
+  ok(r2.status === 401 && (await r2.text()).includes("cloud_locked"), "本地 cookie 读不到云端数据（401 cloud_locked）");
+
+  const forged = (await signToken("S3cret-123", Math.floor(Date.now() / 1000))) .replace(/\.[\w-]+$/, "." + "A".repeat(43));
+  const r3 = await worker.fetch(req("/assets/rules.js", { headers: { Cookie: "szx_local=" + forged } }), e);
+  ok(r3.status === 401, "本地 cookie 不能拿云端密码签的令牌冒充");
+
+  const cloud = await login("S3cret-123");
+  ok(cloud.headers.get("location") === "/?entry=cloud", "密码进入跳转到 /?entry=cloud");
+  const cc = cloud.headers.get("set-cookie") || "";
+  ok(/szx_gate=/.test(cc) && !/szx_local=/.test(cc), "密码进入只发 szx_gate，不发 szx_local");
 }
 
 console.log(fail === 0 ? "\nPASS 密码门用例全部通过" : `\nFAIL ${fail} 项未通过`);

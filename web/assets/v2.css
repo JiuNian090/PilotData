@@ -896,3 +896,18 @@ body.drawer-open .drawer .body{overscroll-behavior:contain}
   .stageblock{padding:13px 0 12px}
   .sbhead b{font-size:14.5px}
 }
+
+/* ---- 数据源面板（数据与规则页） ---- */
+.tag.cloud{color:#0B5CAB;background:#E8F2FB;border-color:#BBD8F2}
+.tag.local{color:#1B7A49;background:#E9F6EF;border-color:#BCE3CD}
+.ds-panel{padding:2px 0}
+.ds-head{padding:2px 2px 13px;border-bottom:1px solid var(--line2)}
+.ds-name{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;letter-spacing:-.01em;line-height:1.3}
+.ds-name .tag{font-size:10.5px;padding:1px 7px;border-radius:99px;flex:none}
+.ds-kind{margin-top:4px;color:var(--muted);font-size:12px}
+.ds-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:10px;padding:14px 2px 2px}
+.ds-kv{background:var(--navy-50);border:1px solid var(--line2);border-radius:10px;padding:9px 11px}
+.ds-kv span{display:block;font-size:11px;color:var(--muted);margin-bottom:3px}
+.ds-kv b{font-size:13px;font-weight:600;color:var(--ink);word-break:break-all}
+.dsacts{margin-top:14px;padding-top:14px;border-top:1px solid var(--line2)}
+.dsacts .btn{min-width:0}
