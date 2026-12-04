@@ -287,6 +287,9 @@
     const updAt = D.meta && D.meta.updatedAt ? fmtAt(D.meta.updatedAt) : "—";
     const updBy = String((D.meta && D.meta.updatedBy) || "").trim();
     const shownBy = updBy && updBy !== "未记录" && updBy !== "脚本" ? updBy : "";
+    const byText = shownBy
+      ? U.esc(shownBy) + (/^\d{1,12}$/.test(shownBy) ? ' <small>（WPS 昵称）</small>' : "")
+      : "未记录";
     const kindTag = srcKind === "cloud"
       ? '<span class="tag cloud">云端</span>'
       : srcKind === "xlsx"
@@ -306,7 +309,7 @@
       '<div class="ds-grid">' +
       '<div class="ds-kv"><span>获取时间</span><b>' + U.esc(srcAt) + "</b></div>" +
       '<div class="ds-kv"><span>最后修改时间</span><b>' + U.esc(updAt) + "</b></div>" +
-      '<div class="ds-kv"><span>最后修改人</span><b>' + U.esc(shownBy || "未记录") + "</b></div>" +
+      '<div class="ds-kv"><span>最后修改人</span><b>' + byText + "</b></div>" +
       '<div class="ds-kv"><span>数据规模</span><b>' + (D.people || []).length + " 人 · " +
       (D.meta && D.meta.updatedCount || 0) + " 条近期变更</b></div>" +
       "</div>";

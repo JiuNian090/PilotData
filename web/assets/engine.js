@@ -48,8 +48,7 @@ function latestUpdate(people, raw){
         const v=r[j];
         if(v===null||v===undefined) continue;
         const s=String(v).trim();
-        /* 有些表把“最后修改人”存成了用户数字 id（如 7），对读者没有意义，跳过 */
-        if(s && !/^\d{1,12}$/.test(s)){ by=s; break; }
+        if(s){ by=s; break; }
       }
       note(at,by,name);
     });
