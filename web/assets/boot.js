@@ -14,7 +14,7 @@
   const REPORT_KEY = "szw5_import_report_v1";
   const REQUIRED = "人员基础信息";
   const CLOUD_TTL = 5 * 60 * 1000;
-  const AUTO_SYNC_MS = 60 * 1000;
+  const AUTO_SYNC_MS = 5 * 60 * 1000;
   const SYNCED_KEY = "szw5_synced_at";
   /* 登录页带来的进入方式：cloud=密码进入（只认云端）、local=选 Excel 进入（只认本地文件） */
   const ENTRY = (function () {
@@ -179,7 +179,7 @@
     });
   }
 
-  /** 开着页面也能收到新数据：每 60 秒（以及切回前台时）问一次 /api/ledger，at 变了就重开 */
+  /** 开着页面也能收到新数据：每 5 分钟（以及切回前台时）问一次 /api/ledger，at 变了就重开 */
   function startAutoSync() {
     if (!cloudAllowed || ENTRY === "local") return;
     if (!cached || !cached.people) return;

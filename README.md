@@ -73,7 +73,7 @@ tools/            本机脚本（不进网页，全部可提交）
   kb.py           条款查询：python tools\kb.py 3.4.4.8
   kb/             手册 → 知识库抽取管线 + 规则库生成 + 条款/同步回查
   test_ingest.mjs / test_rules.mjs   导入与规则回归（末行 PASS 才算过；没有私有工作簿时 test_ingest 打印 SKIP）
-  test_boot_cloud.mjs   云端刷新 / 60 秒自动同步 / 本地模式不轮询（vm 造环境，不启浏览器）
+  test_boot_cloud.mjs   云端刷新 / 5 分钟自动同步 / 本地模式不轮询（vm 造环境，不启浏览器）
   test_ledger_api.mjs  云端台账接口自测（内存 KV，不联网）
   gate_test.mjs  密码门与数据接口路由自测
   ego-p5.mjs / ego-p6.mjs   浏览器验收：四屏回归 / 打印、URL 筛选、手机卡片、空态（需 Full Access）

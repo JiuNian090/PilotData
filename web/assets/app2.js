@@ -343,7 +343,7 @@
     }
 
     info.appendChild(dataActions());
-    wrap.appendChild(U.card({ title: "数据源", hint: "当前页面正在使用的数据 · 开着页面每 60 秒自动检查更新", body: info }));
+    wrap.appendChild(U.card({ title: "数据源", hint: "当前页面正在使用的数据 · 开着页面每 5 分钟自动检查更新", body: info }));
 
     /* 规则说明 */
     const cat = root.SZRuleCatalog;

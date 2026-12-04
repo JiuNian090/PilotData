@@ -103,7 +103,7 @@ function makeEnv(opts) {
 /* 3. 自动轮询：定时器到点检查，发现新 at 就重开 */
 {
   const env = makeEnv({ seed: "cloud", cachedAt: "2026-12-04T19:00:00.000Z", at: "2026-12-04T19:00:00.000Z" });
-  ok(env.interval() && env.interval().ms === 60000, "自动同步：注册了 60 秒定时器");
+  ok(env.interval() && env.interval().ms === 300000, "自动同步：注册了 5 分钟定时器");
   env.payload.at = "2026-12-04T21:00:00.000Z";
   env.interval().fn();
   await new Promise((r) => setTimeout(r, 30));
