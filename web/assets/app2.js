@@ -248,6 +248,16 @@
   }
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeMNav(); });
 
+  /* 轻提示：2.6 秒后自动淡出，不打断操作 */
+  function toast(msg, bad) {
+    let el = document.getElementById("dsToast");
+    if (!el) { el = U.el("div", "ds-toast"); el.id = "dsToast"; document.body.appendChild(el); }
+    el.textContent = msg;
+    el.className = "ds-toast show" + (bad ? " bad" : "");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { el.className = "ds-toast"; }, 2600);
+  }
+
   /* ---------------- 数据页 ---------------- */
   function dataPage(main) {
     const D = root.DATA;
@@ -293,8 +303,10 @@
     info.className = "ds-panel";
     info.innerHTML =
       '<div class="ds-head">' +
+      '<div class="ds-meta">' +
       '<div class="ds-name">' + U.esc(D.people && D.people.length ? srcName() : "未导入") + kindTag + "</div>" +
       '<div class="ds-kind">' + U.esc(kindName) + "</div>" +
+      "</div>" +
       "</div>" +
       '<div class="ds-grid">' +
       '<div class="ds-kv"><span>获取时间</span><b>' + U.esc(srcAt) + "</b></div>" +
@@ -303,8 +315,35 @@
       '<div class="ds-kv"><span>数据规模</span><b>' + (D.people || []).length + " 人 · " +
       (D.meta && D.meta.updatedCount || 0) + " 条近期变更</b></div>" +
       "</div>";
+    const head = info.querySelector(".ds-head");
+    const refresh = U.el("button", "btn ds-refresh", "刷新");
+    refresh.type = "button";
+    refresh.title = "立即从云端取一次最新数据，不受 5 分钟缓存限制";
+    refresh.onclick = function () {
+      if (!root.SZBoot || !root.SZBoot.refresh) { toast("这版页面不支持刷新，先按 Ctrl+F5 强刷一次", true); return; }
+      refresh.disabled = true;
+      const old = refresh.textContent;
+      refresh.textContent = "刷新中…";
+      root.SZBoot.refresh().then(function (r) {
+        refresh.disabled = false;
+        refresh.textContent = old;
+        if (r && r.changed) return; // 已经在重开页面
+        if (r && r.ok) { toast("已是最新（获取时间 " + fmtAt(r.at) + "）"); return; }
+        if (r && r.reason === "not-cloud") { toast("本地 Excel 不会自动更新，切换数据源可重新导入", true); return; }
+        if (r && r.reason === "no-cloud") { toast("云端还没有数据，先在 WPS 里跑一次推送", true); return; }
+        toast("没连上云端，稍后再试", true);
+      });
+    };
+    if (head) head.appendChild(refresh);
+
+    let synced = "";
+    try { synced = sessionStorage.getItem("szw5_synced_at") || ""; sessionStorage.removeItem("szw5_synced_at"); } catch (e) {}
+    if (synced && srcKind === "cloud") {
+      setTimeout(function () { toast("已同步到最新云端数据（" + fmtAt(synced) + "）"); }, 300);
+    }
+
     info.appendChild(dataActions());
-    wrap.appendChild(U.card({ title: "数据源", hint: "当前页面正在使用的数据", body: info }));
+    wrap.appendChild(U.card({ title: "数据源", hint: "当前页面正在使用的数据 · 开着页面每 60 秒自动检查更新", body: info }));
 
     /* 规则说明 */
     const cat = root.SZRuleCatalog;

@@ -14,10 +14,13 @@
   const REPORT_KEY = "szw5_import_report_v1";
   const REQUIRED = "人员基础信息";
   const CLOUD_TTL = 5 * 60 * 1000;
+  const AUTO_SYNC_MS = 60 * 1000;
+  const SYNCED_KEY = "szw5_synced_at";
   /* 登录页带来的进入方式：cloud=密码进入（只认云端）、local=选 Excel 进入（只认本地文件） */
   const ENTRY = (function () {
     try { return new URLSearchParams(location.search).get("entry") || ""; } catch (e) { return ""; }
   })();
+  const cloudAllowed = typeof fetch === "function" && location.protocol !== "file:";
 
   function readCache() {
     try {
@@ -44,7 +47,8 @@
     DATA_KEY: DATA_KEY,
     clear: clearCache,
     src: readSrc,
-    hasData: () => !!readCache()
+    hasData: () => !!readCache(),
+    refresh: function () { return refreshCloudNow(); }
   };
 
   /* ---------- 1/2/3. 已有数据 + 云端快照 ---------- */
@@ -78,7 +82,6 @@
     return;
   }
 
-  const cloudAllowed = typeof fetch === "function" && location.protocol !== "file:";
   const staleCache = cached && cached.people ? cached : null;
 
   // 先把旧数据显示出来：即使云端没更新/没连上，页面也照常打开
@@ -88,6 +91,7 @@
     const isCloud = cachedSrc && cachedSrc.kind === "cloud";
     if (!staleCache) { hydrateFromCloud(); return; }        // 第一次打开：拉云端，失败才给引导页
     if (!localImport && (!isCloud || !isFresh(cachedSrc))) refreshFromCloud(); // 已有数据：后台对一次云端
+    startAutoSync();
     return;
   }
   if (staleCache) return;
@@ -151,6 +155,61 @@
     }).catch(function (err) {
       if (root.console && console.warn) console.warn("云端台账暂不可用，继续用缓存：", errText(err));
     });
+  }
+
+  /** 手动刷新：绕过 5 分钟缓存，直接问一次云端；有变化就整页重开 */
+  function refreshCloudNow() {
+    if (!cloudAllowed || ENTRY === "local") return Promise.resolve({ ok: false, reason: "not-cloud" });
+    return fetchLedger().then(function (payload) {
+      if (!payload) return { ok: false, reason: "no-cloud" };
+      const at = payload.at || "";
+      if (cachedSrc && (cachedSrc.at || "") === at) {
+        return { ok: true, changed: false, at: at };
+      }
+      const data = compile(payload);
+      writeCache(data, {
+        kind: "cloud", name: cloudDocName(payload.doc),
+        fetchedAt: new Date().toISOString(),
+        at: at, runId: payload.runId || ""
+      });
+      location.reload();
+      return { ok: true, changed: true, at: at };
+    }).catch(function (err) {
+      return { ok: false, reason: errText(err) };
+    });
+  }
+
+  /** 开着页面也能收到新数据：每 60 秒（以及切回前台时）问一次 /api/ledger，at 变了就重开 */
+  function startAutoSync() {
+    if (!cloudAllowed || ENTRY === "local") return;
+    if (!cached || !cached.people) return;
+    if (cachedSrc && cachedSrc.kind !== "cloud") return;
+    let checking = false;
+    function check() {
+      if (checking) return;
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      checking = true;
+      fetchLedger().then(function (payload) {
+        checking = false;
+        if (!payload) return;
+        const at = payload.at || "";
+        if (cachedSrc && (cachedSrc.at || "") === at) return;
+        const data = compile(payload);
+        writeCache(data, {
+          kind: "cloud", name: cloudDocName(payload.doc),
+          fetchedAt: new Date().toISOString(),
+          at: at, runId: payload.runId || ""
+        });
+        try { sessionStorage.setItem(SYNCED_KEY, at); } catch (e) {}
+        location.reload();
+      }, function () { checking = false; });
+    }
+    setInterval(check, AUTO_SYNC_MS);
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", function () {
+        if (document.visibilityState === "visible") check();
+      });
+    }
   }
 
   function fetchLedger() {
