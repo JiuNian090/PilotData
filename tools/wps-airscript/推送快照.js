@@ -187,19 +187,22 @@ function nameOf(s) {
 
 /* ---------------- 文档名 ---------------- */
 
-// 不同版本 AirScript 暴露文档名的位置不一样，逐个试；全失败返回空串，由网页用默认名兜底
+// 不同版本 AirScript 暴露文档名的位置不一样，逐个试；产品名（WPS表格 等）不算文档名
 function detectDocName() {
   var candidates = [
-    function () { return Application.Name; },
     function () { return Application.DocName; },
     function () { return Application.Info && Application.Info.Name; },
     function () { return Application.Info && Application.Info.GetName && Application.Info.GetName(); },
-    function () { return Application.Doc && Application.Doc.Name; }
+    function () { return Application.Doc && Application.Doc.Name; },
+    function () { return Application.Name; }
   ];
   for (var i = 0; i < candidates.length; i++) {
     try {
       var v = candidates[i]();
-      if (v) return String(v);
+      if (!v) continue;
+      var s = String(v).trim();
+      if (/^(wps表格|wps文字|wps演示|wps|金山文档|kdocs|金山办公)$/i.test(s)) continue;
+      return s;
     } catch (e) {}
   }
   return "";

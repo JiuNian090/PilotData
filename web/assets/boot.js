@@ -102,6 +102,13 @@
     return t > 0 && Date.now() - t < CLOUD_TTL;
   }
 
+  /** 云端快照的文档名；AirScript 有时把产品名当文档名报上来，这类值一律不用 */
+  function cloudDocName(d) {
+    const s = String(d || "").trim();
+    if (/^(wps表格|wps文字|wps演示|wps|金山文档|kdocs|金山办公)$/i.test(s)) return "深圳飞行五分部台账";
+    return s || "深圳飞行五分部台账";
+  }
+
   /** 导入缓存里的 at 形如 "2026-12-03 12:24"：只认最近 5 分钟的导入 */
   function isRecentImport(at) {
     const m = String(at || "").match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
@@ -117,7 +124,7 @@
       if (!payload) { renderGuide(""); return; } // 服务端没配置数据源（404）
       const data = compile(payload);
       writeCache(data, {
-        kind: "cloud", name: payload.doc || "深圳飞行五分部台账",
+        kind: "cloud", name: cloudDocName(payload.doc),
         fetchedAt: new Date().toISOString(),
         at: payload.at || "", runId: payload.runId || ""
       });
@@ -134,7 +141,7 @@
       const data = compile(payload);
       const changed = !cachedSrc || !cachedSrc.at || cachedSrc.at !== (payload.at || "");
       writeCache(data, {
-        kind: "cloud", name: payload.doc || "深圳飞行五分部台账",
+        kind: "cloud", name: cloudDocName(payload.doc),
         fetchedAt: new Date().toISOString(),
         at: payload.at || "", runId: payload.runId || ""
       });
