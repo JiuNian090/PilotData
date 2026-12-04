@@ -6,37 +6,45 @@
  *   2. 已在本仓库部署好 /api/ingest，并拿到 INGEST_TOKEN（见 docs/云数据源-AirScript.md）
  *   3. 第一次运行保持 DRY_RUN = true：只打印表数、行数、大小，不发送
  *
- * 推送的是「整份快照」，不是增量：云端每次整份替换，所以中途失败绝不发送，
- * 免得用残缺数据覆盖掉上一版好数据。
+ * 推送的是「整份快照」，不是增量：云端每次整份替换，所以中途失败、行数对不上
+ * 都绝不发送，免得用残缺数据覆盖掉上一版好数据。
+ *
+ * 实测要点（2026-12-04，AirScript 2.0 环境）：
+ *   - 表对象带 id / name / sheetType / recordsCount / fields；
+ *     数据表 sheetType = "xlEtDataBaseSheet"，看板 = "xlDbDashBoardSheet"。
+ *   - GetRecords 返回 { offset, records }，offset 是「游标」（记录 id 字符串），
+ *     翻页必须把它原样回传；传数字 0/100 会被忽略（一直返回第一页），
+ *     传 "100" 会报 Record not found。
+ *   - PageSize: 1000 时整表 ≤1000 行一次返回且不带 offset。
  */
 var CFG = {
   ENDPOINT: "https://szxpd.776645.xyz/api/ingest",
   TOKEN: "把 INGEST_TOKEN 填在这里",
   DRY_RUN: true,
-  PAGE_SIZE: 100,   // 文档规定单次最多 100 条
-  MAX_PAGES: 500    // 防御：每张表最多翻 500 页（5 万条）
+  PAGE_SIZE: 1000,  // 实测一次可返回 1000 条；服务端若仍按 100 切，会靠 offset 游标继续翻
+  MAX_PAGES: 200    // 防御：每张表最多翻 200 页
 };
+
+var DATA_SHEET_TYPE = "xlEtDataBaseSheet";
 
 function main() {
   var sheets = Application.Sheet.GetSheets();
-  console.log("共 " + sheets.length + " 张表，开始读取 …");
-
-  if (sheets.length && !nameOf(sheets[0])) {
-    var ks = [];
-    for (var kk in sheets[0]) ks.push(kk);
-    console.log("!! 表对象里读不到 Name，可用键：" + ks.join(", "));
-  }
+  console.log("共 " + sheets.length + " 个面板，开始读取 …");
 
   var out = [];
   var errors = [];
+  var skipped = [];
   for (var i = 0; i < sheets.length; i++) {
     try {
-      out.push(readSheet(sheets[i], i));
+      var one = readSheet(sheets[i], i);
+      if (one.skipped) skipped.push(one.name + "（" + one.skipped + "）");
+      else out.push(one);
     } catch (e) {
       errors.push(nameOf(sheets[i]) + " → " + e);
     }
   }
 
+  if (skipped.length) console.log("跳过 " + skipped.length + " 个非数据面板：" + skipped.join("、"));
   if (errors.length) {
     console.log("有 " + errors.length + " 张表读取失败，本次不推送（避免残缺快照覆盖云端）：");
     for (var k = 0; k < errors.length; k++) console.log("  - " + errors[k]);
@@ -55,10 +63,10 @@ function main() {
   var sample = [];
   for (var q = 0; q < out.length && q < 5; q++) sample.push(out[q].name);
   console.log("表名示例：" + sample.join(" / "));
-  console.log("快照：" + out.length + " 张表 / " + rows + " 行 / " + body.length + " 字符");
+  console.log("快照：" + out.length + " 张数据表 / " + rows + " 行 / " + body.length + " 字符");
 
   if (CFG.DRY_RUN) {
-    console.log("DRY_RUN = true，未发送。确认行数、表数都对得上后，改成 false 再运行。");
+    console.log("DRY_RUN = true，未发送。确认表数、行数、大小都对得上后，改成 false 再运行。");
     return;
   }
   if (!CFG.TOKEN || CFG.TOKEN.indexOf("填") >= 0) {
@@ -80,49 +88,58 @@ function main() {
 /* ---------------- 单表读取 ---------------- */
 
 function readSheet(s, index) {
-  var sid = s.Id !== undefined ? s.Id : s.id;
+  var sid = s.id !== undefined ? s.id : s.Id;
   var name = nameOf(s);
   if (!name) name = "未命名表" + ((index || 0) + 1);
 
-  var fields = Application.Field.GetFields({ SheetId: sid });
-  if (!fields || typeof fields.length !== "number") fields = []; // 防御：不同版本可能返回对象
+  // 看板、仪表盘等不是数据表，GetFields/GetRecords 会报 SheetId not found
+  var sheetType = String(s.sheetType !== undefined ? s.sheetType : "");
+  if (sheetType && sheetType !== DATA_SHEET_TYPE) {
+    return { name: name, skipped: "sheetType=" + sheetType };
+  }
+
+  var fields = readFields(s, sid);
   var headers = []; // 表头：字段显示名，与多维表格导出的 xlsx 首行一致
   var keys = [];    // 读取用的 key：优先字段 id，取不到再退回显示名
-
   for (var i = 0; i < fields.length; i++) {
-    var f = fields[i];
+    var f = fields[i] || {};
     var label = f.name !== undefined ? f.name : (f.Name || "");
-    var id = f.id !== undefined ? f.id : (f.Id || label);
+    var fid = f.id !== undefined ? f.id : (f.Id || label);
     headers.push(String(label));
-    keys.push(String(id));
+    keys.push(String(fid));
   }
 
   var rows = [headers];
-  var offset = 0;
+  var cursor = null;   // 上一页返回的 offset 游标
   var total = 0;
+  var seen = {};       // 防御：同一记录 id 出现两次说明游标没生效
 
-  // 注意：WPS 的返回里没有 Offset 字段，不能靠它翻页。
-  // 只能自己递增 offset，并在“本页不足 PageSize”时停止。
   for (var page = 0; page < CFG.MAX_PAGES; page++) {
-    var resp = Application.Record.GetRecords({
-      SheetId: sid,
-      PageSize: CFG.PAGE_SIZE,
-      Offset: offset
-    });
-    var list = resp && resp.Records ? resp.Records
-      : (resp && resp.records ? resp.records : resp);
+    var params = { SheetId: sid, PageSize: CFG.PAGE_SIZE };
+    if (cursor) params.Offset = cursor;
+
+    var resp = Application.Record.GetRecords(params);
+    var list = resp && resp.records ? resp.records
+      : (resp && resp.Records ? resp.Records : (resp || []));
     if (!list || !list.length) break;
 
     // 字段接口没给出表头时的兜底：用第一条记录的字段名当表头
     if (!headers.length && list[0] && list[0].fields) {
       var fk = [];
-      for (var key in list[0].fields) if (Object.prototype.hasOwnProperty.call(list[0].fields, key)) fk.push(key);
+      for (var key in list[0].fields) {
+        if (Object.prototype.hasOwnProperty.call(list[0].fields, key)) fk.push(key);
+      }
       headers = fk;
       keys = fk.slice();
     }
 
     for (var r = 0; r < list.length; r++) {
-      var fv = list[r].fields || {};
+      var rec = list[r] || {};
+      var rid = String(rec.id !== undefined ? rec.id : rec.Id);
+      if (seen[rid]) throw new Error("第 " + (page + 1) + " 页出现重复记录 " + rid + "，游标没有生效");
+      seen[rid] = true;
+
+      var fv = rec.fields || {};
       var line = [];
       for (var c = 0; c < keys.length; c++) {
         var v = fv[headers[c]];
@@ -133,12 +150,28 @@ function readSheet(s, index) {
     }
 
     total += list.length;
-    offset += list.length;
-    if (list.length < CFG.PAGE_SIZE) break;
+    var next = resp && resp.offset !== undefined ? resp.offset
+      : (resp && resp.Offset !== undefined ? resp.Offset : null);
+    if (!next || next === cursor || list.length < CFG.PAGE_SIZE) break;
+    cursor = next;
+  }
+
+  // 与表对象自报的行数核对：对不上宁可报错，也不要推残缺快照
+  var expect = Number(s.recordsCount);
+  if (isFinite(expect) && expect !== total) {
+    throw new Error("读到 " + total + " 行，但表记录数是 " + expect + " 行");
   }
 
   console.log("  " + name + " → " + total + " 行（" + headers.length + " 列）");
   return { name: name, rows: rows };
+}
+
+function readFields(s, sid) {
+  // 表对象自带 fields 时直接用，省一次接口调用；没有就回退到 Field.GetFields
+  if (s && s.fields && typeof s.fields.length === "number" && s.fields.length) return s.fields;
+  var got = Application.Field.GetFields({ SheetId: sid });
+  if (!got || typeof got.length !== "number") return [];
+  return got;
 }
 
 function nameOf(s) {
@@ -167,7 +200,7 @@ function cellText(v) {
     if (v.name !== undefined) return String(v.name);
     if (v.file_name !== undefined) return String(v.file_name);
     if (v.address !== undefined) return String(v.address);
-    if (v.length !== undefined) {
+    if (typeof v.length === "number") {
       var parts = [];
       for (var i = 0; i < v.length; i++) parts.push(cellText(v[i]));
       return parts.join("、");
