@@ -279,12 +279,17 @@
     const srcHow = srcKind === "xlsx" ? "本机导入"
       : srcKind === "cloud" ? "云端快照 · WPS 多维表格"
         : "由整份工作簿生成";
+    const updRaw = (D.meta && D.meta.updatedAt) || "";
+    const updBy = String((D.meta && D.meta.updatedBy) || "").trim();
+    const shownBy = updBy && updBy !== "未记录" && updBy !== "脚本" ? updBy : "";
+    const updLine = "最后修改时间：" + (updRaw ? fmtAt(updRaw) : "—") +
+      (shownBy ? " · 修改人：" + shownBy : "");
     info.innerHTML =
       '<div class="li"><div class="dot"></div><div><div class="tt">' +
       U.esc(D.people && D.people.length ? srcName() : "未导入") + "</div>" +
-      '<div class="dd">来源：' + U.esc(srcHow) + " · 时间：" + U.esc(srcAt) + "</div></div><div></div></div>" +
+      '<div class="dd">来源：' + U.esc(srcHow) + " · 获取时间：" + U.esc(srcAt) + "</div></div><div></div></div>" +
       '<div class="li"><div class="dot"></div><div><div class="tt">' + (D.people || []).length + " 人 · " + (D.meta && D.meta.updatedCount || 0) + " 条近期变更</div>" +
-      '<div class="dd">最后修改人：' + U.esc((D.meta && D.meta.updatedBy) || "—") + "</div></div><div></div></div>";
+      '<div class="dd">' + U.esc(updLine) + "</div></div><div></div></div>";
     info.appendChild(dataActions());
     wrap.appendChild(U.card({
       title: "当前数据",
