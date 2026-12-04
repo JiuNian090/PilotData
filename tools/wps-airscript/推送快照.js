@@ -23,7 +23,7 @@ var CFG = {
   DRY_RUN: true,
   PAGE_SIZE: 1000,  // 实测一次可返回 1000 条；服务端若仍按 100 切，会靠 offset 游标继续翻
   MAX_PAGES: 200,   // 防御：每张表最多翻 200 页
-  DOC_NAME: "深圳飞行五分部台账"  // 台账名，会显示在网页「数据源」卡片上，随你改
+  DOC_NAME: ""  // 台账名，会显示在网页「数据源」卡片上；留空则自动读取文档名
 };
 
 var DATA_SHEET_TYPE = "xlEtDataBaseSheet";
@@ -55,11 +55,12 @@ function main() {
   var payload = {
     v: 1,
     source: "wps-airscript",
-    doc: CFG.DOC_NAME || "",
+    doc: CFG.DOC_NAME || detectDocName(),
     at: isoNow(),
     sheets: out
   };
   var body = JSON.stringify(payload);
+  console.log("文档名：" + (payload.doc || "（没读到，网页会用默认名）"));
   var rows = 0;
   for (var n = 0; n < out.length; n++) rows += Math.max(0, out[n].rows.length - 1);
   var sample = [];
@@ -182,6 +183,26 @@ function nameOf(s) {
       : (s.title !== undefined ? s.title
         : (s.Title !== undefined ? s.Title : "")));
   return String(n || "");
+}
+
+/* ---------------- 文档名 ---------------- */
+
+// 不同版本 AirScript 暴露文档名的位置不一样，逐个试；全失败返回空串，由网页用默认名兜底
+function detectDocName() {
+  var candidates = [
+    function () { return Application.Name; },
+    function () { return Application.DocName; },
+    function () { return Application.Info && Application.Info.Name; },
+    function () { return Application.Info && Application.Info.GetName && Application.Info.GetName(); },
+    function () { return Application.Doc && Application.Doc.Name; }
+  ];
+  for (var i = 0; i < candidates.length; i++) {
+    try {
+      var v = candidates[i]();
+      if (v) return String(v);
+    } catch (e) {}
+  }
+  return "";
 }
 
 /* ---------------- 单元格转字符串 ---------------- */
