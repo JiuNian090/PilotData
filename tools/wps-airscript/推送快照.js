@@ -1,5 +1,5 @@
 /**
- * 把整份 WPS 多维表格快照推到 Cloudflare（AirScript 1.0）
+ * 把整份 WPS 多维表格快照推到 Cloudflare（AirScript 1.0 / 2.0 均可）
  *
  * 前置：
  *   1. 脚本编辑器【工具栏 → 服务】里添加「网络API」（不加会报 HTTP 未定义）
@@ -21,11 +21,17 @@ function main() {
   var sheets = Application.Sheet.GetSheets();
   console.log("共 " + sheets.length + " 张表，开始读取 …");
 
+  if (sheets.length && !nameOf(sheets[0])) {
+    var ks = [];
+    for (var kk in sheets[0]) ks.push(kk);
+    console.log("!! 表对象里读不到 Name，可用键：" + ks.join(", "));
+  }
+
   var out = [];
   var errors = [];
   for (var i = 0; i < sheets.length; i++) {
     try {
-      out.push(readSheet(sheets[i]));
+      out.push(readSheet(sheets[i], i));
     } catch (e) {
       errors.push(nameOf(sheets[i]) + " → " + e);
     }
@@ -46,6 +52,9 @@ function main() {
   var body = JSON.stringify(payload);
   var rows = 0;
   for (var n = 0; n < out.length; n++) rows += Math.max(0, out[n].rows.length - 1);
+  var sample = [];
+  for (var q = 0; q < out.length && q < 5; q++) sample.push(out[q].name);
+  console.log("表名示例：" + sample.join(" / "));
   console.log("快照：" + out.length + " 张表 / " + rows + " 行 / " + body.length + " 字符");
 
   if (CFG.DRY_RUN) {
@@ -70,9 +79,10 @@ function main() {
 
 /* ---------------- 单表读取 ---------------- */
 
-function readSheet(s) {
+function readSheet(s, index) {
   var sid = s.Id !== undefined ? s.Id : s.id;
   var name = nameOf(s);
+  if (!name) name = "未命名表" + ((index || 0) + 1);
 
   var fields = Application.Field.GetFields({ SheetId: sid });
   if (!fields || typeof fields.length !== "number") fields = []; // 防御：不同版本可能返回对象
@@ -88,13 +98,17 @@ function readSheet(s) {
   }
 
   var rows = [headers];
-  var offset = "";
+  var offset = 0;
+  var total = 0;
 
+  // 注意：WPS 的返回里没有 Offset 字段，不能靠它翻页。
+  // 只能自己递增 offset，并在“本页不足 PageSize”时停止。
   for (var page = 0; page < CFG.MAX_PAGES; page++) {
-    var req = { SheetId: sid, PageSize: CFG.PAGE_SIZE };
-    if (offset !== "" && offset !== null && offset !== undefined) req.Offset = offset;
-
-    var resp = Application.Record.GetRecords(req);
+    var resp = Application.Record.GetRecords({
+      SheetId: sid,
+      PageSize: CFG.PAGE_SIZE,
+      Offset: offset
+    });
     var list = resp && resp.Records ? resp.Records
       : (resp && resp.records ? resp.records : resp);
     if (!list || !list.length) break;
@@ -118,19 +132,21 @@ function readSheet(s) {
       rows.push(line);
     }
 
-    var next = resp && resp.Offset !== undefined ? resp.Offset : (resp && resp.offset);
-    if (next === undefined || next === null || next === "" || next === offset) break;
-    offset = next;
+    total += list.length;
+    offset += list.length;
+    if (list.length < CFG.PAGE_SIZE) break;
   }
 
-  if (rows.length < 2) console.log("  ! " + name + " 没有读到记录");
-  else console.log("  " + name + " → " + (rows.length - 1) + " 行");
-
+  console.log("  " + name + " → " + total + " 行（" + headers.length + " 列）");
   return { name: name, rows: rows };
 }
 
 function nameOf(s) {
-  return String(s.Name !== undefined ? s.Name : (s.name || ""));
+  var n = s.Name !== undefined ? s.Name
+    : (s.name !== undefined ? s.name
+      : (s.title !== undefined ? s.title
+        : (s.Title !== undefined ? s.Title : "")));
+  return String(n || "");
 }
 
 /* ---------------- 单元格转字符串 ---------------- */
@@ -146,8 +162,11 @@ function cellText(v) {
     if (v.Value !== undefined) return cellText(v.Value);
     if (v.value !== undefined) return cellText(v.value);
     if (v.text !== undefined) return String(v.text);
+    // 人员字段：{nickName, avatar, id, companyId}
+    if (v.nickName !== undefined) return String(v.nickName);
     if (v.name !== undefined) return String(v.name);
     if (v.file_name !== undefined) return String(v.file_name);
+    if (v.address !== undefined) return String(v.address);
     if (v.length !== undefined) {
       var parts = [];
       for (var i = 0; i < v.length; i++) parts.push(cellText(v[i]));

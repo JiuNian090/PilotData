@@ -92,11 +92,17 @@ curl -i -X POST https://szxpd.776645.xyz/api/ingest \
 
 ### 3. 跑推送脚本（先干跑）
 
+> 2026-12-04 实测（脚本环境 2.0）：`Application.Sheet/Field/Record` 全部可用；
+> `GetRecords` 返回 `{records:[{id, fields}]}`，**没有 `Offset` 字段**，所以脚本自己递增
+> `Offset`、读到不足 `PageSize` 就停。字段值按「字段显示名」作为 key 返回。
+
 粘贴 `tools/wps-airscript/推送快照.js`：
 
 1. `TOKEN` 填成和 Cloudflare 的 `INGEST_TOKEN` 一模一样。
-2. 保持 `DRY_RUN: true`，运行。日志里应看到每张表的行数、总字符数。
-   对照一下：49 张表、约 120 人；如果某张表 0 行，先确认它本来是不是空表。
+2. 保持 `DRY_RUN: true`，运行。日志里应看到每张表的行数、总字符数，以及
+   「表名示例：人员基础信息 / 人员综合信息 / …」——表名必须是真的中文名，
+   如果显示「未命名表N」或提示读不到 Name，把那行日志发我。
+   对照一下：约 49–60 张表、约 120 人；如果某张表 0 行，先确认它本来是不是空表。
 3. 行数对得上，把 `DRY_RUN` 改成 `false`，再运行一次。
    日志应出现 `HTTP 200` 和 `{"ok":true,...}`。
 
