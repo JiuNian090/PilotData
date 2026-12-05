@@ -838,11 +838,7 @@ body.drawer-open .drawer .body{overscroll-behavior:contain}
 .navdir b{font-weight:700}
 .navdir small{margin-left:auto;font-size:10px;color:rgba(255,255,255,.55)}
 .navdir i{margin-left:auto;font-style:normal;font-size:11px;color:rgba(255,255,255,.5)}
-.navtools{display:flex;gap:6px;padding:0 8px 8px}
-.navsearch{flex:1;min-width:0;padding:6px 9px;border-radius:7px;border:1px solid rgba(255,255,255,.18);
-  background:rgba(255,255,255,.09);color:#fff;font:inherit;font-size:12px;outline:none}
-.navsearch::placeholder{color:rgba(255,255,255,.45)}
-.navsearch:focus{border-color:rgba(255,255,255,.45);background:rgba(255,255,255,.14)}
+.navtools{display:flex;justify-content:flex-end;padding:0 8px 8px}
 .navexp{flex:none;padding:6px 8px;border-radius:7px;border:1px solid rgba(255,255,255,.16);
   background:transparent;color:rgba(255,255,255,.72);font:inherit;font-size:11px;cursor:pointer}
 .navexp:hover{color:#fff;background:rgba(255,255,255,.1)}
@@ -918,7 +914,6 @@ body.drawer-open .drawer .body{overscroll-behavior:contain}
   .topbar .crumb{display:none}
   .mnav .navdir{margin:8px 12px}
   .mnav .navtools{padding:0 12px 8px}
-  .mnav .navsearch{background:rgba(255,255,255,.14);font-size:13px;padding:8px 10px}
   .mnav .navi{padding:9px 10px}
   .mnav .navi .ntx small{display:none}
   .mnav .ngl{padding-left:16px}
@@ -1104,8 +1099,8 @@ body.drawer-open .drawer .body{overscroll-behavior:contain}
 
 
 /* 审班提示置顶入口：与分组导航分开，先看今天谁飞 */
-.navpins{padding:0 2px 2px;margin-bottom:4px}
-.navpin{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);padding:9px 10px;margin-bottom:6px}
+.navpin{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);
+  padding:10px 11px;margin:0 8px 18px;width:calc(100% - 16px)}
 .navpin:hover{background:rgba(255,255,255,.14)}
 .navpin.on{background:#fff;border-color:#fff;color:var(--navy-900)}
 .navpin.on .ntx small{color:var(--muted)}

@@ -108,42 +108,33 @@
     return null;
   }
 
-  /* 大纲式导航：分组可折叠、可搜索、当前组自动展开；每个入口带一句“什么时候用” */
+  /* 审班提示：单独放在“全部功能”上方，不和分组导航混在一起 */
+  function auditPin(view, onPick) {
+    const it = NAV_FLAT.filter(function (x) { return x.k === "audit"; })[0];
+    if (!it) return null;
+    const b = U.el("button", "navi navpin" + (view === "audit" ? " on" : ""));
+    b.type = "button";
+    b.title = it.d || it.t;
+    const badge = navBadge(it.k);
+    b.innerHTML = '<span class="nic">' + U.esc(it.ic || "\u00b7") + "</span>" +
+      '<span class="ntx"><b>' + U.esc(it.t) + '</b><small>' + U.esc(it.d || "") + "</small></span>" +
+      (badge ? '<span class="nn' + (badge.hot ? " hot" : badge.warm ? " warm" : "") + '">' + badge.t + "</span>" : "");
+    b.onclick = function () { resetScroll(); if (onPick) onPick(); location.hash = "#/" + it.k; };
+    return b;
+  }
+
+  /* 大纲式导航：分组可折叠、当前组自动展开；每个入口带一句“什么时候用” */
   function navTree(view, onPick) {
     const tree = U.el("div", "navtree");
     const opened = readNavOpen();
-    let q = "";
 
     const tools = U.el("div", "navtools");
-    const inp = U.el("input", "navsearch");
-    inp.type = "search";
-    inp.placeholder = "搜功能：资质 / 预警 / 事件";
-    inp.setAttribute("aria-label", "搜索功能");
     const exp = U.el("button", "navexp", "展开");
     exp.type = "button";
-    tools.appendChild(inp);
     tools.appendChild(exp);
     tree.appendChild(tools);
 
-    /* 审班提示单独置顶：它对应“今天谁飞、怎么搭配”，比总览/预警更靠前，
-       但仍复用同一套入口与计数，不另造页面。 */
     const PIN = "audit";
-    const pinsEl = U.el("div", "navpins");
-    tree.appendChild(pinsEl);
-    const pinRecs = [];
-    NAV_FLAT.filter(function (it) { return it.k === PIN; }).forEach(function (it) {
-      const b = U.el("button", "navi navpin" + (it.k === view ? " on" : ""));
-      b.type = "button";
-      b.title = it.d || it.t;
-      const badge = navBadge(it.k);
-      b.innerHTML = '<span class="nic">' + U.esc(it.ic || "\u00b7") + "</span>" +
-        '<span class="ntx"><b>' + U.esc(it.t) + '</b><small>' + U.esc(it.d || "") + "</small></span>" +
-        (badge ? '<span class="nn' + (badge.hot ? " hot" : badge.warm ? " warm" : "") + '">' + badge.t + "</span>" : "");
-      b.onclick = function () { resetScroll(); if (onPick) onPick(); location.hash = "#/" + it.k; };
-      pinsEl.appendChild(b);
-      pinRecs.push({ it: it, b: b });
-    });
-
     const groupsEl = U.el("div", "navgroups");
     tree.appendChild(groupsEl);
     const recs = [];
@@ -186,29 +177,13 @@
       return recs.every(function (r) { return r.sec.classList.contains("open") || r.sec.hidden; });
     }
     function apply() {
-      const query = q.toLowerCase();
-      pinRecs.forEach(function (x) {
-        const hay = (x.it.t + " " + (x.it.d || "") + " " + (x.it.kw || "") + " " + x.it.g).toLowerCase();
-        x.b.hidden = !!query && hay.indexOf(query) < 0;
-      });
       recs.forEach(function (r) {
-        let hit = 0;
-        r.items.forEach(function (x) {
-          const hay = (x.it.t + " " + (x.it.d || "") + " " + (x.it.kw || "") + " " + r.g.g + " " + r.g.hint).toLowerCase();
-          const ok = !query || hay.indexOf(query) >= 0;
-          x.b.hidden = !ok;
-          if (ok) hit++;
-        });
-        const groupHit = !query || (r.g.g + " " + (r.g.hint || "")).toLowerCase().indexOf(query) >= 0;
-        r.sec.hidden = !!query && !hit && !groupHit;
         const curGroup = view === PIN ? "" : (root.SZNav.groupOf(view) || "今日工作");
-        const auto = query ? true
-          : (opened[r.g.g] !== undefined ? !!opened[r.g.g] : r.g.g === curGroup);
+        const auto = opened[r.g.g] !== undefined ? !!opened[r.g.g] : r.g.g === curGroup;
         r.sec.classList.toggle("open", auto);
       });
       exp.textContent = allOpen() ? "收起" : "展开";
     }
-    inp.oninput = function () { q = inp.value.trim(); apply(); };
     exp.onclick = function () {
       const target = !allOpen();
       recs.forEach(function (r) { r.sec.classList.toggle("open", target); opened[r.g.g] = target; });
@@ -389,6 +364,8 @@
   function side(view) {
     const el = U.el("aside", "side");
     el.innerHTML = '<div class="brand"><div class="mk">SZ</div><div><b>飞行技术台账</b><small>深圳飞行五分部</small></div></div>';
+    const pin = auditPin(view);
+    if (pin) el.appendChild(pin);
     const dir = U.el("a", "navdir", '<span>\u25a6</span><b>全部功能</b><i>\u2192</i>');
     dir.href = "#/directory";
     el.appendChild(dir);
@@ -415,6 +392,8 @@
     x.onclick = closeMNav;
     head.appendChild(x);
     mnavEl.appendChild(head);
+    const pin = auditPin(view, closeMNav);
+    if (pin) mnavEl.appendChild(pin);
     const dir = U.el("a", "navdir", '<span>\u25a6</span><b>全部功能</b><i>\u2192</i>');
     dir.href = "#/directory";
     dir.onclick = function () { closeMNav(); };
