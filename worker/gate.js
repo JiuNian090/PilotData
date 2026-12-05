@@ -17,7 +17,7 @@
  * 没配置 LEDGER / INGEST_TOKEN 时这两条接口自然失效，站点与原来一模一样。
  */
 
-import { handleAudit, handleIngest, handleLedger } from "./ledger-api.js";
+import { handleAudit, handleAuditAcks, handleIngest, handleLedger } from "./ledger-api.js";
 
 const COOKIE = "szx_gate";
 const LOCAL_COOKIE = "szx_local";
@@ -61,7 +61,8 @@ export default {
     // 没配密码：完全放行（本机 wrangler dev、或不想设密码的部署）
     if (!expected) {
       if (url.pathname === "/api/ledger") return handleLedger(request, env);
-      if (url.pathname === "/api/audit") return handleAudit(request, env);
+      if (url.pathname === "/api/audit/acks") return handleAuditAcks(request, env);
+    if (url.pathname === "/api/audit") return handleAudit(request, env);
       return serve();
     }
 
@@ -119,7 +120,8 @@ export default {
     const hit = token ? await verifyToken(token, expected) : null;
     if (hit) {
       if (url.pathname === "/api/ledger") return handleLedger(request, env);
-      if (url.pathname === "/api/audit") return handleAudit(request, env);
+      if (url.pathname === "/api/audit/acks") return handleAuditAcks(request, env);
+    if (url.pathname === "/api/audit") return handleAudit(request, env);
       const res = await serve();
       if (hit.age <= RENEW_AFTER) return res;
       const fresh = await signToken(expected, nowSec());
@@ -132,7 +134,7 @@ export default {
     const localToken = readCookie(request.headers.get("Cookie"), LOCAL_COOKIE);
     const localHit = localToken ? await verifyToken(localToken, expected, LOCAL_SCOPE) : null;
     if (localHit) {
-      if (url.pathname === "/api/ledger" || url.pathname === "/api/audit") {
+      if (url.pathname === "/api/ledger" || url.pathname === "/api/audit" || url.pathname === "/api/audit/acks") {
         return new Response(JSON.stringify({ ok: false, error: "cloud_locked" }), {
           status: 401,
           headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },

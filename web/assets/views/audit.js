@@ -146,7 +146,7 @@
   function gapCount(A, scope) { return viewFlights(A, scope).filter((f) => f.level === "amber" && f.crew.length < 3 && !isAck(A, f)).length; }
   function lvName(lv) { return lv === "red" ? "红线" : lv === "amber" ? "需三人制" : lv === "yellow" ? "提示" : "无提示"; }
 
-  /* 已阅：只在本机隐藏“需核对”，不上传、不影响其他登录者。 */
+  /* 已阅：会同步给所有登录者；仍不代表审批或放行。 */
   const ACK_KEY = "sz_audit_acks_v1";
   let ACK_MEM = null;
   function ackAll() {
@@ -169,6 +169,26 @@
   function clearAcks() {
     ACK_MEM = {};
     try { localStorage.removeItem(ACK_KEY); } catch (e) {}
+  }
+  function saveAckMap(m) {
+    ACK_MEM = m;
+    try { localStorage.setItem(ACK_KEY, JSON.stringify(m)); } catch (e) {}
+  }
+  function applyCloudAcks(date, items) {
+    const m = ackAll();
+    Object.keys(m).forEach(function (k) { if (k.indexOf(String(date || "") + "|") === 0) delete m[k]; });
+    Object.keys(items || {}).forEach(function (k) { m[k] = items[k]; });
+    saveAckMap(m);
+  }
+  function toggleAckCloud(A, f, on, after) {
+    if (!setAck(A, f, on)) return;
+    if (after) after();
+    if (S && S.pushAck) {
+      S.pushAck(A.date, ackId(A, f), on).then(function (items) {
+        applyCloudAcks(A.date, items);
+        if (after) after();
+      }).catch(function (e) { try { console.warn("[audit] 已阅云端同步失败", e); } catch (_) {} });
+    }
   }
   function ackCount(A, scope) {
     return viewFlights(A, scope).filter((f) => isAck(A, f)).length;
@@ -231,7 +251,7 @@
       '<div class="crew">' + (f.crew || []).map(crewCap).join("") + "</div>" +
       riskHtml(f) +
       '<div class="bd"><span class="au-badge ' + (acked ? "ack" : f.level) + '">' + badge + "</span>" +
-      (f.level === "amber" ? '<button type="button" class="au-ack' + (acked ? " undo" : "") + '" data-ack="' + f.row + '">' + (acked ? "撤销" : "知道了") + "</button>" : "") +
+      (f.level === "amber" ? '<button type="button" class="au-ack' + (acked ? " undo" : "") + '" data-ack="' + f.row + '">' + (acked ? "撤销" : "已阅") + "</button>" : "") +
       (uniqRisks(f).length > 2 ? '<span class="au-sat">+' + (uniqRisks(f).length - 2) + " 条</span>" : "") + "</div>" +
       "</div>";
   }
@@ -276,7 +296,7 @@
       '<div class="au-kpi amber" data-kpi="amber"><div class="lb">需核对 / 需补人</div><div class="vv">' + amb + '</div><div class="sb">' + gap + " 班当前仅 2 人" + (ack ? " · 已阅 " + ack + " 班" : "") + "</div></div>" +
       '<div class="au-kpi info" data-kpi="star"><div class="lb">在班重点人员</div><div class="vv">' + ppl + '</div><div class="sb">仅列' + (scope === "unit" ? "本分部" : "全基地") + "命中人员</div></div>" +
       "</div>" +
-      '<div class="au-note"><b>信息提示，不作为运行依据。</b>本页只提供审班参考，不执行审批、不放行、不替代天健/南航智飞；实际运行以公司手册、值班领导决定为准。<br><span class="acknote">“已阅”仅在本机隐藏该班组的需核对提示，不上传云端、不影响其他登录者，也不代表审批或放行。</span></div>';
+      '<div class="au-note"><b>信息提示，不作为运行依据。</b>本页只提供审班参考，不执行审批、不放行、不替代天健/南航智飞；实际运行以公司手册、值班领导决定为准。<br><span class="acknote">联网登录时“已阅”会同步给所有登录者，其他电脑刷新后也不会再看到该班组的需核对提示；本地 Excel 模式仅本机。不代表审批或放行。</span></div>';
   }
 
   function banner(A, scope) {
@@ -440,8 +460,7 @@
       paintList(A, scope, page);
     }
     function toggleAck(f, on) {
-      if (!setAck(A, f, on)) return;
-      refresh();
+      toggleAckCloud(A, f, on, refresh);
       if (cur && cur.row === f.row) closeDw();
     }
     function openRow(row) {
@@ -514,6 +533,11 @@
     page.__filter = saved.f || "focus";
     page.__cat = saved.cat || "";
     if (page.__cat) page.__filter = "star";
+    if (page.__filter === "ack" && ackCount(A, scope) === 0) {
+      page.__filter = "focus";
+      page.__cat = "";
+      saveFilter(page);
+    }
     page.querySelectorAll("[data-f]").forEach((x) => x.classList.toggle("on", x.getAttribute("data-f") === page.__filter));
     page.querySelectorAll("[data-f]").forEach((b) => {
       b.onclick = function () {
@@ -735,8 +759,15 @@
     const page = U.el("div", "audit-page");
     page.innerHTML = tab === "pair" ? pairHtml(A, scope) : tab === "kb" ? kbHtml(A, scope) : todayHtml(A, scope);
     host.appendChild(page);
-    if (tab === "today") { bindList(A, scope, page); bindDrawer(A, scope, page); startClock(page, A); }
-    else if (tab === "pair") { paintPair(A, scope, page); page.querySelectorAll("[data-tab]").forEach((b) => { b.onclick = () => go(tabToHash(b.getAttribute("data-tab"), scope)); }); }
+    if (tab === "today") {
+      bindList(A, scope, page); bindDrawer(A, scope, page); startClock(page, A);
+      if (S && S.pullAcks) S.pullAcks().then(function (d) {
+        if (!d || !d.items) return;
+        if (String(d.date || "") !== String(A.date || "")) return;
+        applyCloudAcks(A.date, d.items);
+        if (document.body.contains(page)) refreshAudit(A, scope, page);
+      });
+    }    else if (tab === "pair") { paintPair(A, scope, page); page.querySelectorAll("[data-tab]").forEach((b) => { b.onclick = () => go(tabToHash(b.getAttribute("data-tab"), scope)); }); }
     else { paintKB(A, page); page.querySelectorAll("[data-tab]").forEach((b) => { b.onclick = () => go(tabToHash(b.getAttribute("data-tab"), scope)); }); }
 
     const before = A.sharedAt || "";
@@ -805,9 +836,8 @@
         ackBtn.style.display = f.level === "amber" ? "" : "none";
         ackBtn.textContent = acked ? "撤销已阅" : "标记已阅";
         ackBtn.onclick = function () {
-          if (!setAck(A, f, !isAck(A, f))) return;
+          toggleAckCloud(A, f, !isAck(A, f), function () { refreshAudit(A, scope, page); });
           closeDw();
-          refreshAudit(A, scope, page);
         };
       }
       drawer.querySelector("#auDwPair").onclick = function () { closeDw(); go(U.hashFor("audit", { scope: scope, tab: "pair", a: f.crew[0] ? (f.crew[0].id || f.crew[0].name) : "", b: f.crew[1] ? (f.crew[1].id || f.crew[1].name) : "" })); };
@@ -818,7 +848,7 @@
       if (ak) {
         e.preventDefault(); e.stopPropagation();
         const f = (A.flights || []).find((x) => x.row === +ak.getAttribute("data-ack"));
-        if (f && setAck(A, f, !isAck(A, f))) refreshAudit(A, scope, page);
+        if (f) toggleAckCloud(A, f, !isAck(A, f), function () { refreshAudit(A, scope, page); });
         return;
       }
       const st = e.target.closest("[data-row]"); if (st) { openRow(+st.getAttribute("data-row")); return; }

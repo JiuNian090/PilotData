@@ -162,7 +162,9 @@ async function secretEqual(a, b) {
 /* ---------------- 审班表共享 API ---------------- */
 const AUDIT_KEY = "audit:current";
 const AUDIT_META = "audit:meta";
+const AUDIT_ACKS = "audit:acks";
 const AUDIT_MAX = 1024 * 1024; // 1MB，解析后的审班表约 70KB
+const ACK_MAX = 256 * 1024;
 
 /**
  * GET    /api/audit   读取全员共享的审班表
@@ -190,6 +192,7 @@ export async function handleAudit(request, env) {
   if (request.method === "DELETE") {
     await env.LEDGER.delete(AUDIT_KEY);
     await env.LEDGER.delete(AUDIT_META);
+    await env.LEDGER.delete(AUDIT_ACKS);
     return json({ ok: true }, 200);
   }
 
@@ -228,8 +231,72 @@ export async function handleAudit(request, env) {
 
   await env.LEDGER.put(AUDIT_KEY, stored);
   await env.LEDGER.put(AUDIT_META, JSON.stringify(meta));
+  await env.LEDGER.delete(AUDIT_ACKS);
 
   return json({ ok: true, sharedAt: at, ...meta }, 200);
+}
+
+/* ---------------- 审班“已阅”共享 ---------------- */
+function validAckId(id) {
+  return typeof id === "string" && id.length >= 5 && id.length <= 240;
+}
+
+export async function handleAuditAcks(request, env) {
+  if (!env || !env.LEDGER) return json({ ok: false, error: "kv_not_bound" }, 503);
+
+  if (request.method === "GET" || request.method === "HEAD") {
+    const raw = await env.LEDGER.get(AUDIT_ACKS);
+    if (!raw) return json({ ok: true, date: "", items: {}, updatedAt: "" }, 200);
+    return new Response(request.method === "HEAD" ? null : raw, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+      },
+    });
+  }
+
+  if (request.method === "DELETE") {
+    await env.LEDGER.delete(AUDIT_ACKS);
+    return json({ ok: true }, 200);
+  }
+
+  if (request.method !== "POST") {
+    return json({ ok: false, error: "method_not_allowed" }, 405);
+  }
+
+  const declared = Number(request.headers.get("content-length") || 0);
+  if (declared > ACK_MAX) return json({ ok: false, error: "too_large" }, 413);
+
+  let body;
+  try { body = await request.json(); } catch (e) { return json({ ok: false, error: "bad_json" }, 400); }
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return json({ ok: false, error: "bad_ack_payload" }, 400);
+  }
+  if (typeof body.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(body.date)) {
+    return json({ ok: false, error: "bad_date" }, 400);
+  }
+  if (!validAckId(body.id) || typeof body.on !== "boolean") {
+    return json({ ok: false, error: "bad_ack_payload" }, 400);
+  }
+
+  let store = { v: 1, date: body.date, items: {}, updatedAt: "" };
+  const raw = await env.LEDGER.get(AUDIT_ACKS);
+  if (raw) {
+    try {
+      const old = JSON.parse(raw);
+      if (old && old.v === 1 && old.date === body.date && old.items) store = old;
+    } catch (e) {}
+  }
+
+  if (body.on) store.items[body.id] = new Date().toISOString();
+  else delete store.items[body.id];
+  store.updatedAt = new Date().toISOString();
+
+  const text = JSON.stringify(store);
+  if (text.length > ACK_MAX) return json({ ok: false, error: "too_large" }, 413);
+  await env.LEDGER.put(AUDIT_ACKS, text);
+  return json({ ok: true, date: store.date, items: store.items, updatedAt: store.updatedAt }, 200);
 }
 
 function validAudit(body) {
