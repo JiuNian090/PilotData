@@ -247,7 +247,7 @@
     else cite = { h: "手册依据", text: "本手册未规定该条依据。" };
     const secs = [
       { h: "事实", text: a.evidence || "—" },
-      { h: "为什么算这一条", html: "规则 <code>" + esc(a.ruleId) + "</code> · " + esc(KIND[a.kind] || a.kind) +
+      { h: "判定依据", html: "规则 <code>" + esc(a.ruleId) + "</code> · " + esc(KIND[a.kind] || a.kind) +
         (a.confidence === "doubt" ? ' · <span class="tag doubt">口径待确认</span>' : "") },
       cite
     ];
@@ -257,7 +257,7 @@
         src: "《A320 系列机型飞行人员训练大纲》CSN-FLT-01-02" });
     }
     secs.push({ h: "下一步", text: a.action || "—" });
-    if (a.needs) secs.push({ h: "这条规则用到的字段", text: "涉及：" + a.needs + "。字段缺失时这一条会沉默，不会误报。" });
+    if (a.needs) secs.push({ h: "所需字段", text: "涉及：" + a.needs + "。字段缺失时无法判定。" });
     openDrawer({
       title: a.who + " · " + (a.topic || a.name),
       sub: esc(a.grade || "") + (a.unit ? " · " + esc(a.unit) + " 班组" : "") + " " + levelTag(a.level),
@@ -341,8 +341,8 @@
       let hint = w.nextElementSibling;
       const has = hint && hint.classList && hint.classList.contains("thint");
       if (over && !has) {
-        const h = el("div", "thint", "左右滑动查看全部列 →");
-        h.title = "点这里也可以往右翻";
+        const h = el("div", "thint", "左右滑动查看全部列");
+        h.title = "向右滚动";
         h.onclick = function () {
           w.scrollBy({ left: Math.min(320, w.scrollWidth - w.clientWidth), behavior: "smooth" });
         };

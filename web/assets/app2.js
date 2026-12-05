@@ -6,35 +6,35 @@
   /* 侧栏按“任务 + 阶段顺序”分组；每个二级入口是独立页面，
      不再把同类页面塞进一个 hub。旧 hub 地址仍可跳转到对应独立页。 */
   const NAV = [
-    { g: "今日工作", hint: "先看今天要处理的", items: [
-      { k: "overview", t: "总览", ic: "◎", d: "今日运行、人员结构、资质与经历缺口", kw: "总览 概览 今日 结构 缺口" },
-      { k: "alerts", t: "预警中心", ic: "⚠", d: "红橙黄灰分级，点条目看规则依据", kw: "到期 预警 红橙 处理" },
-      { k: "audit", t: "审班提示", ic: "✈", d: "航班审班、机组搭配与风险提示", kw: "航班 机组 审班 搭配" }
+    { g: "运行", items: [
+      { k: "overview", t: "运行总览", ic: "◎", d: "在册人员、资质预警与数据状态", kw: "总览 概览 今日 结构 缺口" },
+      { k: "alerts", t: "预警管理", ic: "⚠", d: "到期事项与数据缺口", kw: "到期 预警 红橙 处理" },
+      { k: "audit", t: "审班提示", ic: "✈", d: "航班审班与机组搭配", kw: "航班 机组 审班 搭配" }
     ] },
-    { g: "人员", hint: "名册、重点人员、资质与健康", items: [
-      { k: "people", t: "人员名册", ic: "☰", d: "全员档案 · 筛选 · 导出", kw: "人员 名册 档案 找人" },
-      { k: "focus", t: "重点人员关注", ic: "◉", d: "关注级别 · 类别 · 分部/基地来源", kw: "重点 关注 类别 级别 来源 审班 管控" },
-      { k: "quals", t: "资质矩阵", ic: "▦", d: "九类运行资质 × 人 · 缺口", kw: "资质 矩阵 九类 缺口" },
-      { k: "creds", t: "资质监控", ic: "◷", d: "有效期 · 30/60/90 天 · 证据", kw: "资质 监控 到期 临期 30 60 90 证据" },
-      { k: "health", t: "健康与体检", ic: "♥", d: "BMI · 血压 · 月度填报", kw: "健康 体检 BMI 血压" }
+    { g: "人员", items: [
+      { k: "people", t: "人员名册", ic: "☰", d: "全员档案与筛选", kw: "人员 名册 档案 找人" },
+      { k: "focus", t: "重点人员", ic: "◉", d: "关注级别与来源", kw: "重点 关注 类别 级别 来源 审班 管控" },
+      { k: "quals", t: "资质矩阵", ic: "▦", d: "九类运行资质与缺口", kw: "资质 矩阵 九类 缺口" },
+      { k: "creds", t: "资质有效期", ic: "◷", d: "到期日、证据与来源", kw: "资质 监控 到期 临期 30 60 90 证据" },
+      { k: "health", t: "健康与体检", ic: "♥", d: "BMI、血压与月度填报", kw: "健康 体检 BMI 血压" }
     ] },
-    { g: "成长路径", hint: "按阶段顺序：副驾驶 → 机长 → 左座 → 升级 → 教员", items: [
-      { k: "lifecycle", t: "全生命周期", ic: "⇢", d: "阶段 → 下一站 → 卡点 → 动作", kw: "成长 生命周期 规划 卡点" },
-      { k: "fo", t: "副驾驶晋升", ic: "①", d: "A1 → A2 → B → C → D → E", kw: "副驾驶 A1 A2 B C D E 晋升" },
-      { k: "cap", t: "机长晋升", ic: "★", d: "Z → A → C → D → E → F · 分控线", kw: "机长 Z A C D E F 分控" },
-      { k: "seat", t: "左座监控", ic: "◧", d: "左座 250 h / 80 起落", kw: "左座 250 80 起落" },
-      { k: "upg", t: "拟升级监控", ic: "↑", d: "晋升次数 · 补充训练", kw: "拟升级 晋升次数 补充训练" },
-      { k: "ins", t: "教员资格", ic: "✦", d: "教员等级 · 36 个月更新", kw: "教员 TRI 36 个月" }
+    { g: "晋升", items: [
+      { k: "lifecycle", t: "晋升路径", ic: "⇢", d: "阶段、未达标项与下一阶段", kw: "成长 生命周期 规划 卡点" },
+      { k: "fo", t: "副驾驶晋升", ic: "①", d: "A1 至 E 级阶段要求", kw: "副驾驶 A1 A2 B C D E 晋升" },
+      { k: "cap", t: "机长晋升", ic: "★", d: "Z 至 F 级阶段要求与分控线", kw: "机长 Z A C D E F 分控" },
+      { k: "seat", t: "左座监控", ic: "◧", d: "左座经历与检查结果", kw: "左座 250 80 起落" },
+      { k: "upg", t: "升级监控", ic: "↑", d: "拟升级人员与待补经历", kw: "拟升级 晋升次数 补充训练" },
+      { k: "ins", t: "教员资格", ic: "✦", d: "教员等级、带飞与更新周期", kw: "教员 TRI 36 个月" }
     ] },
-    { g: "事件与队伍", hint: "检查、谈心、学习、整改", items: [
-      { k: "events", t: "事件追踪", ic: "◷", d: "检查 · 谈心 · 学习 · 复盘 · 考核", kw: "检查 谈心 学习 事件 复盘 考核" },
-      { k: "team", t: "队伍事务", ic: "▣", d: "整改帮扶 · 工作任务", kw: "整改 任务 队伍" }
+    { g: "记录", items: [
+      { k: "events", t: "事件记录", ic: "◷", d: "检查、谈心、学习与考核", kw: "检查 谈心 学习 事件 复盘 考核" },
+      { k: "team", t: "队伍管理", ic: "▣", d: "整改帮扶与工作任务", kw: "整改 任务 队伍" }
     ] },
-    { g: "规则与数据", hint: "要求是什么、数据从哪来、质量如何", items: [
-      { k: "cycle", t: "规则说明", ic: "◇", d: "267 条手册规则 · 14 阶段要求 · 判定与依据", kw: "规则 说明 手册 条款 判定 阈值 后果 生命周期 要求" },
-      { k: "training", t: "训练大纲", ic: "▤", d: "A320 训练大纲全文检索 · 按页引用", kw: "训练 大纲 320 复训 应急 危险品 安保 CRM PBN" },
-      { k: "data", t: "数据源配置", ic: "⚙", d: "数据从哪来、怎么更新、标准化库", kw: "数据源 刷新 云端 本地 数据库" },
-      { k: "quality", t: "数据质量", ic: "◍", d: "规则覆盖 · 事件归属 · 缺哪张表哪一列", kw: "质量 覆盖 缺数据 事件归属" }
+    { g: "规则与数据", items: [
+      { k: "cycle", t: "规则说明", ic: "◇", d: "手册规则、阶段要求与判定条件", kw: "规则 说明 手册 条款 判定 阈值 后果 生命周期 要求" },
+      { k: "training", t: "训练大纲", ic: "▤", d: "A320 训练大纲检索", kw: "训练 大纲 320 复训 应急 危险品 安保 CRM PBN" },
+      { k: "data", t: "数据源", ic: "⚙", d: "数据接入、更新与标准化", kw: "数据源 刷新 云端 本地 数据库" },
+      { k: "quality", t: "数据质量", ic: "◍", d: "规则覆盖与字段完整性", kw: "质量 覆盖 缺数据 事件归属" }
     ] }
   ];
   const NAV_FLAT = [];
@@ -56,28 +56,28 @@
     descOf: function (k) { return NAV_INDEX[k] ? NAV_INDEX[k].d : ""; }
   };
   const TITLES = {
-    audit: ["审班提示", "只读信息提示 · 不做审批 · 不替代天健/南航智飞"],
-    overview: ["预警概览", "分部健康度 · 今日必办"],
-    alerts: ["预警中心", "按剩余天数分四级 · 点任一条看依据"],
-    people: ["人员名册", "全员档案 · 筛选 · 导出 · 点人进详情"],
-    focus: ["重点人员关注", "关注级别 · 类别 · 分部台账与基地审班来源"],
-    quals: ["资质矩阵", "九类运行资质 × 人 · 到期与缺口"],
-    creds: ["资质监控", "人 × 资质 · 有效期 · 30/60/90 天 · 证据列"],
-    health: ["健康与体检", "月度 BMI · 血压 · 锻炼/饮酒/抽烟 · 与体检结论相关"],
-    lifecycle: ["全生命周期", "阶段 → 下一站 → 卡点 → 下一动作 · 就绪度与 ETA"],
-    fo: ["副驾驶晋升", "A1 → A2 → B → C → D → E · 每段差什么"],
-    cap: ["机长晋升", "Z → A → C → D → E → F · 分控线与拟升级"],
-    ins: ["教员资格", "教员等级 · 带飞学员 · 36 个月更新"],
-    upg: ["拟升级监控", "晋升次数 · 还需补充 · 模拟机与本场"],
-    seat: ["左座监控", "左座 250 h / 80 起落 · 检查与结果"],
-    events: ["事件追踪", "检查 · 谈心 · 学习 · 复盘 · 考核，按人合并去重"],
-    team: ["队伍事务", "整改帮扶 · 工作任务"],
-    cycle: ["规则说明", "267 条手册规则 · 生命周期阶段要求 · 判定条件与依据"],
-    training: ["训练大纲", "A320 训练大纲 CSN-FLT-01-02 · 480 页全文检索 · 按页引用"],
-    data: ["数据源配置", "数据从哪来 · 怎么更新 · 标准化库"],
-    quality: ["数据质量", "规则覆盖 · 事件归属 · 资质覆盖 · 缺哪张表哪一列"],
-    directory: ["功能目录", "按任务找入口 · 分组大纲 · 每个页面什么时候用"],
-    person: ["人员详情", "阶段 · 硬性项 · 预警记录 · 晋升规则"]
+    audit: ["审班提示", "深圳基地 320/330 · 只读参考"],
+    overview: ["运行总览", "人员、资质与预警概况"],
+    alerts: ["预警管理", "按剩余天数分为四级 · 含判定依据"],
+    people: ["人员名册", "全员档案查询与导出"],
+    focus: ["重点人员", "关注级别 · 关注类别 · 来源"],
+    quals: ["资质矩阵", "九类运行资质 · 缺失与到期"],
+    creds: ["资质有效期", "按到期日排序 · 含证据与来源"],
+    health: ["健康与体检", "BMI、血压与月度填报"],
+    lifecycle: ["晋升路径", "当前阶段、未达标项与下一阶段"],
+    fo: ["副驾驶晋升", "A1 至 E 级阶段要求"],
+    cap: ["机长晋升", "Z 至 F 级阶段要求 · 分控线"],
+    ins: ["教员资格", "教员等级、带飞与更新周期"],
+    upg: ["升级监控", "拟升级人员与待补经历"],
+    seat: ["左座监控", "左座经历与检查结果"],
+    events: ["事件记录", "检查、谈心、学习与考核"],
+    team: ["队伍管理", "整改帮扶与工作任务"],
+    cycle: ["规则说明", "手册规则、阶段要求与判定条件"],
+    training: ["训练大纲", "A320 · CSN-FLT-01-02 · 全文检索"],
+    data: ["数据源", "数据接入、更新与标准化"],
+    quality: ["数据质量", "规则覆盖、字段完整性与事件归属"],
+    directory: ["功能索引", "按业务分组"],
+    person: ["人员档案", "阶段、资质、预警与晋升规则"]
   };
 
   /* 侧栏展开状态只记“用户手动改过哪组”，没记过的组跟随当前页面自动展开 */
@@ -119,7 +119,7 @@
     b.title = it.d || it.t;
     const badge = navBadge(it.k);
     b.innerHTML = '<span class="nic">' + U.esc(it.ic || "\u00b7") + "</span>" +
-      '<span class="ntx"><b>' + U.esc(it.t) + '</b><small>' + U.esc(it.d || "") + "</small></span>" +
+      '<span class="ntx"><b>' + U.esc(it.t) + "</b></span>" +
       (badge ? '<span class="nn' + (badge.hot ? " hot" : badge.warm ? " warm" : "") + '">' + badge.t + "</span>" : "");
     b.onclick = function () { resetScroll(); if (onPick) onPick(); location.hash = "#/" + it.k; };
     return b;
@@ -140,8 +140,8 @@
       const sec = U.el("section", "ng");
       const hd = U.el("button", "ngh");
       hd.type = "button";
-      hd.innerHTML = '<span class="car">\u25b8</span><span class="ngt">' + U.esc(g.g) + '</span><span class="ngn">' + normal.length + "</span>";
-      hd.title = g.hint || g.g;
+      hd.innerHTML = '<span class="car">\u25b8</span><span class="ngt">' + U.esc(g.g) + "</span>";
+      hd.title = g.g;
       const list = U.el("div", "ngl");
       const items = [];
       normal.forEach(function (it) {
@@ -150,7 +150,7 @@
         b.title = it.d || it.t;
         const badge = navBadge(it.k);
         b.innerHTML = '<span class="nic">' + U.esc(it.ic || "\u00b7") + "</span>" +
-          '<span class="ntx"><b>' + U.esc(it.t) + '</b><small>' + U.esc(it.d || "") + "</small></span>" +
+          '<span class="ntx"><b>' + U.esc(it.t) + "</b></span>" +
           (badge ? '<span class="nn' + (badge.hot ? " hot" : badge.warm ? " warm" : "") + '">' + badge.t + "</span>" : "");
         b.onclick = function () { resetScroll(); if (onPick) onPick(); location.hash = "#/" + it.k; };
         list.appendChild(b);
@@ -224,13 +224,13 @@
     const bar = U.el("div", "dsacts");
 
     const sw = U.el("button", "btn", "切换数据源");
-    sw.title = "回到登录页，重新选择「密码进入」或「选择 Excel 进入」";
+    sw.title = "返回登录页，重新选择进入方式";
     sw.onclick = function () {
       U.ask({
-        title: "切换数据源？",
+        title: "切换数据源",
         desc: isLocalFile
-          ? "会清空这台电脑里保存的台账数据，然后重新载入页面，再选择一份工作簿。"
-          : "会先清空这台电脑里保存的台账数据并退出登录，回到登录页重新选择进入方式。云端表格本身不受影响。",
+          ? "将清空本机已保存的台账数据并重新载入页面，然后选择新的工作簿。"
+          : "将清空本机台账数据并退出登录，返回登录页重新选择进入方式。云端表格不受影响。",
         options: [{ label: isLocalFile ? "清空并重新载入" : "清空并回到登录页", value: "ok", kind: "danger" }],
       }).then(function (v) {
         if (v !== "ok") return;
@@ -243,10 +243,10 @@
     const cl = U.el("button", "btn ghost", "清除本机数据");
     cl.onclick = function () {
       U.ask({
-        title: "清除本机数据并退出？",
+        title: "清除本机数据并退出",
         desc: isLocalFile
-          ? "会清空这台电脑里保存的台账数据，然后重新载入页面。"
-          : "会清掉这台浏览器里的台账缓存并退出登录，回到登录页重新选择进入方式。云端表格本身不受影响。",
+          ? "将清空本机已保存的台账数据并重新载入页面。"
+          : "将清除本浏览器中的台账缓存并退出登录。云端表格不受影响。",
         options: [{ label: isLocalFile ? "清除并重新载入" : "清除并回到登录页", value: "ok", kind: "danger" }],
       }).then(function (v) {
         if (v !== "ok") return;
@@ -259,14 +259,14 @@
     const out = U.el("button", "btn ghost", "退出登录");
     if (isLocalFile) {
       out.disabled = true;
-      out.title = "本地双击打开没有密码门，部署到云端后才可用";
+      out.title = "本地打开无登录验证，部署到云端后可用";
       out.style.opacity = ".45";
       out.style.cursor = "not-allowed";
     } else {
       out.onclick = function () {
         U.ask({
           title: "退出登录",
-          desc: "退出后需要重新选择进入方式（密码进入需要重新输入密码）。是否同时清空这台电脑上保存的台账数据？",
+          desc: "退出后需重新选择进入方式；密码登录需重新输入密码。是否同时清空本机台账数据？",
           options: [
             { label: "保留数据，退出", value: "keep", kind: "primary" },
             { label: "清空数据，退出", value: "clear", kind: "danger" },
@@ -283,8 +283,8 @@
     st.id = "dsState";
     st.style.marginTop = "8px";
     st.textContent = isLocalFile
-      ? "本地打开：没有密码门，数据只在这台电脑。"
-      : "切换数据源会退出登录并清空本机数据；退出登录不影响云端表格。";
+      ? "本地打开，无登录验证，数据仅保存在本机。"
+      : "切换数据源将退出登录并清空本机数据；退出登录不影响云端表格。";
 
     bar.appendChild(sw);
     bar.appendChild(cl);
@@ -305,11 +305,11 @@
     const ttl = U.el("div", "ttl");
     let crumb = "";
     if (view === "directory") {
-      crumb = '<div class="crumb"><a href="#/overview">首页</a><span>/</span><b>功能目录</b></div>';
+      crumb = '<div class="crumb"><a href="#/overview">首页</a><span>/</span><b>功能索引</b></div>';
     } else if (view === "person") {
-      crumb = '<div class="crumb"><a href="#/directory">功能目录</a><span>/</span><a href="#/people">人员名册</a><span>/</span><b>人员详情</b></div>';
+      crumb = '<div class="crumb"><a href="#/directory">功能索引</a><span>/</span><a href="#/people">人员名册</a><span>/</span><b>人员档案</b></div>';
     } else if (grp) {
-      crumb = '<div class="crumb"><a href="#/directory">功能目录</a><span>/</span><a href="#/directory">' + U.esc(grp) + "</a><span>/</span><b>" + U.esc(t[0]) + "</b></div>";
+      crumb = '<div class="crumb"><a href="#/directory">功能索引</a><span>/</span><a href="#/directory">' + U.esc(grp) + "</a><span>/</span><b>" + U.esc(t[0]) + "</b></div>";
     }
     ttl.innerHTML = crumb + "<h1>" + U.esc(t[0]) + '</h1><div class="sub">' + U.esc(t[1]) + "</div>";
     ttl.title = "双击回到顶部";
@@ -321,7 +321,7 @@
     }
     const D = root.DATA;
     const pr = U.el("button", "btn", "打印 / PDF");
-    pr.title = "打印当前页；在打印对话框里选“另存为 PDF”";
+    pr.title = "打印当前页，可在打印对话框中选择另存为 PDF";
     pr.onclick = () => { if (U.printPage) U.printPage(); else window.print(); };
     bar.appendChild(pr);
     return bar;
@@ -362,7 +362,7 @@
     if (pin) el.appendChild(pin);
     const tree = navTree(view);
     const row = U.el("div", "navrow");
-    const dir = U.el("a", "navdir", '<span>\u25a6</span><b>功能导引</b>');
+    const dir = U.el("a", "navdir", '<span>\u25a6</span><b>功能索引</b>');
     dir.href = "#/directory";
     row.appendChild(dir);
     const exp = U.el("button", "navexp", "展开");
@@ -398,7 +398,7 @@
     if (pin) mnavEl.appendChild(pin);
     const tree = navTree(view, closeMNav);
     const row = U.el("div", "navrow");
-    const dir = U.el("a", "navdir", '<span>\u25a6</span><b>功能导引</b>');
+    const dir = U.el("a", "navdir", '<span>\u25a6</span><b>功能索引</b>');
     dir.href = "#/directory";
     dir.onclick = function () { closeMNav(); };
     row.appendChild(dir);
@@ -476,10 +476,10 @@
         ? '<span class="tag local">本地</span>'
         : '<span class="tag gray">内置</span>';
     const kindName = srcKind === "cloud"
-      ? "云端快照 · WPS 多维表格自动同步，文件不上传"
+      ? "WPS 多维表格云端快照"
       : srcKind === "xlsx"
-        ? "本机 Excel 工作簿 · 只在这台电脑解析"
-        : "随站点内置的数据 · 仅本地开发使用";
+        ? "本机 Excel 工作簿"
+        : "随站点发布的内置数据";
     info.className = "ds-panel";
     info.innerHTML =
       '<div class="ds-head">' +
@@ -500,7 +500,7 @@
     refresh.type = "button";
     refresh.title = "立即从云端取一次最新数据，不受 5 分钟缓存限制";
     refresh.onclick = function () {
-      if (!root.SZBoot || !root.SZBoot.refresh) { toast("这版页面不支持刷新，先按 Ctrl+F5 强刷一次", true); return; }
+      if (!root.SZBoot || !root.SZBoot.refresh) { toast("当前页面不支持刷新，请按 Ctrl+F5 重新加载。", true); return; }
       refresh.disabled = true;
       const old = refresh.textContent;
       refresh.textContent = "刷新中…";
@@ -508,10 +508,10 @@
         refresh.disabled = false;
         refresh.textContent = old;
         if (r && r.changed) return; // 已经在重开页面
-        if (r && r.ok) { toast("已是最新（获取时间 " + fmtAt(r.at) + "）"); return; }
-        if (r && r.reason === "not-cloud") { toast("本地 Excel 不会自动更新，切换数据源可重新导入", true); return; }
-        if (r && r.reason === "no-cloud") { toast("云端还没有数据，先在 WPS 里跑一次推送", true); return; }
-        toast("没连上云端，稍后再试", true);
+        if (r && r.ok) { toast("已更新至最新数据（获取时间 " + fmtAt(r.at) + "）。"); return; }
+        if (r && r.reason === "not-cloud") { toast("本地 Excel 不自动更新，请切换数据源后重新导入。", true); return; }
+        if (r && r.reason === "no-cloud") { toast("云端暂无数据，请先在 WPS 中执行推送。", true); return; }
+        toast("未连接云端，请稍后重试。", true);
       });
     };
     if (head) head.appendChild(refresh);
@@ -519,17 +519,17 @@
     let synced = "";
     try { synced = sessionStorage.getItem("szw5_synced_at") || ""; sessionStorage.removeItem("szw5_synced_at"); } catch (e) {}
     if (synced && srcKind === "cloud") {
-      setTimeout(function () { toast("已同步到最新云端数据（" + fmtAt(synced) + "）"); }, 300);
+      setTimeout(function () { toast("已同步最新云端数据（" + fmtAt(synced) + "）。"); }, 300);
     }
 
     info.appendChild(dataActions());
-    wrap.appendChild(U.card({ title: "数据源", hint: "当前页面正在使用的数据 · 开着页面每 5 分钟自动检查更新", body: info }));
+    wrap.appendChild(U.card({ title: "数据源", hint: "当前使用的数据来源，每 5 分钟检查更新", body: info }));
 
     /* 审班数据源：独立于人员台账，只影响审班提示；紧跟在“数据源”板块下面 */
     if (root.SZAuditView && root.SZAuditView.dataSourceCard) {
       try {
         const auBody = root.SZAuditView.dataSourceCard({ toast: toast });
-        wrap.appendChild(U.card({ title: "审班数据源", hint: "独立于人员台账 · 仅本机 · 新表覆盖旧表", body: auBody }));
+        wrap.appendChild(U.card({ title: "审班数据源", hint: "独立于人员台账，仅存本机", body: auBody }));
       } catch (e) { /* 审班模块异常不影响数据页 */ }
     }
 
@@ -539,8 +539,8 @@
       const dw = U.el("div");
       const kd = U.el("div", "grid kpis");
       kd.appendChild(U.kpi({ label: "人员", value: s.people || 0, sub: "主档 + 阶段" }));
-      kd.appendChild(U.kpi({ label: "资质记录", value: s.credentials || 0, sub: (s.credentialPeople || 0) + " 人有证据" }));
-      kd.appendChild(U.kpi({ label: "事件", value: s.events || 0, sub: (s.eventPeople || 0) + " 人可追踪" }));
+      kd.appendChild(U.kpi({ label: "资质记录", value: s.credentials || 0, sub: (s.credentialPeople || 0) + " 人有到期证据" }));
+      kd.appendChild(U.kpi({ label: "事件", value: s.events || 0, sub: (s.eventPeople || 0) + " 人有记录" }));
       kd.appendChild(U.kpi({ label: "飞行经历", value: s.flights || 0, sub: (s.flightKnown || 0) + " 人有最近飞行日期" }));
       dw.appendChild(kd);
       const dh = U.el("div", "mini gray");
@@ -548,9 +548,9 @@
       dh.textContent = "资质：有效 " + ((s.cred && s.cred.valid) || 0) + " · 待核 " + ((s.cred && s.cred.unverified) || 0) +
         " · 缺失 " + ((s.cred && s.cred.missing) || 0) + " · 30 天内 " + ((s.cred && s.cred.d30) || 0) +
         "；经历：180 天未航线 " + ((s.exp && s.exp.route180) || 0) + " · 无最近飞行日期 " + ((s.exp && s.exp.routeUnknown) || 0) +
-        "。页面只读这一份标准化库，不再逐表重复解析。";
+        "。统计范围：全部标准化数据。";
       dw.appendChild(dh);
-      wrap.appendChild(U.card({ title: "标准化数据层", hint: "人员 / 资质 / 事件 / 飞行经历 / 风险 / 规划 · 一次清洗，多页复用", body: dw }));
+      wrap.appendChild(U.card({ title: "标准化数据层", body: dw }));
     }
 
     main.appendChild(wrap);
@@ -559,21 +559,21 @@
   async function runImport(f, say) {
     try {
       if (!root.SZXlsx || !root.SZIngest || !root.SZEngine) { say("页面缺少解析脚本，请刷新后再试。", true); return; }
-      say("正在解析 " + f.name + " …");
+      say("正在解析 " + f.name + "…");
       const sheets = await root.SZXlsx.readSheets(f);
-      say("正在校验 " + sheets.list.length + " 张表 …");
+      say("正在校验 " + sheets.list.length + " 张表…");
       const res = root.SZIngest.run(sheets.list);
-      if (!res.ok) { say("没解析出人员，检查「人员基础信息」表头是否在首行。", true); return; }
-      say("解析完成（" + sheets.list.length + " 张表 / " + res.stats.people + " 人），正在计算 …");
+      if (!res.ok) { say("未解析出人员，请检查「人员基础信息」表头是否位于首行。", true); return; }
+      say("解析完成（" + sheets.list.length + " 张表 / " + res.stats.people + " 人），正在计算…");
       const data = root.SZEngine.computeEngine(res.tables);
       if (root.SZRaw) data.raw = root.SZRaw.pick(res.tables);
-      if (!data.people || !data.people.length) { say("没算出人员。", true); return; }
+      if (!data.people || !data.people.length) { say("未生成人员数据。", true); return; }
       try {
         localStorage.setItem("szw5_data_v1", JSON.stringify(data));
         localStorage.setItem("szw5_data_src_v1", JSON.stringify({ kind: "xlsx", name: f.name, at: new Date().toISOString().slice(0, 16).replace("T", " ") }));
         localStorage.setItem("szw5_import_report_v1", JSON.stringify(root.SZIngest.report(res, { file: f.name })));
-      } catch (e) { say("浏览器存储已满，无法保存（" + (e.message || e) + "）。", true); return; }
-      say("已算出 " + data.people.length + " 人，正在打开 …");
+      } catch (e) { say("浏览器存储空间不足，无法保存（" + (e.message || e) + "）。", true); return; }
+      say("已生成 " + data.people.length + " 人数据，正在打开…");
       setTimeout(() => location.reload(), 260);
     } catch (e) {
       say("解析失败：" + (e && e.message ? e.message : e), true);
@@ -647,7 +647,7 @@
       U.adaptTables(wrap);
       app.appendChild(sideEl);
       app.appendChild(main);
-      document.title = "人员详情 · 飞行技术台账";
+      document.title = "人员档案 · 飞行技术台账";
       resetScroll();
       return;
     }
@@ -708,13 +708,12 @@
   function needDataGate() {
     const host = U.el("div", "needgate");
     const card = U.el("div", "ngcard");
-    card.innerHTML = '<div class="ng-k">NO DATA SOURCE</div>' +
-      '<h2>还没有数据源</h2>' +
-      '<p class="ng-p">这个站点只发网页、不发数据。请导入整份台账工作簿（.xlsx，48 张表），才能看到驾驶舱、预警、人员与资质。</p>' +
-      '<div class="ng-drop" id="ngDrop"><b>把整份工作簿拖到这里，或点击选择</b><span>.xlsx · 一次导入全部工作表</span></div>' +
-      '<div style="display:flex;gap:8px;margin-top:12px"><button class="btn primary" id="ngPick">选择 Excel 文件</button></div>' +
+    card.innerHTML = '<h2>尚未导入数据</h2>' +
+      '<p class="ng-p">本站点仅提供页面程序，不含数据。请导入整份台账工作簿（.xlsx，48 张表）。</p>' +
+      '<div class="ng-drop" id="ngDrop"><b>选择整份工作簿</b><span>.xlsx · 导入全部工作表</span></div>' +
+      '<div style="display:flex;gap:8px;margin-top:12px"><button class="btn primary" id="ngPick">选择工作簿</button></div>' +
       '<div class="ng-state" id="ngState"></div>' +
-      '<div class="ng-note">文件不会上传；解析、计算、存储都在这个浏览器里。<br>导入成功后本机记住这份数据，下次打开直接进页面。</div>';
+      '<div class="ng-note">文件仅在本机解析，不上传。导入后保存在本机，下次打开可直接进入。</div>';
     host.appendChild(card);
     document.body.appendChild(host);
 
@@ -743,12 +742,11 @@
   function loadingGate() {
     const host = U.el("div", "needgate");
     const card = U.el("div", "ngcard");
-    card.innerHTML = '<div class="ng-k">LOADING</div>' +
-      '<h2>正在加载台账…</h2>' +
+    card.innerHTML = '<h2>正在加载数据</h2>' +
       '<div class="ng-spin" aria-hidden="true"></div>' +
-      '<p class="ng-p">正在从云端取最新数据。第一次打开、或者数据刚更新时，需要几秒钟。</p>' +
-      '<p class="ng-note" id="ngWait">如果一直停在这里，点下面的按钮回到登录页重试。</p>' +
-      '<div style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="ngBack">回到登录页</button></div>';
+      '<p class="ng-p">正在获取云端最新快照，通常需要数秒。</p>' +
+      '<p class="ng-note" id="ngWait">如长时间停留，请返回登录页重试。</p>' +
+      '<div style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="ngBack">返回登录页</button></div>';
     host.appendChild(card);
     document.body.appendChild(host);
     const back = document.getElementById("ngBack");

@@ -29,7 +29,7 @@
     html.push('<h5 class="dsub">基本信息</h5><div class="dform">');
     html.push(frow("员工号", dash(p.id)));
     html.push(frow("班组", dash(p.unit)));
-    html.push(frow("出生", dash(p.birth) + (p.age ? " <span class=\"mini gray\">" + p.age + " 岁" + (p.ageEst ? "（估算）" : "") + "</span>" : "")));
+    html.push(frow("出生日期", dash(p.birth) + (p.age ? " <span class=\"mini gray\">" + p.age + " 岁" + (p.ageEst ? "（估算）" : "") + "</span>" : "")));
     html.push(frow("英语等级", dash(p.enLevel) + " 级" + (p.enExp ? ' <span class="mini gray">' + esc(p.enExp) + " 到期</span>" : "")));
     html.push(frow("总经历", p.totalH ? Math.round(p.totalH) + " h" : "—"));
     html.push(frow("总起落", dash(p.totalLdg)));
@@ -60,7 +60,7 @@
 
   function trimQuote(t) {
     const s = String(t || "");
-    return s.length > 760 ? s.slice(0, 760) + "……（完整原文见手册对应页）" : s;
+    return s.length > 760 ? s.slice(0, 760) + "……（见手册对应页）" : s;
   }
 
   /* 硬性项 → 规则依据抽屉：要求 / 现状 / 判定 / 本阶段规则 / 手册条款原文 */
@@ -94,7 +94,7 @@
 
   function items(p) {
     const its = p.items || [];
-    if (!its.length) return '<div class="dempty">数据源未单列本阶段硬性项，以训练记录为准。</div>';
+    if (!its.length) return '<div class="dempty">当前数据未列本阶段硬性项，以训练记录为准。</div>';
     const rows = its.map(function (i) {
       const met = i.met === true;
       const unk = i.met !== true && i.met !== false;
@@ -104,12 +104,12 @@
       return '<tr class="irow" data-idx="' + its.indexOf(i) + '"><td>' + esc(i.name) + (i.note ? '<span class="mini gray">' + esc(i.note) + "</span>" : "") + "</td><td>" + esc(need) + "</td><td>" + esc(cur) + "</td><td>" + st + "</td></tr>";
     });
     return '<table class="dtable"><thead><tr><th>检查项</th><th>要求</th><th>现状</th><th>状态</th></tr></thead><tbody>' + rows.join("") + "</tbody></table>" +
-      '<div class="note" style="margin-top:10px">点击任一项，可查看要求、现状与手册条款依据。</div>';
+      '<div class="note" style="margin-top:10px">选择任一项查看要求、现状与手册依据。</div>';
   }
 
   function alerts(p) {
     const list = alertsOf(p);
-    if (!list.length) return '<div class="dempty">当前没有预警。若资质项缺字段，规则会沉默而不是误报。</div>';
+    if (!list.length) return '<div class="dempty">当前无预警；字段缺失时规则无法判定。</div>';
     return '<div class="alist">' + list.map(function (a) {
       const tag = a.level === "red" ? "red" : a.level === "amber" ? "amber" : a.level === "yellow" ? "yellow" : "gray";
       const due = a.days === null || a.days === undefined ? "" : (a.days < 0 ? "逾期 " + Math.abs(a.days) + " 天" : "剩 " + a.days + " 天");
@@ -128,7 +128,7 @@
       const cls = v === "具备" ? "green" : v === "不涉及" ? "gray" : v ? "red" : "gray";
       return '<div class="qitem"><span class="qk">' + it[1] + "</span><span class=\"tag " + cls + '">' + esc(v || "未录入") + "</span></div>";
     }).join("") + "</div>" +
-      '<div class="note" style="margin-top:12px">空格 / 未录入 = 数据源缺字段，需要在台账补录，否则相关规则无法判定。</div>';
+      '<div class="note" style="margin-top:12px">空白或未录入表示字段缺失，补录后相关规则方可判定。</div>';
   }
 
   /* 资质长表：一条资质一行，带证据日期、剩余天数与来源列。 */
@@ -137,7 +137,7 @@
     const miss = (p.cred || []).filter(function (c) { return c.state === "missing"; });
     const na = (p.cred || []).filter(function (c) { return c.state === "na"; });
     if (!list.length && !miss.length && !na.length) {
-      return '<div class="dempty">当前快照还没有资质长表。重新从 WPS 拉取全表后，这里会按“人 × 资质”列出到期日。</div>';
+      return '<div class="dempty">当前数据无资质记录。</div>';
     }
     const rows = list.map(function (c) {
       const cls = c.state === "expired" ? "red" : c.state === "red" ? "red" : c.state === "amber" ? "amber" : c.state === "yellow" ? "yellow" : "green";
@@ -147,9 +147,9 @@
         '<td><span class="tag ' + cls + '">' + day + "</span></td>" +
         "<td>" + esc(c.source || "—") + (c.evidence ? '<span class="mini gray">' + esc(c.evidence) + "</span>" : "") + "</td></tr>";
     }).join("");
-    return (rows ? '<table class="dtable"><thead><tr><th>资质</th><th>到期 / 证据日</th><th>剩余</th><th>来源</th></tr></thead><tbody>' + rows + "</tbody></table>" : '<div class="dempty">没有带日期的资质记录。</div>') +
+    return (rows ? '<table class="dtable"><thead><tr><th>资质</th><th>到期 / 证据日</th><th>剩余</th><th>来源</th></tr></thead><tbody>' + rows + "</tbody></table>" : '<div class="dempty">无带日期的资质记录。</div>') +
       (miss.length ? '<div class="note" style="margin-top:12px"><b>缺数据（' + miss.length + " 类）：</b>" +
-        miss.map(function (c) { return esc(c.label); }).join("、") + "。这些项没有证据列，规则会沉默，不能当作“已满足”。</div>" : "") +
+        miss.map(function (c) { return esc(c.label); }).join("、") + "。这些项无证据字段，不能视为已满足。</div>" : "") +
       (na.length ? '<div class="note" style="margin-top:8px"><b>未登记（' + na.length + " 类）：</b>" +
         na.map(function (c) { return esc(c.label); }).join("、") + "。未登记资质不产生到期预警，只提示补录。</div>" : "");
   }
@@ -158,7 +158,7 @@
   function events(p) {
     const list = p.events || [];
     if (!list.length) {
-      return '<div class="dempty">当前快照没有可归属到本人的事件。检查计划、学习记录等表需要先用“姓名+工号 / 多姓名串”解析，重拉全表后这里会出现时间轴。</div>';
+      return '<div class="dempty">当前数据无本人事件记录。</div>';
     }
     return '<div class="alist">' + list.map(function (e) {
       return '<div class="ali"><span class="dot" style="background:var(--navy-500)"></span><div class="am">' +
@@ -167,14 +167,14 @@
         '<div class="mini gray">' + esc(e.date || "无日期") + " · 来源 " + esc(e.source || "") + "</div></div></div>";
     }).join("") + "</div>" +
       '<div class="note"><a href="#/events?person=' + encodeURIComponent(p.id) + '">在“事件追踪”里看完整时间轴 →</a>' +
-      '<span class="mini gray"> 同一件事只出现一次；涉及多人的检查会合并。</span></div>';
+      '<span class="mini gray"> 同一事项只计一次；多人检查合并显示。</span></div>';
   }
 
   /* 规划：阶段 → 下一站 → 卡点 → 下一动作 → 时间轴；旧快照没有 p.plan 时现算。 */
   function planTab(p) {
     const x = p.plan || (root.SZLifecycle ? root.SZLifecycle.plan(p) : null);
-    if (!x) return '<div class="dempty">规划模型未加载：需要先加载 lifecycle.js 并由 engine 生成 p.plan。</div>';
-    const SM = { risk: ["风险", "red"], blocked: ["硬卡点", "amber"], data: ["缺数据", "gray"], ready: ["可报检", "green"], running: ["积累中", "navy"], terminal: ["已到顶", "navy"], unknown: ["待定", "gray"] };
+    if (!x) return '<div class="dempty">当前数据无法生成规划。</div>';
+    const SM = { risk: ["风险", "red"], blocked: ["未达标项", "amber"], data: ["缺数据", "gray"], ready: ["可报检", "green"], running: ["积累中", "navy"], terminal: ["已达最高职级", "navy"], unknown: ["待定", "gray"] };
     const sm = SM[x.status] || SM.unknown;
     const bl = (x.blockers || []).length
       ? (x.blockers || []).map(function (b) {
@@ -182,20 +182,20 @@
           '<div class="at"><span class="tag ' + (b.level === "red" ? "red" : b.level === "amber" ? "amber" : "gray") + '">' + esc(b.kind) + "</span> " + esc(b.label) + "</div>" +
           '<div class="ae">' + esc(b.detail || "") + (b.days !== null && b.days !== undefined ? " · " + (b.days < 0 ? "逾期 " + (-b.days) + " 天" : "剩 " + b.days + " 天") : "") + "</div></div></div>";
       }).join("")
-      : '<div class="dempty">当前没有硬卡点；如果同时缺数据，先补齐证据再判断。</div>';
+      : '<div class="dempty">当前无未达标项。</div>';
     const acts = (x.actions || []).length
       ? '<table class="tbl"><thead><tr><th>优先级</th><th>动作</th><th>说明</th><th>期限</th></tr></thead><tbody>' +
         (x.actions || []).map(function (a) {
           return "<tr><td>" + a.priority + "</td><td><b>" + esc(a.label) + "</b></td><td>" + esc(a.detail || "") + "</td><td>" + esc(a.due || "—") + "</td></tr>";
         }).join("") + "</tbody></table>"
-      : '<div class="dempty">没有需要立即执行的动作。</div>';
+      : '<div class="dempty">无待执行动作。</div>';
     const tl = (x.timeline || []).length
       ? '<div class="alist">' + (x.timeline || []).slice(0, 20).map(function (t) {
         return '<div class="ali"><span class="dot" style="background:var(--navy-500)"></span><div class="am">' +
           '<div class="at"><span class="tag navy">' + esc(t.label) + "</span> " + esc(t.title || "") + "</div>" +
           '<div class="mini gray">' + esc(t.date || "无日期") + (t.source ? " · " + esc(t.source) : "") + "</div></div></div>";
       }).join("") + "</div>"
-      : '<div class="dempty">没有可排的时间点。</div>';
+      : '<div class="dempty">无时间点。</div>';
 
     return '<h5 class="dsub">当前位置</h5><div class="dform">' +
       frow("当前阶段", dash(x.stageLabel)) +
@@ -204,7 +204,7 @@
       frow("状态", '<span class="tag ' + sm[1] + '">' + sm[0] + "</span>") +
       frow("预计达标", esc(x.eta || "—")) +
       "</div>" +
-      '<h5 class="dsub">卡点（' + (x.blockers || []).length + "）</h5>" + bl +
+      '<h5 class="dsub">未达标项（' + (x.blockers || []).length + "）</h5>" + bl +
       '<h5 class="dsub">下一动作</h5>' + acts +
       '<h5 class="dsub">时间轴</h5>' + tl;
   }
@@ -219,7 +219,7 @@
     const D = root.DATA || {};
     const p = find(id);
     if (!p) {
-      return '<section class="detail"><div class="dbar"><button class="btn dback">‹ 返回</button><div class="dt"><h2>未找到人员</h2></div></div><div class="dempty">该人员不在当前数据中（id=' + esc(id) + "）。</div></section>";
+      return '<section class="detail"><div class="dbar"><button class="btn dback">‹ 返回</button><div class="dt"><h2>未找到该人员</h2></div></div><div class="dempty">当前数据中无此人员（工号 ' + esc(id) + "）。</div></section>";
     }
     const al = alertsOf(p);
     const bad = (p.items || []).filter(function (i) { return i.met !== true; }).length;
@@ -244,7 +244,7 @@
     const pipe = p.pipe || {};
     const rail = '<aside class="drail">' +
       '<div class="dcard"><h5 class="dsub">状态</h5><div class="dform one">' +
-      frow("阶段", '<a class="plink" href="#/lifecycle?q=' + encodeURIComponent(p.name) + '">' + esc(p.stageLabel) + " · 看下一站 →</a>") +
+      frow("阶段", '<a class="plink" href="#/lifecycle?q=' + encodeURIComponent(p.name) + '">' + esc(p.stageLabel) + " · 阶段与下一站</a>") +
       frow("硬性项", bad ? '<span class="tag red">' + bad + " 项未满足</span>" : '<span class="tag green">全部满足</span>') +
       frow("预警", al.length ? '<a class="plink" href="#/alerts?pid=' + encodeURIComponent(p.id) + '">' + al.length + " 条 →</a>" : '<span class="tag gray">无</span>') +
       frow("到期资质", p.credUrgent ? '<a class="plink" href="#/creds?person=' + encodeURIComponent(p.id) + '">' + p.credUrgent + " 项已逾期/30 天内 →</a>" : '<span class="tag green">无临期</span>') +

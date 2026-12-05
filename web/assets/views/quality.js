@@ -8,8 +8,8 @@
 
   const ST = {
     fired: { t: "已命中", cls: "red" },
-    clear: { t: "已判定 · 当前无到期", cls: "green" },
-    blocked: { t: "缺数据 · 无法判", cls: "gray" },
+    clear: { t: "已判定，无到期", cls: "green" },
+    blocked: { t: "缺数据，无法判定", cls: "gray" },
     na: { t: "不适用", cls: "navy" }
   };
 
@@ -30,12 +30,12 @@
     const cnt = {};
     cov.forEach(function (r) { cnt[r.status] = (cnt[r.status] || 0) + 1; });
 
-    const kpis = U.el("div", "grid kpis");
-    kpis.appendChild(U.kpi({ label: "规则总数", value: cov.length || 40, sub: "可执行规则（不含条款目录）" }));
-    kpis.appendChild(U.kpi({ label: "已命中", value: cnt.fired || 0, level: cnt.fired ? "red" : "", sub: "当前有到期/缺口" }));
-    kpis.appendChild(U.kpi({ label: "已判定无到期", value: cnt.clear || 0, level: "green", sub: "有数据、当前正常" }));
-    kpis.appendChild(U.kpi({ label: "缺数据无法判", value: cnt.blocked || 0, level: cnt.blocked ? "gray" : "", sub: "沉默不等于正常" }));
-    kpis.appendChild(U.kpi({ label: "不适用", value: cnt.na || 0, sub: "无该阶段人员" }));
+    const kpis = U.el("div", "grid kpis five");
+    kpis.appendChild(U.kpi({ label: "规则总数", value: cov.length || 40, sub: "可执行规则，不含条款目录" }));
+    kpis.appendChild(U.kpi({ label: "已命中", value: cnt.fired || 0, level: cnt.fired ? "red" : "", sub: "当前触发预警" }));
+    kpis.appendChild(U.kpi({ label: "已判定无到期", value: cnt.clear || 0, level: "green", sub: "有数据，当前无到期" }));
+    kpis.appendChild(U.kpi({ label: "缺数据无法判", value: cnt.blocked || 0, level: cnt.blocked ? "gray" : "", sub: "字段缺失，无法判定" }));
+    kpis.appendChild(U.kpi({ label: "不适用", value: cnt.na || 0, sub: "本阶段无人员" }));
     wrap.appendChild(kpis);
 
     const bar = U.el("div", "filters");
@@ -70,16 +70,15 @@
     rows.forEach(function (x) { cnt[x.status]++; });
 
     const kpis = U.el("div", "grid kpis");
-    kpis.appendChild(U.kpi({ label: "要求总数", value: reqs.length, sub: "生命周期 + 全局要求" }));
-    kpis.appendChild(U.kpi({ label: "已接规则", value: cnt.rule, level: "green", sub: "到期/缺口可自动判" }));
-    kpis.appendChild(U.kpi({ label: "手工核对", value: cnt.manual, level: "", sub: "课程完成等需训练记录" }));
-    kpis.appendChild(U.kpi({ label: "缺规则", value: cnt.gap, level: cnt.gap ? "red" : "green", sub: "必须补，不能沉默" }));
+    kpis.appendChild(U.kpi({ label: "要求总数", value: reqs.length, sub: "生命周期与全局要求" }));
+    kpis.appendChild(U.kpi({ label: "已接规则", value: cnt.rule, level: "green", sub: "可自动判定到期或缺口" }));
+    kpis.appendChild(U.kpi({ label: "手工核对", value: cnt.manual, level: "", sub: "需训练或检查记录确认" }));
+    kpis.appendChild(U.kpi({ label: "缺规则", value: cnt.gap, level: cnt.gap ? "red" : "green", sub: "无判定规则" }));
     wrap.appendChild(kpis);
 
     const card = U.el("section", "card");
     const hd = U.el("header");
     hd.appendChild(U.el("h3", null, "生命周期要求审计"));
-    hd.appendChild(U.el("span", "hint", "“已接规则”= 有可执行判定；“手工核对”= 明确由训练/检查记录人工确认；“缺规则”= 当前无人判，必须补"));
     card.appendChild(hd);
 
     const tbl = U.el("table", "tbl");
@@ -117,7 +116,7 @@
     const card = U.el("section", "card");
     const hd = U.el("header");
     hd.appendChild(U.el("h3", null, "规则覆盖"));
-    hd.appendChild(U.el("span", "hint", "“已命中”= 有人触发；“缺数据”= 规则存在但字段为空，需补表/补列"));
+    if (!cov.length) hd.appendChild(U.el("span", "hint", "当前数据不含规则覆盖结果，请重新导入整份工作簿。"));
     card.appendChild(hd);
 
     const f = U.el("div", "filters");
@@ -144,20 +143,17 @@
         if (F.q && ((r.id || "") + " " + (r.clause || "") + " " + (r.topic || "")).indexOf(F.q) < 0) return false;
         return true;
       });
-      c.textContent = "命中 " + rows.length + " / " + (cov.length || 0);
+      c.textContent = rows.length + " / " + (cov.length || 0);
       tb.innerHTML = rows.map(function (r) {
         const st = ST[r.status] || ST.na;
         return "<tr><td><b>" + U.esc(r.id) + "</b></td><td>" + U.clauseTag(r.clause) + "</td><td>" + U.esc(r.topic || "") + "</td>" +
           '<td><span class="tag ' + st.cls + '">' + st.t + "</span></td><td>" + (r.hits || 0) + "</td>" +
           "<td>" + U.esc(r.reason || r.needs || "—") + "</td></tr>";
       }).join("");
-      if (!rows.length) tb.innerHTML = '<tr><td colspan="6"><div class="empty">没有匹配的规则。</div></td></tr>';
+      if (!rows.length) tb.innerHTML = '<tr><td colspan="6"><div class="empty">无匹配规则。</div></td></tr>';
       if (U.adaptTables) U.adaptTables(card);
     }
     paint();
-    if (!cov.length) {
-      card.querySelector(".hint").textContent = "当前快照是旧版 DATA（没有 coverage），重拉一次或运行 tools/test 后再看。";
-    }
   }
 
   /* 字段字典：48 张表的字段、类型、必填；当前快照已接入的表给出真实填充率。
@@ -179,26 +175,25 @@
     if (!liveFields) Object.keys(live).forEach(function (k) { liveFields += (live[k].cols || []).length; });
 
     const kpis = U.el("div", "grid kpis");
-    kpis.appendChild(U.kpi({ label: "表总数", value: tables.length, sub: "来自 schema.js，导入器同源" }));
-    kpis.appendChild(U.kpi({ label: "字段总数", value: totalFields, sub: "含系统字段与表单字段" }));
-    kpis.appendChild(U.kpi({ label: "必填字段", value: requiredFields, level: requiredFields ? "" : "gray", sub: "导入时校验；事件表多数未设必填" }));
-    kpis.appendChild(U.kpi({ label: "当前快照接入", value: liveTables, level: liveTables ? "green" : "gray", sub: liveFields + " 列可算真实填充率" }));
+    kpis.appendChild(U.kpi({ label: "表总数", value: tables.length, sub: "数据表结构定义" }));
+    kpis.appendChild(U.kpi({ label: "字段总数", value: totalFields, sub: "含系统与表单字段" }));
+    kpis.appendChild(U.kpi({ label: "必填字段", value: requiredFields, level: requiredFields ? "" : "gray", sub: "导入时校验" }));
+    kpis.appendChild(U.kpi({ label: "当前接入", value: liveTables, level: liveTables ? "green" : "gray", sub: liveFields + " 列可计算填充率" }));
     wrap.appendChild(kpis);
 
     const card = U.el("section", "card");
     const hd = U.el("header");
     hd.appendChild(U.el("h3", null, "字段字典与填充率"));
-    hd.appendChild(U.el("span", "hint", "“未接入”= 当前快照没有这张表；填充率只统计非空单元格，0% 不等于字段不存在"));
     card.appendChild(hd);
 
     const f = U.el("div", "filters");
     const inp = U.el("input");
     inp.type = "search";
-    inp.placeholder = "搜表名 / 字段名 / 别名，例如：体检 / 资质 / 英语";
+    inp.placeholder = "表名、字段名或别名，如：体检、资质、英语";
     inp.style.minWidth = "280px";
     inp.oninput = function () { FQ.q = inp.value.trim(); paint(); };
     f.appendChild(inp);
-    const tip = U.el("span", "hint", "共 " + tables.length + " 张表 · " + totalFields + " 个字段");
+    const tip = U.el("span", "hint", tables.length + " 张表 · " + totalFields + " 个字段");
     f.appendChild(tip);
     card.appendChild(f);
 
@@ -222,23 +217,23 @@
           const hay = (t.name + " " + fd.name + " " + alias + " " + (t.required || []).join(" ")).toLowerCase();
           if (q && hay.indexOf(q) < 0) return;
           shown++;
-          let fill = "—", fillCls = "gray", liveTxt = "未接入", srcTxt = "补表后才有填充率";
+          let fill = "—", fillCls = "gray", liveTxt = "未接入", srcTxt = "导入后显示填充率";
           if (pr) {
             const body = pr.rows || 0;
             const pf = (pr.fields || []).filter(function (x) { return x.name === fd.name; })[0];
             liveTxt = body + " 行";
-            srcTxt = "来源：当前快照·全表";
+            srcTxt = "当前快照";
             if (body && pf) {
               const p = Math.round(pf.filled / body * 100);
               fill = p + "%（" + pf.filled + "/" + body + "）";
               fillCls = p >= 80 ? "green" : p >= 30 ? "amber" : "red";
             } else if (body) {
-              fill = "列未匹配";
+              fill = "字段未匹配";
             }
           } else if (raw) {
             const ci = cols.indexOf(fd.name);
             liveTxt = rows.length + " 行";
-            srcTxt = "来源：当前快照";
+            srcTxt = "当前快照";
             if (ci >= 0 && rows.length) {
               let n = 0;
               rows.forEach(function (r) {
@@ -249,7 +244,7 @@
               fill = p + "%（" + n + "/" + rows.length + "）";
               fillCls = p >= 80 ? "green" : p >= 30 ? "amber" : "red";
             } else {
-              fill = "列未匹配";
+              fill = "字段未匹配";
             }
           }
           const req = (t.required || []).indexOf(fd.name) >= 0;
@@ -262,8 +257,8 @@
             "<td class=\"mini gray\">" + U.esc(srcTxt) + "</td></tr>");
         });
       });
-      tip.textContent = "显示 " + shown + " / " + totalFields + " 个字段 · " + tables.length + " 张表";
-      if (!shown) tb.innerHTML = '<tr><td colspan="7" class="empty">没有匹配的字段</td></tr>';
+      tip.textContent = shown + " / " + totalFields + " 个字段 · " + tables.length + " 张表";
+      if (!shown) tb.innerHTML = '<tr><td colspan="7" class="empty">无匹配字段</td></tr>';
       if (U.adaptTables) U.adaptTables(card);
     }
     paint();
@@ -274,7 +269,7 @@
     const card = U.el("section", "card");
     const hd = U.el("header");
     hd.appendChild(U.el("h3", null, "事件可归属率"));
-    hd.appendChild(U.el("span", "hint", "姓名+工号连写、多姓名串、自由文本里的姓名都算命中；同名不硬挂"));
+    hd.appendChild(U.el("span", "hint", "员工号优先，其次姓名；同名不计入"));
     card.appendChild(hd);
     const box = U.el("div", "tblwrap");
     const tbl = U.el("table", "tbl");
@@ -286,20 +281,20 @@
       tb.insertAdjacentHTML("beforeend", "<tr><td><b>" + U.esc(j.table) + "</b></td><td>" + U.esc(j.column || "—") + "</td><td>" + j.rows + "</td><td>" + j.matched + "</td><td>" + (j.people || 0) + "</td>" +
         '<td><span class="tag ' + cls + '">' + rate + "%</span></td><td>" + (j.ambiguous || 0) + " / " + (j.unmatched || 0) + "</td><td class=\"mini gray\">" + U.esc((j.samples || []).join("；")) + "</td></tr>");
     });
-    if (!joins || !joins.length) tb.innerHTML = '<tr><td colspan="8"><div class="empty">当前快照没有 joins。需要新版 engine 重新计算（浏览器里重新拉一次全表即可）。</div></td></tr>';
+    if (!joins || !joins.length) tb.innerHTML = '<tr><td colspan="8"><div class="empty">当前数据无归属统计，请重新导入整份工作簿。</div></td></tr>';
     box.appendChild(tbl); card.appendChild(box);
     wrap.appendChild(card);
 
     const note = U.el("div", "note");
-    note.innerHTML = "判定口径：优先员工号，其次姓名；<b>同名</b>只计入“歧义”不挂人；整串文本会按分隔符切分并扫描，避免“张三丰”命中“张三”。";
+    note.innerHTML = "匹配口径：员工号优先，其次姓名；<b>同名</b>只计为歧义，不归属个人。";
     wrap.appendChild(note);
   }
 
   function credCard(wrap, people) {
     const card = U.el("section", "card");
     const hd = U.el("header");
-    hd.appendChild(U.el("h3", null, "资质覆盖率"));
-    hd.appendChild(U.el("span", "hint", "每一类有多少人有到期证据；0% 的那一行就是资质梳理表要补的列"));
+    hd.appendChild(U.el("h3", null, "资质覆盖"));
+    hd.appendChild(U.el("span", "hint", "按资质类别统计到期证据"));
     card.appendChild(hd);
     const box = U.el("div", "tblwrap");
     const tbl = U.el("table", "tbl");
@@ -319,7 +314,7 @@
       tb.insertAdjacentHTML("beforeend", "<tr><td><b>" + U.esc(x.label) + "</b></td><td>" + x.has + "</td><td>" + x.miss + "</td>" +
         '<td><span class="tag ' + cls + '">' + cov + "%</span></td><td class=\"mini gray\">" + U.esc(x.source) + "</td></tr>");
     });
-    if (!Object.keys(map).length) tb.innerHTML = '<tr><td colspan="5"><div class="empty">当前快照没有资质长表。</div></td></tr>';
+    if (!Object.keys(map).length) tb.innerHTML = '<tr><td colspan="5"><div class="empty">当前数据无资质记录。</div></td></tr>';
     box.appendChild(tbl); card.appendChild(box);
     wrap.appendChild(card);
   }

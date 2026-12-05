@@ -38,10 +38,10 @@
     }
     if (req.exp === "a2law") {
       const n = people.filter(function (p) { return p.a2law; }).length;
-      return { text: "A2 在册 " + n + " 人（按生效日算 24 个月）", cls: "navy" };
+      return { text: "A2 在册 " + n + " 人（按生效日计 24 个月）", cls: "navy" };
     }
     if (req.exp === "bmi") {
-      return { text: "健康表 BMI 仅参考，不作为体检结论", cls: "gray" };
+      return { text: "BMI 仅参考，不作体检结论", cls: "gray" };
     }
     if (req.item) {
       let met = 0, bad = 0, nul = 0;
@@ -52,7 +52,7 @@
       });
       return { text: "达标 " + met + " · 未达标 " + bad + " · 未填 " + nul, cls: bad ? "amber" : (nul ? "gray" : "green") };
     }
-    return { text: "知识项（无自动判定）", cls: "gray" };
+    return { text: "无自动判定", cls: "gray" };
   }
 
   function render(wrap, ctx) {
@@ -65,17 +65,16 @@
 
     const reqs = (CY ? CY.REQS : []);
     const kpis = U.el("div", "grid kpis");
-    kpis.appendChild(U.kpi({ label: "阶段", value: CY ? CY.STAGES.length : 0, sub: "学员 → 副驾驶 A1–E → 机长 Z–F → 教员" }));
-    kpis.appendChild(U.kpi({ label: "要求项", value: reqs.length, sub: "资质 / 经历 / 起落 / 课程 / 年龄" }));
-    kpis.appendChild(U.kpi({ label: "在册", value: people.length, sub: "按当前快照现算覆盖" }));
-    kpis.appendChild(U.kpi({ label: "资质数据", value: people.filter(function (p) { return p.cred && p.cred.length; }).length, sub: "有资质长表的人数" }));
+    kpis.appendChild(U.kpi({ label: "阶段", value: CY ? CY.STAGES.length : 0, sub: "学员、副驾驶、机长、教员" }));
+    kpis.appendChild(U.kpi({ label: "要求项", value: reqs.length, sub: "资质、经历、起落、课程与年龄" }));
+    kpis.appendChild(U.kpi({ label: "在册", value: people.length, sub: "当前快照人数" }));
+    kpis.appendChild(U.kpi({ label: "资质数据", value: people.filter(function (p) { return p.cred && p.cred.length; }).length, sub: "含资质记录的人数" }));
     wrap.appendChild(kpis);
 
     /* 流程图 */
     const flowCard = U.el("section", "card");
     const fh = U.el("header");
-    fh.appendChild(U.el("h3", null, "全生命周期流程"));
-    fh.appendChild(U.el("span", "hint", "点节点筛选该阶段要求 · 横向可滑动"));
+    fh.appendChild(U.el("h3", null, "阶段流程"));
     flowCard.appendChild(fh);
     const flow = U.el("div", "cycleflow");
     (CY ? CY.STAGES : []).forEach(function (s, i) {
@@ -117,7 +116,7 @@
     const card = U.el("section", "card");
     const hd = U.el("header");
     hd.appendChild(U.el("h3", null, "阶段要求表"));
-    hd.appendChild(U.el("span", "hint", "覆盖列按当前快照现算；缺数据就显示缺，不补零"));
+    hd.appendChild(U.el("span", "hint", "按当前数据计算"));
     card.appendChild(hd);
     const box = U.el("div", "tblwrap");
     const tbl = U.el("table", "tbl cycle-tbl");
@@ -128,7 +127,7 @@
     const ccard = U.el("section", "card");
     const ch = U.el("header");
     ch.appendChild(U.el("h3", null, "课程 / 检查节点"));
-    ch.appendChild(U.el("span", "hint", "这些节点在资质表里没有独立列时，先从学习/检查记录找证据，再人工核对"));
+    ch.appendChild(U.el("span", "hint", "以学习与检查记录为证据"));
     ccard.appendChild(ch);
     const cbox = U.el("div", "tblwrap");
     const ctbl = U.el("table", "tbl");
@@ -142,7 +141,7 @@
       const tcard = U.el("section", "card");
       const th = U.el("header");
       th.appendChild(U.el("h3", null, "A320 训练大纲索引"));
-      th.appendChild(U.el("span", "hint", "CSN-FLT-01-02 版本11-05 · 训练节点参考，不替代手册依据"));
+      th.appendChild(U.el("span", "hint", "CSN-FLT-01-02 版本 11-05"));
       tcard.appendChild(th);
       const tw = U.el("div", "tblwrap");
       const tt = U.el("table", "tbl");
@@ -160,7 +159,7 @@
     const rcard = U.el("section", "card");
     const rh = U.el("header");
     rh.appendChild(U.el("h3", null, "手册规则目录"));
-    rh.appendChild(U.el("span", "hint", "267 条来自手册，41 条已能自动判定"));
+    rh.appendChild(U.el("span", "hint", "267 条手册规则 · 41 条可自动判定"));
     rcard.appendChild(rh);
     let paintRules = null;
     if (!cat) {
@@ -171,7 +170,7 @@
       rbar.style.marginBottom = "10px";
       const rq = U.el("input");
       rq.type = "search";
-      rq.placeholder = "按条款号 / 主题 / 关键词筛";
+      rq.placeholder = "条款号 / 主题 / 关键词";
       rq.value = S.rq;
       const rk = U.el("select");
       rk.innerHTML = '<option value="all">全部章节</option>' + cat.sources.map(function (s) {
@@ -206,13 +205,13 @@
           const hay = (r[0] + " " + r[1] + " " + r[2] + " " + r[3]).toLowerCase();
           return hay.indexOf(S.rq.toLowerCase()) >= 0;
         });
-        rcnt.textContent = "共 " + ((cat.counts && cat.counts.total) || (cat.rows || []).length) +
-          " 条 · 其中 " + ((cat.counts && cat.counts.doubt) || 0) + " 条口径待确认";
+        rcnt.textContent = ((cat.counts && cat.counts.total) || (cat.rows || []).length) +
+          " 条 · " + ((cat.counts && cat.counts.doubt) || 0) + " 条口径待确认";
         tbody.innerHTML = rows.slice(0, S.rlim).map(function (r) {
           return '<tr><td class="c">' + esc(r[0]) + "</td><td>" + esc(r[1]) +
             (r[7] ? ' <span class="tag doubt">待确认</span>' : "") + "</td><td>" + esc(r[2]) +
             "</td><td>" + esc(r[3]) + "</td><td>" + esc(r[4]) + "</td><td>" + esc(r[5]) + "</td></tr>";
-        }).join("") || '<tr><td colspan="6"><div class="empty">没有匹配的规则</div></td></tr>';
+        }).join("") || '<tr><td colspan="6"><div class="empty">无匹配规则</div></td></tr>';
         more.hidden = rows.length <= S.rlim;
       }
       paintRules = paintRulesImpl;
@@ -255,7 +254,7 @@
           "<td class=\"mini\">" + esc(r.source) + "</td>" +
           '<td><span class="tag ' + cv.cls + '">' + esc(cv.text) + "</span></td>" +
           "</tr>";
-      }).join("") || '<tr><td colspan="7" class="dempty">没有匹配的要求项</td></tr>';
+      }).join("") || '<tr><td colspan="7" class="dempty">无匹配要求项</td></tr>';
       ctb.innerHTML = (CY ? CY.COURSES : []).map(function (c) {
         return "<tr><td>" + esc(stageLabel(c.stage)) + "</td><td><b>" + esc(c.label) + "</b></td><td>" + esc(c.when) + "</td><td class=\"mini\">" + esc(c.evidence) + "</td></tr>";
       }).join("");

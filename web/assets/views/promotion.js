@@ -18,7 +18,7 @@
       html: "员工号 <b>" + U.esc(p.id || "—") + "</b>　" + U.esc(p.unit || "未分组") + " 班组<br>" +
         "技术阶段 <b>" + U.esc(p.stageLabel || "—") + "</b>　" +
         (p.stageSince ? "本阶段自 <b>" + U.esc(p.stageSince) + "</b>" +
-          (p.pipe && p.pipe.used != null ? "（已 " + p.pipe.used + " 天）" : "") : "本阶段起始日未填")
+          (p.pipe && p.pipe.used != null ? "（已 " + p.pipe.used + " 天）" : "") : "阶段起始日缺失")
     });
     if (p.upg) {
       const u = p.upg;
@@ -29,7 +29,7 @@
           "总经历 <b>" + fmtH(u.totalH) + "</b>　总起落 <b>" + (u.totalLdg || "—") + "</b><br>" +
           (needH > 0 || needLdg > 0
             ? "还需补充 <b>" + [needH > 0 ? needH + " h" : "", needLdg > 0 ? needLdg + " 个" : ""].filter(Boolean).join(" / ") + "</b>"
-            : (u.needH || u.needLdg ? "经历/起落 <b>已满足</b>" : "目标值未填写")) +
+            : (u.needH || u.needLdg ? "经历/起落 <b>已满足</b>" : "目标值缺失")) +
           (u.remark ? "<br>备注：" + U.esc(u.remark) : "")
       });
     }
@@ -57,7 +57,7 @@
             '<span class="mini gray">' + U.esc(a.clause || "") + "</span><br><span class=\"mini\">" + U.esc(a.evidence || "") + "</span></div>";
         }).join("")
       }
-      : { h: "预警", text: "当前没有预警" });
+      : { h: "预警", text: "当前无预警" });
     if (root.SZChannel && root.SZChannel.rulesOf) secs.push({ h: "晋升规则", tone: "navy", html: root.SZChannel.rulesOf(p) });
     U.openDrawer({ title: p.name + " · " + (p.stageLabel || ""), sub: (p.unit || "") + " 班组 · " + (p.id || ""), sections: secs });
   }
@@ -88,7 +88,7 @@
       tr.onclick = function () { onRow(p); };
       tb.appendChild(tr);
     });
-    if (!rows.length) tb.innerHTML = '<tr><td colspan="' + cols.length + '"><div class="empty">暂无</div></td></tr>';
+    if (!rows.length) tb.innerHTML = '<tr><td colspan="' + cols.length + '"><div class="empty">无记录</div></td></tr>';
     tbl.appendChild(tb);
     box.appendChild(tbl);
     body.appendChild(box);
@@ -113,14 +113,14 @@
     const noSim = list.filter(function (p) { return !p.upg.sim && !p.upg.simDate; }).length;
 
     main.appendChild(kpiRow([
-      { label: "拟升级人员", value: list.length, sub: "台账里登记了拟升级信息的" },
-      { label: "升级 ≥ 2 次", value: hot, color: hot ? "red" : "", sub: hot ? "次数到顶，要重点跟" : "无" },
+      { label: "拟升级人员", value: list.length, sub: "台账已登记拟升级信息" },
+      { label: "升级 ≥ 2 次", value: hot, color: hot ? "red" : "", sub: hot ? "需重点跟踪" : "无" },
       { label: "还需补充经历", value: gap, color: gap ? "amber" : "", sub: "小时或起落未达目标" },
-      { label: "无模拟机记录", value: noSim, color: noSim ? "gray" : "", sub: "建议补模拟机检查" }
+      { label: "无模拟机记录", value: noSim, color: noSim ? "gray" : "", sub: "需补模拟机记录" }
     ]));
 
     tableCard(main, "拟升级人员监控",
-      "按升级次数、缺口排序 · 点行看这个人为什么卡住",
+      "按升级次数与经历缺口排序",
       [
         { t: "姓名", c: "kt-nm" }, { t: "班组", c: "kt-un" }, { t: "阶段", c: "kt-st" },
         { t: "总经历", c: "kt-n" }, { t: "总起落", c: "kt-n" }, { t: "升级次数", c: "kt-n" },
@@ -159,14 +159,14 @@
     const bad = list.filter(function (p) { return /未通过|不合格/.test(String(p.seat.checkResult || "")); }).length;
 
     main.appendChild(kpiRow([
-      { label: "左座人员", value: list.length, sub: "左座 250 h / 80 起落才可转 C 类机长" },
+      { label: "左座人员", value: list.length, sub: "转 C 类机长需 250 h / 80 起落" },
       { label: "小时已达标", value: okH, color: okH === list.length ? "green" : "", sub: "≥ 250 h" },
       { label: "起落已达标", value: okL, color: okL === list.length ? "green" : "", sub: "≥ 80 个" },
       { label: "检查未通过", value: bad, color: bad ? "red" : "", sub: bad ? "需补训再检查" : "无" }
     ]));
 
     tableCard(main, "左座人员监控",
-      "按左座开始时间排序 · 点行看检查与预警",
+      "按左座开始时间排序",
       [
         { t: "姓名", c: "kt-nm" }, { t: "班组", c: "kt-un" }, { t: "左座开始", c: "kt-dt" },
         { t: "小时", c: "kt-n" }, { t: "起落", c: "kt-n" }, { t: "检查", c: "kt-st" },

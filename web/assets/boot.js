@@ -251,53 +251,53 @@
   }
 
   function importPendingFile() {
-    showBooting("正在读取你选择的 Excel…", "文件只在这台电脑解析，不会上传");
+    showBooting("正在读取 Excel 文件…", "文件仅在本机解析，不上传");
     pendingDb(function (db) {
       let got;
       try {
         const tx = db.transaction("files", "readonly");
         got = tx.objectStore("files").get("pending");
       } catch (e) {
-        renderGuide("浏览器不允许读取暂存文件，请回到登录页重新选择。");
+        renderGuide("浏览器无法读取暂存文件，请返回登录页重新选择。");
         return;
       }
-      got.onerror = function () { renderGuide("读取暂存文件失败，请回到登录页重新选择。"); };
+      got.onerror = function () { renderGuide("读取暂存文件失败，请返回登录页重新选择。"); };
       got.onsuccess = function () {
         const f = got.result;
         if (!f) {
           try { db.close(); } catch (e) {}
-          renderGuide("没有拿到你选择的文件，请回到登录页重新选择 Excel。");
+          renderGuide("未获取到所选文件，请返回登录页重新选择。");
           return;
         }
         applyLocalFile(f, db);
       };
     }, function () {
-      renderGuide("这个浏览器不支持暂存文件，请回到登录页重新选择。");
+      renderGuide("当前浏览器不支持暂存文件，请返回登录页重新选择。");
     });
   }
 
   function applyLocalFile(f, db) {
-    showBooting("正在解析 " + f.name + " …", "校验表名与列名，算出阶段、缺口和预警");
+    showBooting("正在解析 " + f.name + "…", "校验表名与列名，计算阶段、缺口与预警");
     const missing = [];
     if (!root.SZXlsx) missing.push("xlsx.js");
     if (!root.SZIngest) missing.push("ingest.js");
     if (!root.SZEngine) missing.push("engine.js");
     if (missing.length) {
-      renderGuide("页面没加载到 " + missing.join("、") + "，先刷新一次再试。");
+      renderGuide("页面未加载到 " + missing.join("、") + "，请刷新后重试。");
       return;
     }
     root.SZXlsx.readSheets(f).then(function (sheets) {
       const res = root.SZIngest.run(sheets.list);
-      if (!res.ok) throw new Error("「" + REQUIRED + "」里没有解析出人员，确认表头在第一行、姓名列有值");
+      if (!res.ok) throw new Error("「" + REQUIRED + "」未解析出人员，请确认表头位于首行且姓名列有值");
       const data = root.SZEngine.computeEngine(res.tables);
       if (root.SZRaw) data.raw = root.SZRaw.pick(res.tables);
-      if (!data.people || !data.people.length) throw new Error("没有解析出人员");
+      if (!data.people || !data.people.length) throw new Error("未解析出人员");
       writeCache(data, { kind: "xlsx", local: true, name: f.name, at: minuteStamp() });
       try { localStorage.setItem(REPORT_KEY, JSON.stringify(root.SZIngest.report(res, { file: f.name }))); } catch (e) {}
       clearPending(db);
       location.replace("/"); // 去掉 ?entry=local，之后按普通页面打开
     }).catch(function (err) {
-      renderGuide("这份 Excel 没读成功：" + errText(err) + "。请回到登录页重新选择，或确认它是多维表格导出的整份工作簿。");
+      renderGuide("Excel 读取失败：" + errText(err) + "。请返回登录页重新选择，或确认文件为多维表格导出的整份工作簿。");
     });
   }
 
@@ -320,33 +320,31 @@
   }
 
   function showBooting(title, sub) {
-    const h = title || "正在从云端获取台账…";
-    const s = sub || "WPS 多维表格 · 云端快照";
-    document.title = h + " · 飞行员资质台账";
+    const h = title || "正在获取云端数据…";
+    const s = sub || "WPS 多维表格快照";
+    document.title = h + " · 飞行技术台账";
     document.body.innerHTML =
-      '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f4f7fa;' +
+      '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:32px 20px;background:#f4f7fa;' +
       'font:14px/1.7 \'PingFang SC\',\'Microsoft YaHei\',system-ui,sans-serif;color:#0f1f2e">' +
-      '<div style="text-align:center"><div style="font-size:12px;letter-spacing:.14em;color:#0b5cab;font-weight:700">' +
-      'PILOT QUAL · LEDGER</div><div style="font-size:20px;font-weight:800;margin:8px 0 4px">' + escapeHtml(h) + "</div>" +
+      '<div style="text-align:center"><div style="font-size:20px;font-weight:800;margin:0 0 6px">' + escapeHtml(h) + "</div>" +
       '<div style="color:#5b6f82;font-size:13px">' + escapeHtml(s) + "</div></div></div>";
   }
 
   /** 线上取不到数据时的兜底：说明原因 + 回登录页，不再出现 Excel 导入界面 */
   function renderAuthFallback(warn) {
     const msg = String(warn || "").trim() ||
-      "云端台账还没有取到：可能还没推送过数据，或者这次登录没有生效。回到登录页重新选择进入方式即可。";
-    document.title = "没有取到台账 · 飞行员资质台账";
+      "未获取到云端数据：可能尚未推送，或本次登录未生效。请返回登录页重新选择进入方式。";
+    document.title = "未获取到数据 · 飞行技术台账";
     document.body.innerHTML =
       '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:32px 20px;' +
       'background:radial-gradient(1200px 600px at 20% -10%,#e8f2fb,transparent),#f4f7fa;' +
       'font:14px/1.7 \'PingFang SC\',\'Microsoft YaHei\',system-ui,sans-serif;color:#0f1f2e">' +
       '<div style="width:100%;max-width:480px;background:#fff;border:1px solid #e5ebf2;border-radius:18px;' +
       'box-shadow:0 30px 70px -50px rgba(9,26,42,.55);padding:30px 32px 26px;text-align:center">' +
-      '<div style="font-size:12px;letter-spacing:.14em;color:#0b5cab;font-weight:700">PILOT QUAL · LEDGER</div>' +
-      '<div style="font-size:22px;font-weight:800;margin:8px 0 6px">没有取到台账</div>' +
+      '<div style="font-size:22px;font-weight:800;margin:0 0 8px">未获取到数据</div>' +
       '<div style="color:#5b6f82;font-size:13px;line-height:1.8">' + escapeHtml(msg) + "</div>" +
       '<a href="/?logout=1" style="display:inline-block;margin-top:22px;background:#0b5cab;color:#fff;' +
-      'text-decoration:none;font-weight:600;font-size:14px;padding:10px 22px;border-radius:9px">回到登录页</a>' +
+      'text-decoration:none;font-weight:600;font-size:14px;padding:10px 22px;border-radius:9px">返回登录页</a>' +
       "</div></div>";
   }
 

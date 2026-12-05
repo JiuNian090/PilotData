@@ -100,7 +100,7 @@ export default {
         return redirectWithCookie("/?entry=cloud", COOKIE, token);
       }
       await sleep(400); // 让暴力尝试慢下来（真正的限流交给 Cloudflare 侧）
-      return loginPage("密码不对。注意区分大小写，也不要带多余空格。", 401);
+      return loginPage("密码错误，请检查大小写与空格。", 401);
     }
 
     // 图标与 manifest 免密（PWA 安装器不带 cookie），且不写任何 cookie。
@@ -420,25 +420,25 @@ function loginPage(message, status) {
   ${message ? '<div class="err">' + escapeHtml(message) + "</div>" : ""}
 
   <div class="way">
-    <div class="way-h"><span class="dotc cloud"></span>密码进入 <span class="tag2 cloud">云端</span></div>
-    <div class="way-d">读取最新的云端台账（WPS 多维表格自动同步），适合日常工作。</div>
+    <div class="way-h"><span class="dotc cloud"></span>密码登录 <span class="tag2 cloud">云端</span></div>
+    <div class="way-d">读取 WPS 多维表格的云端快照。</div>
     <form method="post" action="/__gate">
       <input id="pw" name="password" type="password" autocomplete="current-password" autofocus required placeholder="访问密码">
-      <button type="submit">进入云端台账</button>
+      <button type="submit">登录云端</button>
     </form>
   </div>
 
   <div class="or"><span>或</span></div>
 
   <div class="way">
-    <div class="way-h"><span class="dotc local"></span>选择 Excel 进入 <span class="tag2 local">本地</span></div>
-    <div class="way-d">用本机的整份工作簿查看，文件不会上传；此方式看不到云端数据。</div>
-    <div class="lo-drop" id="loDrop">点击选择 Excel 工作簿（.xlsx）</div>
+    <div class="way-h"><span class="dotc local"></span>本地 Excel <span class="tag2 local">本地</span></div>
+    <div class="way-d">在本机解析整份工作簿，不上传；不读取云端数据。</div>
+    <div class="lo-drop" id="loDrop">选择 Excel 工作簿（.xlsx）</div>
     <div class="lo-state" id="loState"></div>
     <input type="file" id="loFile" accept=".xlsx" style="display:none">
   </div>
 
-  <p class="foot">密码进入后 <b>7 天</b>内免输（按最近一次打开滚动续期）。本地 Excel 模式只在本机解析，云端接口仍需密码。</p>
+  <p class="foot">登录后 <b>7 天</b>内免密（按最近打开时间续期）。本地模式仅在本机解析，云端接口仍需密码。</p>
 
   <script>
   (function () {
@@ -447,13 +447,13 @@ function loginPage(message, status) {
     var state = document.getElementById("loState");
     function say(t) { state.textContent = t || ""; }
     function go(f) {
-      if (!/\.xlsx$/i.test(f.name)) { say("请选择 .xlsx 工作簿（多维表格导出的整份文件）"); return; }
-      if (f.size > 60 * 1024 * 1024) { say("文件太大了（超过 60MB），请先确认导出的是整份工作簿"); return; }
-      say("正在暂存 " + f.name + " …");
+      if (!/\.xlsx$/i.test(f.name)) { say("请选择 .xlsx 工作簿（多维表格导出的整份工作簿）"); return; }
+      if (f.size > 60 * 1024 * 1024) { say("文件超过 60MB，请确认导出的是整份工作簿"); return; }
+      say("正在暂存 " + f.name + "…");
       var req;
-      try { req = indexedDB.open("szx-pending", 1); } catch (e) { say("这个浏览器不支持暂存文件，请用 Chrome / Edge"); return; }
+      try { req = indexedDB.open("szx-pending", 1); } catch (e) { say("当前浏览器不支持暂存，请使用 Chrome 或 Edge"); return; }
       req.onupgradeneeded = function () { req.result.createObjectStore("files"); };
-      req.onerror = function () { say("浏览器不允许暂存文件，请换用 Chrome / Edge"); };
+      req.onerror = function () { say("浏览器无法暂存文件，请使用 Chrome 或 Edge"); };
       req.onsuccess = function () {
         var db = req.result;
         var tx = db.transaction("files", "readwrite");
@@ -471,7 +471,7 @@ function loginPage(message, status) {
             say("进入失败，请检查网络后重试");
           });
         };
-        tx.onerror = function () { say("暂存失败，请重试或换一个浏览器"); };
+        tx.onerror = function () { say("暂存失败，请重试或更换浏览器"); };
       };
     }
     drop.onclick = function () { input.click(); };

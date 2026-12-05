@@ -103,7 +103,7 @@
       html += '<div class="au-now end"><b>现在 ' + nowText + '</b><span>今日时限已过；如有调整按当日流程处理。</span></div>';
     }
     html += '<div class="foot">' + (live
-      ? "绿点为按当前时间推定已完成，不代表实际完成；系统不记录、不跟踪实际状态。"
+      ? "绿点为按当前时间推定，不代表实际完成；系统不记录、不跟踪实际状态。"
       : "任务表日期与当前审班日不一致，仅展示制度时限。") + "</div>";
     return html;
   }
@@ -292,11 +292,11 @@
     const red = effCount(A, scope, "red"), amb = effCount(A, scope, "amber"), yel = effCount(A, scope, "yellow");
     const ppl = stars(A, scope).length, gap = gapCount(A, scope), ack = ackCount(A, scope);
     return '<div class="au-kpis">' +
-      '<div class="au-kpi red" data-kpi="red"><div class="lb">红线提示</div><div class="vv">' + red + '</div><div class="sb">需要调整机组或增派人员</div></div>' +
-      '<div class="au-kpi amber" data-kpi="amber"><div class="lb">需核对 / 需补人</div><div class="vv">' + amb + '</div><div class="sb">' + gap + " 班当前仅 2 人" + (ack ? " · 已阅 " + ack + " 班" : "") + "</div></div>" +
-      '<div class="au-kpi info" data-kpi="star"><div class="lb">在班重点人员</div><div class="vv">' + ppl + '</div><div class="sb">仅列' + (scope === "unit" ? "本分部" : "全基地") + "命中人员</div></div>" +
+      '<div class="au-kpi red" data-kpi="red"><div class="lb">红线提示</div><div class="vv">' + red + '</div><div class="sb">需调整机组或增派人员</div></div>' +
+      '<div class="au-kpi amber" data-kpi="amber"><div class="lb">需核对 / 需补人</div><div class="vv">' + amb + '</div><div class="sb">' + gap + " 班仅 2 人" + (ack ? " · 已阅 " + ack + " 班" : "") + "</div></div>" +
+      '<div class="au-kpi info" data-kpi="star"><div class="lb">在班重点人员</div><div class="vv">' + ppl + '</div><div class="sb">' + (scope === "unit" ? "本分部" : "全基地") + "命中人员</div></div>" +
       "</div>" +
-      '<div class="au-note"><b>信息提示，不作为运行依据。</b>本页只提供审班参考，不执行审批、不放行、不替代天健/南航智飞；实际运行以公司手册、值班领导决定为准。<br><span class="acknote">联网登录时“已阅”会同步给所有登录者，其他电脑刷新后也不会再看到该班组的需核对提示；本地 Excel 模式仅本机。不代表审批或放行。</span></div>';
+      '<div class="au-note"><b>信息提示，不作为运行依据。</b>本页不执行审批或放行，不替代天健/南航智飞；运行决策以公司手册与值班领导决定为准。<br><span class="acknote">联网登录时，“已阅”状态对所有登录者可见；本地模式仅在本机。</span></div>';
   }
 
   function banner(A, scope) {
@@ -306,13 +306,13 @@
     let sub;
     if (base) {
       sub = red
-        ? "均为 55 岁以上机长未搭配 B 类以上副驾。建议在 18:40 前调整，或增派 B 类以上副驾转三人制。"
+        ? "55 岁以上机长未搭配 B 类以上副驾驶。建议在 18:40 前调整，或增派 B 类以上副驾驶转三人制。"
         : (amb + " 班需核对，" + ppl + " 名重点人员。" + (ack ? "已阅 " + ack + " 班。" : ""));
     } else {
       const br = effCount(A, "base", "red");
       sub = (red ? "请优先处理红线；" : "") + amb + " 班需核对，" + ppl + " 名重点人员。" + (ack ? "已阅 " + ack + " 班。" : "") +
         (br ? "全基地另有 <b>" + br + "</b> 条红线，均未匹配到五分部机组；" : "全基地红线均未匹配到五分部机组；") +
-        '<button type="button" class="link" data-goto-scope="base">查看全基地 →</button>';
+        '<button type="button" class="link" data-goto-scope="base">查看全基地</button>';
     }
     return '<div class="au-banner ' + tone + '">' +
       '<span class="seal">' + (red ? "!" : "✓") + '</span>' +
@@ -324,7 +324,7 @@
 
   function peopleHtml(A, scope) {
     const list = stars(A, scope);
-    if (!list.length) return '<div class="au-empty" style="padding:18px">当前视角没有重点人员</div>';
+    if (!list.length) return '<div class="au-empty" style="padding:18px">当前视角无重点人员</div>';
     return '<div class="au-people">' + list.map((p) => {
       const cls = p.zk && p.zk.level === "重点关注" ? "p1" : "p2";
       const d = catOf(p), f = p.flight || {};
@@ -342,9 +342,9 @@
     list.forEach((p) => { const k = catOf(p).key; cnt[k] = (cnt[k] || 0) + 1; });
     return '<div class="au-catlegend"><span class="ttl">' + (scope === "unit" ? "本分部关注类别" : "基地关注类别") + '</span>' + CAT_ORDER.map((k) => {
       const d = CATS[k], n = cnt[k] || 0;
-      return '<span class="ci c-' + k + (n ? "" : " zero") + (cat === k ? " on" : "") + '" data-cat="' + k + '" title="点击筛选：' + d.label + (k === "sanxin" ? "（新机长 / 新高阶机长 / 新改装）" : k === "sanguan" ? "（关注 / 关爱 / 关心）" : "") + '"><i></i>' + d.label + "<b>" + n + "</b></span>";
+      return '<span class="ci c-' + k + (n ? "" : " zero") + (cat === k ? " on" : "") + '" data-cat="' + k + '" title="筛选：' + d.label + (k === "sanxin" ? "（新机长 / 新高阶机长 / 新改装）" : k === "sanguan" ? "（关注 / 关爱 / 关心）" : "") + '"><i></i>' + d.label + "<b>" + n + "</b></span>";
     }).join("") +
-      '<span class="note">三新类含新机长、新高阶机长、新改装；三关类含关注、关爱、关心。同一人多重身份时按更具体类别着色，标签注明子类。</span></div>';
+      '<span class="note">三新：新机长、新高阶机长、新改装；三关：关注、关爱、关心。多重身份按更具体类别着色。</span></div>';
   }
 
   function railHtml(A, scope) {
@@ -352,17 +352,17 @@
     const unitN = unitFlights(A).length, unitCrew = unitCrewCount(A);
     const matched = st.matched || 0, allCrew = st.uniqueCrew || 0;
     return '<aside class="au-rail">' +
-      '<section class="au-card"><header><h4>审班时限参考</h4><span class="hint">按时间推定</span></header><div class="body"><div class="au-time" id="auTimeBody">' +
+      '<section class="au-card"><header><h4>审班时限参考</h4><span class="hint">参考</span></header><div class="body"><div class="au-time" id="auTimeBody">' +
       timeBody(A) + "</div></div></section>" +
       '<section class="au-card"><header><h4>' + (scope === "unit" ? "五分部重点人员" : "今日重点人员") + '</h4><span class="hint">' + stars(A, scope).length + " 人</span></header><div class=\"body\">" + peopleHtml(A, scope) + "</div></section>" +
-      '<section class="au-card"><header><h4>数据体检</h4><span class="hint">已校验</span></header><div class="body"><div class="au-health">' +
+      '<section class="au-card"><header><h4>数据体检</h4><span class="hint">任务表校验</span></header><div class="body"><div class="au-health">' +
       '<div class="row"><span>任务表日期</span><b>' + U.esc(A.date || "—") + "</b></div>" +
       '<div class="row"><span>全基地 / 五分部</span><b>' + (st.flights || 0) + " 班 / " + unitN + " 班</b></div>" +
       '<div class="row"><span>全基地 / 五分部机组</span><b>' + allCrew + " / " + unitCrew + " 人</b></div>" +
       '<div class="row"><span>台账命中</span><b>' + matched + " / " + allCrew + "</b></div>" +
       '<div class="row"><span>未建档</span><b>' + (st.unmatched || 0) + "</b></div>" +
       '<div class="row"><span>180 天名单</span><b>' + ((A.sheet2 || []).length) + " 人</b></div>" +
-      '<div class="note">五分部按姓名 + 员工号匹配台账；未建档人员只跑排班表通用规则，关注级别与三新不判断。审班数据独立存储，不参与台账预警。</div>' +
+      '<div class="note">五分部按姓名与员工号匹配台账；未建档人员仅适用排班表通用规则，不判断关注级别与三新。审班数据独立存储，不参与台账预警。</div>' +
       "</div></div></section></aside>";
   }
 
@@ -388,15 +388,15 @@
       '<div class="au-pair"><div class="au-pairbox"><div class="au-pick">' +
       '<select id="auA"></select><button class="sw" id="auSwap" title="交换">⇄</button><select id="auB"></select></div>' +
       '<div id="auVerdict"></div>' +
-      '<div class="au-pairnote"><b>提示口径：</b>只列五档——未触发提示 / 可以同飞，建议三人制 / 可以同飞，建议核对 / 存在搭组风险 / 数据不足。不使用加权评分，每条结论都能回到规则与条款原文。</div>' +
-      '</div><div class="au-pairside"><div class="au-card"><header><h4>快速选择</h4><span class="hint">从今日航班中选</span></header><div class="body"><div class="au-quick" id="auQuick"></div></div></div>' +
-      '<div class="au-card"><header><h4>查看说明</h4></header><div class="body"><div class="au-pairnote">这里只做两人组合的提示，不给出“批准/不批准”。实际搭组仍需按当天气象、运行要求与值班领导决定执行。</div></div></div></div></div>';
+      '<div class="au-pairnote"><b>提示分档：</b>未触发提示、可以同飞（建议三人制）、可以同飞（建议核对）、存在搭组风险、数据不足。每条结论均可追溯至规则与条款原文。</div>' +
+      '</div><div class="au-pairside"><div class="au-card"><header><h4>快速选择</h4><span class="hint">今日航班</span></header><div class="body"><div class="au-quick" id="auQuick"></div></div></div>' +
+      '<div class="au-card"><header><h4>查看说明</h4></header><div class="body"><div class="au-pairnote">此处仅提示两人组合，不作批准或不批准结论。实际搭组按当天气象、运行要求与值班领导决定执行。</div></div></div></div></div>';
   }
 
   function kbHtml(A, scope) {
     return band(A, scope, { flights: viewFlights(A, scope).length, crew: scope === "unit" ? unitCrewCount(A) : crewCount(A, "base"), stars: stars(A, scope).length }) +
       '<div class="au-tabs"><button data-tab="today">今日提示</button><button data-tab="pair">搭组核查</button><button class="on" data-tab="kb">规则与依据</button></div>' +
-      '<div class="au-kb"><div class="au-kbsearch"><input type="search" id="auKbQ" placeholder="按规则号 / 条款 / 关键词筛"><span class="cnt" id="auKbCnt"></span></div>' +
+      '<div class="au-kb"><div class="au-kbsearch"><input type="search" id="auKbQ" placeholder="规则号、条款或关键词"><span class="cnt" id="auKbCnt"></span></div>' +
       '<div id="auKbTable"></div><div class="au-sections" id="auSections"></div></div>';
   }
 
@@ -407,11 +407,11 @@
     host.innerHTML = "";
     if (!A) {
       const box = U.el("div", "au-blank");
-      const waitText = "正在检查云端共享的审班表…";
-      const emptyText = "请到“数据与规则”页的“审班数据源”导入深圳基地 320/330 飞行任务表（.xlsx）。文件只在本机解析，可同步到云端供所有登录者查看；导入后只影响审班提示，不改人员台账、预警和晋升数据。";
-      box.innerHTML = '<div class="k">AUDIT BRIEFING · READ ONLY</div><h3>还没有导入审班任务表</h3>' +
+      const waitText = "正在检查云端审班表…";
+      const emptyText = "请先在「数据源」页的「审班数据源」导入深圳基地 320/330 飞行任务表（.xlsx）。文件仅在本机解析，可同步至云端；不影响人员台账、预警与晋升数据。";
+      box.innerHTML = '<h3>尚未导入审班任务表</h3>' +
         '<p>' + waitText + '</p>' +
-        '<div class="acts"><button class="btn primary" id="auGoData">去导入审班数据</button><button class="btn" id="auGoHome">回到预警概览</button></div>';
+        '<div class="acts"><button class="btn primary" id="auGoData">导入审班数据</button><button class="btn" id="auGoHome">返回运行总览</button></div>';
       host.appendChild(box);
       const gd = box.querySelector("#auGoData"); if (gd) gd.onclick = () => { location.hash = "#/data"; };
       const gh = box.querySelector("#auGoHome"); if (gh) gh.onclick = () => { location.hash = "#/overview"; };
@@ -630,12 +630,12 @@
       const block = (cls, title, hint, rows) => rows.length
         ? '<div class="au-group ' + cls + '"><span class="gt">' + title + '</span><span class="gc">' + rows.length + ' 班</span><span class="gh">' + hint + '</span></div>' + rows.map((x) => stripHtml(x, scope, A)).join("")
         : "";
-      host.innerHTML = block("own", "本分部重点人员执飞", "本分部关注人员在机组中", own) +
-        block("other", "其他分部重点人员搭组", "本分部机组与其同飞，关注搭组", other) ||
-        '<div class="au-empty">没有匹配的航班</div>';
+      host.innerHTML = block("own", "本分部重点人员执飞", "本分部重点人员在机组中", own) +
+        block("other", "其他分部重点人员搭组", "与本分部机组同飞", other) ||
+        '<div class="au-empty">无匹配航班</div>';
       return;
     }
-    host.innerHTML = arr.map((x) => stripHtml(x, scope, A)).join("") || '<div class="au-empty">没有匹配的航班</div>';
+    host.innerHTML = arr.map((x) => stripHtml(x, scope, A)).join("") || '<div class="au-empty">无匹配航班</div>';
   }
 
   function clauseFor(f) {
@@ -712,7 +712,7 @@
     const quick = page.querySelector("#auQuick");
     if (quick) {
       const gaps = viewFlights(A, scope).filter((f) => f.level === "red" || (f.level === "amber" && f.crew.length < 3)).slice(0, 4);
-      quick.innerHTML = gaps.map((f) => '<button type="button" data-qa="' + U.esc(f.crew[0].id || f.crew[0].name) + '" data-qb="' + U.esc((f.crew[1] || f.crew[0]).id || (f.crew[1] || f.crew[0]).name) + '">' + U.esc(f.fno) + " · " + f.crew.map((c) => c.name).join(" / ") + "</button>").join("") || '<div class="au-pairnote">今天没有需要补人的航班。</div>';
+      quick.innerHTML = gaps.map((f) => '<button type="button" data-qa="' + U.esc(f.crew[0].id || f.crew[0].name) + '" data-qb="' + U.esc((f.crew[1] || f.crew[0]).id || (f.crew[1] || f.crew[0]).name) + '">' + U.esc(f.fno) + " · " + f.crew.map((c) => c.name).join(" / ") + "</button>").join("") || '<div class="au-pairnote">今日无缺员航班。</div>';
       quick.querySelectorAll("[data-qa]").forEach((btn) => {
         btn.onclick = function () { sa.value = btn.getAttribute("data-qa"); sb.value = btn.getAttribute("data-qb"); draw(); };
       });
@@ -903,7 +903,7 @@
           '<div class="st"><span>五分部</span><b>' + unitStats() + "</b></div>" +
           '<div class="st"><span>重点人员（全基地）</span><b>' + (st.stars || 0) + " 人</b></div>" +
           '<div class="st"><span>未建档</span><b>' + (st.unmatched || 0) + " 人</b></div></div>" : "") +
-        '<div class="note">本机导入不会自动上传；只有点“上传云端”才会让所有密码登录者看到。清除本地只影响这台电脑；清除云端会让全员刷新后看不到，但本机这份仍保留为未同步。人员台账、预警和晋升不受影响。</div>';
+        '<div class="note">本机导入仅保存在本机；上传云端后所有登录者可查看。清除本地仅影响本机；清除云端不影响本机数据。</div>';
       const file = box.querySelector('input[type="file"]');
       file.onchange = function () { if (file.files && file.files[0]) doImport(file.files[0]); };
       const imp = box.querySelector('[data-a="import"]');
@@ -917,15 +917,15 @@
         const hasStar = crew.some(function (c) { return c.star; });
         const hasZk = crew.some(function (c) { return c.zk; });
         if (hasStar && !hasZk) {
-          if (opts.toast) opts.toast("本机这份数据缺少关注类别，不能覆盖云端。请先刷新页面让它从云端同步，或重新导入最新任务表。", true);
+          if (opts.toast) opts.toast("本机数据缺少关注类别，无法覆盖云端。请刷新页面从云端同步，或重新导入最新任务表。", true);
           return;
         }
         const isShared = !!A.sharedAt;
         U.ask({
           title: isShared ? "重新上传云端？" : "上传到云端？",
           desc: isShared
-            ? "将用本机这份审班表覆盖云端当前版本，所有密码登录者刷新后看到新表。"
-            : "上传后所有密码登录者刷新即可看到；本机导入不会自动上传。",
+            ? "将用本机审班表覆盖云端当前版本，所有登录者刷新后看到新表。"
+            : "上传后所有登录者刷新可见；本机导入不会自动上传。",
           options: [{ label: isShared ? "覆盖云端" : "上传云端", value: "ok" }]
         }).then(function (v) {
           if (v !== "ok") return;
@@ -944,7 +944,7 @@
       if (clearLocal) clearLocal.onclick = function () {
         U.ask({
           title: "清除本机审班数据？",
-          desc: "只清除这台电脑保存的审班表，云端共享不受影响；刷新页面后会重新从云端读取。人员台账、预警和晋升数据不受影响。",
+          desc: "仅清除本机保存的审班表，云端共享不受影响；刷新页面后会重新从云端读取。人员台账、预警与晋升数据不受影响。",
           options: [{ label: "清除本机", value: "ok", kind: "danger" }]
         }).then(function (v) {
           if (v !== "ok") return;
@@ -958,7 +958,7 @@
       if (clearCloud) clearCloud.onclick = function () {
         U.ask({
           title: "清除云端审班表？",
-          desc: "清除后所有密码登录者刷新都看不到云端审班表；本机这份会保留，但标记为“未同步”，可再次上传。人员台账、预警和晋升数据不受影响。",
+          desc: "清除后所有登录者刷新均无法看到云端审班表；本机数据保留，标记为“未同步”，可再次上传。人员台账、预警与晋升数据不受影响。",
           options: [{ label: "清除云端", value: "ok", kind: "danger" }]
         }).then(function (v) {
           if (v !== "ok") return;
@@ -983,7 +983,7 @@
         clearAcks();
         S.save(d);
         paint();
-        if (opts.toast) opts.toast("已导入本机：" + (d.date || file.name) + " · " + d.stats.flights + " 班；需要全员可见请点“上传云端”");
+        if (opts.toast) opts.toast("已导入本机：" + (d.date || file.name) + " · " + d.stats.flights + " 班；如需全员可见，请上传云端");
         if (opts.onChange) opts.onChange(d);
       } catch (e) {
         if (opts.toast) opts.toast("审班表处理失败：" + (e && e.message ? e.message : e), true);

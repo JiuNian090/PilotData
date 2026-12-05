@@ -14,13 +14,13 @@
     const q = S.q.trim();
     const ch = S.ch;
     if (!q) {
-      box.innerHTML = '<div class="empty">输入关键词检索全文，或点上方章节直接定位。训练大纲共 ' +
-        (KB.pages || []).length + ' 页。</div>';
-      count.textContent = "共 " + (KB.chapters || []).length + " 章";
+      box.innerHTML = '<div class="empty">训练大纲共 ' +
+        (KB.pages || []).length + ' 页。输入关键词或选择章节检索。</div>';
+      count.textContent = (KB.chapters || []).length + " 章";
       return;
     }
     const rows = TU.search(q, { ch: ch, limit: 60 });
-    count.textContent = "命中 " + rows.length + " 页";
+    count.textContent = rows.length + " 页";
     box.innerHTML = rows.length ? rows.map(function (r) {
       const t = pageText(r);
       const first = q.toLowerCase().split(/\s+/)[0] || "";
@@ -32,7 +32,7 @@
         '<div class="trc"><b>' + esc(r.chTitle || "未分章") + '</b>' +
         '<div class="mini gray">' + esc(cut) + '</div></div>' +
         '<div class="trgo">查看</div></div>';
-    }).join("") : '<div class="empty">没有匹配页，换个关键词或清除章节。</div>';
+    }).join("") : '<div class="empty">无匹配页。</div>';
   }
 
   function render(wrap, ctx) {
@@ -48,18 +48,18 @@
     const ht = U.el("div");
     ht.appendChild(U.el("h2", null, "A320 训练大纲"));
     ht.appendChild(U.el("p", "sub", "CSN-FLT-01-02 版本 " + (KB.meta.version || "") +
-      " · " + KB.pages.length + " 页 · 只读检索，按页引用；训练大纲用于训练要求，不替代手册条款。"));
+      " · " + KB.pages.length + " 页 · 全文检索"));
     head.appendChild(ht);
     wrap.appendChild(head);
 
     const kp = U.el("div", "kpis");
-    kp.appendChild(U.kpi({ label: "页数", value: KB.pages.length, sub: "按 PDF 页切分" }));
+    kp.appendChild(U.kpi({ label: "页数", value: KB.pages.length, sub: "按 PDF 页码" }));
     kp.appendChild(U.kpi({ label: "章节", value: (KB.chapters || []).length, sub: "按训练提纲分章" }));
-    kp.appendChild(U.kpi({ label: "规则引用", value: (TU.list() || []).length, sub: "已写入规则的训练参考" }));
+    kp.appendChild(U.kpi({ label: "规则引用", value: (TU.list() || []).length, sub: "规则引用的训练页" }));
     wrap.appendChild(kp);
 
     /* 章节索引 */
-    const cc = U.card({ title: "章节索引", hint: "点章节查看起始页，再向下检索该章" });
+    const cc = U.card({ title: "章节索引", hint: "选择章节筛选" });
     const grid = U.el("div", "dirgrid");
     (KB.chapters || []).forEach(function (c) {
       const b = U.el("button", "dircard tchap" + (String(S.ch) === String(c.n) ? " on" : ""));
@@ -89,7 +89,7 @@
     const bar = U.el("div", "filters");
     const inp = U.el("input");
     inp.type = "search";
-    inp.placeholder = "搜训练要求：危险品 / 复训 / 应急 / 熟练检查 / 2700";
+    inp.placeholder = "危险品、复训、应急、熟练检查、2700";
     inp.value = S.q;
     const sel = U.el("select");
     sel.innerHTML = '<option value="">全部章节</option>' + (KB.chapters || []).map(function (c) {
@@ -102,7 +102,7 @@
 
     const box = U.el("div", "trlist");
     sc.appendChild(box);
-    sc.appendChild(U.el("div", "mini gray", "提示：引用时写“训练大纲 第 N 页”，不要改写成手册条款；手册依据仍以手册页为准。"));
+    sc.appendChild(U.el("div", "mini gray", "引用格式：训练大纲 第 N 页；手册依据以手册为准。"));
     wrap.appendChild(sc);
 
     function refresh() {

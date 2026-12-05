@@ -94,8 +94,8 @@
       const c = U.el("div", "card");
       const b = U.el("div", "body");
       b.innerHTML = focusOnly
-        ? '<div class="empty">还没有重点人员记录。<br>数据随整份工作簿一起导入，请先在「数据与规则 → 数据源与刷新」重新导入。</div>'
-        : '<div class="empty">队伍事务的数据随整份工作簿一起导入。<br>当前数据里没有整改帮扶或工作任务记录，请先在「数据与规则 → 数据源与刷新」重新导入。</div>';
+        ? '<div class="empty">当前数据无重点人员记录。<br>请先导入整份台账工作簿。</div>'
+        : '<div class="empty">当前数据无整改帮扶或工作任务记录。<br>请先导入整份台账工作簿。</div>';
       c.appendChild(b);
       main.appendChild(c);
       return;
@@ -103,8 +103,8 @@
     const tip = U.el("div", "note");
     tip.style.cssText = "margin:0 0 12px;padding:9px 12px;background:var(--navy-50);border:1px solid var(--navy-100);border-radius:9px;color:var(--ink2)";
     tip.innerHTML = focusOnly
-      ? '本页只保留重点人员关注：关注级别、关注类别与来源标记。检查计划、谈心谈话等记录已合并到 <a href="#/events">事件追踪</a>，避免重复。'
-      : '检查计划、谈心谈话、学习记录、事件复盘已合并到 <a href="#/events">事件追踪</a>。重点人员关注已移到 <a href="#/focus">人员 → 重点人员关注</a>，本页只保留整改帮扶与工作任务。';
+      ? '检查与谈心记录见 <a href="#/events">事件记录</a>。'
+      : '检查、谈心与学习记录见 <a href="#/events">事件记录</a>。';
     main.appendChild(tip);
     if (focusOnly) {
       S.tab = FOCUS[0];
@@ -155,7 +155,7 @@
       const bar = U.el("div", "filters");
       const q = U.el("input");
       q.type = "search";
-      q.placeholder = "在本表内搜索姓名 / 关键词";
+      q.placeholder = "搜索姓名或关键词";
       q.value = S.q;
       q.oninput = function () { S.q = q.value.trim(); paint(); };
       bar.appendChild(q);
@@ -262,7 +262,7 @@
           return 0;
         });
 
-        cnt.textContent = rows.length + " 条 / 共 " + data.rows.length + " 条";
+        cnt.textContent = rows.length + " / " + data.rows.length + " 条";
         tb.innerHTML = "";
         rows.forEach(function (r) {
           const tr = U.el("tr");
@@ -272,7 +272,7 @@
           }).join("");
           tb.appendChild(tr);
         });
-        if (!rows.length) tb.innerHTML = '<tr><td colspan="' + cols.length + '"><div class="empty">没有匹配记录</div></td></tr>';
+        if (!rows.length) tb.innerHTML = '<tr><td colspan="' + cols.length + '"><div class="empty">无匹配记录</div></td></tr>';
       }
     }
     redraw();

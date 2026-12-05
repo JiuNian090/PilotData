@@ -71,9 +71,9 @@
     const gapN = D.people.filter(function (p) { return p.status && p.status.key === "unknown"; }).length;
     const staleN = D.people.filter(function (p) { return p.staleDays !== null && p.staleDays > 180; }).length;
     kpis.appendChild(U.kpi({ label: "在册人员", value: D.people.length, sub: "含学员 " + D.people.filter(function (p) { return p.stage === "STU"; }).length + " 人" }));
-    kpis.appendChild(U.kpi({ label: "红橙预警", value: hotN, level: "red", sub: "需要本月处理" }));
-    kpis.appendChild(U.kpi({ label: "数据不足", value: gapN, level: "gray", sub: "补数据才能判定" }));
-    kpis.appendChild(U.kpi({ label: "主档超 180 天", value: staleN, level: "amber", sub: "最后修改时间" }));
+    kpis.appendChild(U.kpi({ label: "红橙预警", value: hotN, level: "red", sub: "本月待处理" }));
+    kpis.appendChild(U.kpi({ label: "数据不足", value: gapN, level: "gray", sub: "字段缺失，无法判定" }));
+    kpis.appendChild(U.kpi({ label: "主档超 180 天", value: staleN, level: "amber", sub: "超过 180 天未更新" }));
     main.appendChild(kpis);
 
     /* 筛选 */
@@ -131,7 +131,7 @@
 
     const card = U.el("div", "card");
     const khead = U.el("div", "cardhead");
-    khead.innerHTML = '<h3>全员名册</h3><span class="hint">点表头排序 · 点行看档案</span>';
+    khead.innerHTML = '<h3>全员名册</h3>';
     card.appendChild(khead);
     const box = U.el("div", "tblwrap");
     const tbl = U.el("table", "tbl sticky roster");
@@ -214,7 +214,7 @@
         if (!d) d = String(a.name).localeCompare(String(b.name), "zh-Hans-CN");
         return d * S.dir;
       });
-      cnt.textContent = "命中 " + rows.length + " / " + D.people.length + " 人";
+      cnt.textContent = rows.length + " / " + D.people.length + " 人";
       reset.style.display = hasFilter() ? "" : "none";
       U.syncHash(U.hashFor("people", {
         tab: HUB ? "roster" : "",
@@ -258,7 +258,7 @@
         tr.onclick = function () { location.hash = "#/person/" + encodeURIComponent(p.id); };
         tb.appendChild(tr);
       });
-      if (!rows.length) tb.innerHTML = '<tr><td colspan="' + COLS.length + '"><div class="empty">没有匹配的人员</div></td></tr>';
+      if (!rows.length) tb.innerHTML = '<tr><td colspan="' + COLS.length + '"><div class="empty">无匹配人员</div></td></tr>';
       if (U.adaptTables) U.adaptTables(card);
     }
     paint();
@@ -331,7 +331,7 @@
         }).join("");
         secs.push({ h: "预警与缺口（" + list.length + " 条）", tone: "red", html: html });
       } else {
-        secs.push({ h: "预警与缺口", text: "当前没有预警。若资质项缺字段，规则会沉默而不是误报。" });
+        secs.push({ h: "预警与缺口", text: "当前无预警；字段缺失时规则无法判定。" });
       }
 
       const qk = ["rnp", "c3", "km", "dl", "fbop", "enea", "esea", "rnea", "rsea"];

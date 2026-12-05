@@ -66,9 +66,9 @@
       if ((p.credMissing || []).length) missP.push(p);
     });
     const credBar = U.el("div", "filters");
-    credBar.innerHTML = '<a class="btn pri" href="#/creds">资质监控台账' + (ur.length ? " · " + ur.length + " 项临期/逾期" : "") + "</a>" +
-      '<span class="hint">资质矩阵只看“有没有”；到期日、证据列、缺失项在台账里。' +
-      (missP.length ? "当前 <b>" + missP.length + "</b> 人至少缺 1 类到期证据。" : "") + "</span>";
+    credBar.innerHTML = '<a class="btn pri" href="#/creds">资质有效期' + (ur.length ? " · " + ur.length + " 项临近到期或逾期" : "") + "</a>" +
+      '<span class="hint">到期日与证据见资质有效期。' +
+      (missP.length ? "当前 <b>" + missP.length + "</b> 人缺到期证据。" : "") + "</span>";
     main.appendChild(credBar);
 
     /* 覆盖度（紧凑条） */
@@ -117,7 +117,7 @@
     /* 表格 */
     const card = U.el("div", "card");
     const khead = U.el("div", "cardhead");
-    khead.innerHTML = '<h3>全员资质矩阵</h3><span class="hint">默认按缺项数排序 · 点表头换排序 · 点行看档案</span>';
+    khead.innerHTML = '<h3>全员资质矩阵</h3>';
     card.appendChild(khead);
     const box = U.el("div", "tblwrap");
     const tbl = U.el("table", "tbl matrix2");
@@ -177,7 +177,7 @@
         if (!d) d = String(a.name).localeCompare(String(b.name), "zh-Hans-CN");
         return d * S.dir;
       });
-      cnt.textContent = "命中 " + rows.length + " / " + D.people.length + " 人";
+      cnt.textContent = rows.length + " / " + D.people.length + " 人";
       reset.style.display = hasFilter() ? "" : "none";
       U.syncHash(U.hashFor(HUB ? "people" : "quals", {
         tab: HUB ? "quals" : "",
@@ -203,7 +203,7 @@
         }).join("");
         const lack = lackCount(p);
         const lackCell = lack ? '<span class="chip ' + (lack >= 3 ? "red" : "amber") + '">' + lack + "</span>"
-          : '<span class="chip green">齐</span>';
+          : '<span class="chip green">已具备</span>';
         const en = p.enExp || p.enLeft !== null && p.enLeft !== undefined
           ? '<span class="chip ' + enClass(p.enLeft) + '">' + U.esc((p.enLevel || "—").replace("ICAO ", "")) + " · " + U.esc(U.daysText(p.enLeft)) + "</span>"
           : '<span class="chip gray">未填</span>';
@@ -216,7 +216,7 @@
         tr.onclick = function () { detail(p, list); };
         tb.appendChild(tr);
       });
-      if (!rows.length) tb.innerHTML = '<tr><td colspan="' + HCOLS.length + '"><div class="empty">没有匹配的人员</div></td></tr>';
+      if (!rows.length) tb.innerHTML = '<tr><td colspan="' + HCOLS.length + '"><div class="empty">无匹配人员</div></td></tr>';
       if (U.adaptTables) U.adaptTables(card);
     }
     paint();

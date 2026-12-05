@@ -49,19 +49,19 @@
     const missPeople = people.filter(function (p) { return (p.credMissing || []).length; }).length;
     const naPeople = people.filter(function (p) { return (p.cred || []).some(function (c) { return c.state === "na"; }); }).length;
 
-    const kpis = U.el("div", "grid kpis");
+    const kpis = U.el("div", "grid kpis five");
     const coveredPeople = people.filter(function (p) { return (p.cred || []).some(function (c) { return c.state !== "missing" && c.state !== "na"; }); }).length;
-    kpis.appendChild(U.kpi({ label: "已录资质条目", value: dated.length, sub: coveredPeople + " 人 / " + all.length + " 条（含缺失）" }));
-    kpis.appendChild(U.kpi({ label: "已逾期", value: expired.length, level: expired.length ? "red" : "", sub: expired.length ? "先处理逾期项" : "无逾期" }));
-    kpis.appendChild(U.kpi({ label: "30 天内", value: d30.length, level: d30.length ? "red" : "", sub: "含 30 天内到期" }));
-    kpis.appendChild(U.kpi({ label: "31–90 天", value: d60.length + d90.length, level: (d60.length + d90.length) ? "amber" : "", sub: "60 天内 " + d60.length + " · 90 天内 " + d90.length }));
-    kpis.appendChild(U.kpi({ label: "资质缺数据人数", value: missPeople, level: missPeople ? "gray" : "", sub: "至少缺 1 类到期证据" + (naPeople ? " · " + naPeople + " 人未登记（不预警）" : "") }));
+    kpis.appendChild(U.kpi({ label: "有到期日记录", value: dated.length, sub: "覆盖 " + coveredPeople + " 人 / 共 " + all.length + " 条（含缺失）" }));
+    kpis.appendChild(U.kpi({ label: "已逾期", value: expired.length, level: expired.length ? "red" : "", sub: expired.length ? "本月待处理" : "无逾期" }));
+    kpis.appendChild(U.kpi({ label: "30 天内", value: d30.length, level: d30.length ? "red" : "", sub: "0–30 天到期" }));
+    kpis.appendChild(U.kpi({ label: "31–90 天", value: d60.length + d90.length, level: (d60.length + d90.length) ? "amber" : "", sub: "31–60 天 " + d60.length + " · 61–90 天 " + d90.length }));
+    kpis.appendChild(U.kpi({ label: "资质缺数据人数", value: missPeople, level: missPeople ? "gray" : "", sub: "缺到期证据" + (naPeople ? " · " + naPeople + " 人未登记" : "") }));
     wrap.appendChild(kpis);
 
     /* 筛选 */
     const bar = U.el("div", "filters");
     const st = U.el("select");
-    st.innerHTML = '<option value="all">全部状态</option><option value="expired">已逾期</option><option value="urgent">逾期 / 30 天内</option>' +
+    st.innerHTML = '<option value="all">全部状态</option><option value="expired">已逾期</option><option value="urgent">逾期或 30 天内</option>' +
       '<option value="amber">31–60 天</option><option value="yellow">61–90 天</option><option value="valid">90 天以上</option>';
     st.value = S.state; st.onchange = function () { S.state = st.value; paint(); };
     bar.appendChild(st);
@@ -83,8 +83,8 @@
 
     if (S.person) {
       const pp = people.find(function (x) { return String(x.id) === String(S.person); });
-      const chip = U.el("button", "fchip on", "只看 " + (pp ? pp.name : S.person) + " ×");
-      chip.title = "清除人员筛选，回到全员";
+      const chip = U.el("button", "fchip on", "姓名：" + (pp ? pp.name : S.person) + " ×");
+      chip.title = "清除人员筛选";
       chip.onclick = function () {
         S.person = "";
         location.hash = U.hashFor("creds", { type: S.type === "all" ? "" : S.type });
@@ -101,7 +101,7 @@
     const card = U.el("section", "card");
     const hd = U.el("header");
     hd.appendChild(U.el("h3", null, "资质台账明细"));
-    hd.appendChild(U.el("span", "hint", "按剩余天数升序 · 点行看人员档案"));
+    hd.appendChild(U.el("span", "hint", "按剩余天数升序"));
     card.appendChild(hd);
     const box = U.el("div", "tblwrap");
     const tbl = U.el("table", "tbl");
@@ -115,7 +115,6 @@
     const covCard = U.el("section", "card");
     const ch = U.el("header");
     ch.appendChild(U.el("h3", null, "资质覆盖度"));
-    ch.appendChild(U.el("span", "hint", "每一类有多少人有到期证据、多少人是空的——空的那一行就是下一步要补的列"));
     covCard.appendChild(ch);
     const cbox = U.el("div", "tblwrap");
     const ctbl = U.el("table", "tbl");
@@ -147,7 +146,7 @@
 
     function paint() {
       const rows = rowsNow();
-      cnt.textContent = "命中 " + rows.length + " 条";
+      cnt.textContent = rows.length + " 条";
       tb.innerHTML = rows.map(function (x) {
         return '<tr style="cursor:pointer" data-id="' + U.esc(x.p.id) + '">' +
           "<td><b>" + U.esc(x.p.name) + '</b><span class="mini gray">' + U.esc(x.p.id || "") + "</span></td>" +
@@ -160,7 +159,7 @@
           "<td>" + stateTag(x.c) + " " + U.esc(daysText(x.c)) + "</td>" +
           "<td>" + U.esc(x.c.source || "—") + "</td></tr>";
       }).join("");
-      if (!rows.length) tb.innerHTML = '<tr><td colspan="7"><div class="empty">没有匹配的到期记录。未登记资质（如没有 ICAO 英语等级）不产生到期预警，只作为补录提示。</div></td></tr>';
+      if (!rows.length) tb.innerHTML = '<tr><td colspan="7"><div class="empty">无匹配记录。未登记资质不产生到期预警，仅提示补录。</div></td></tr>';
 
       ctb.innerHTML = ORDER.map(function (k) {
         const list = all.filter(function (x) { return x.c.k === k && x.c.state !== "missing" && x.c.state !== "na"; });

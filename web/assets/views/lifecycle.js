@@ -7,11 +7,11 @@
   const S = { status: "all", stage: "all", unit: "all", q: "" };
   const SM = {
     risk: { t: "风险", cls: "red" },
-    blocked: { t: "硬卡点", cls: "amber" },
+    blocked: { t: "未达标项", cls: "amber" },
     data: { t: "缺数据", cls: "gray" },
     ready: { t: "可报检", cls: "green" },
     running: { t: "积累中", cls: "navy" },
-    terminal: { t: "已到顶", cls: "navy" },
+    terminal: { t: "已达最高职级", cls: "navy" },
     unknown: { t: "待定", cls: "gray" }
   };
   function esc(v) { return U.esc(v === null || v === undefined ? "" : String(v)); }
@@ -33,19 +33,19 @@
     list.forEach(function (r) { counts[r.x.status] = (counts[r.x.status] || 0) + 1; });
 
     const kpis = U.el("div", "grid kpis");
-    kpis.appendChild(U.kpi({ label: "在册人员", value: people.length, sub: "进入规划模型 " + list.length + " 人" }));
-    kpis.appendChild(U.kpi({ label: "可报检", value: counts.ready || 0, level: counts.ready ? "green" : "", sub: "硬性项已齐，等报检队列" }));
-    kpis.appendChild(U.kpi({ label: "硬卡点", value: counts.blocked || 0, level: counts.blocked ? "amber" : "", sub: "经历/检查未达标" }));
-    kpis.appendChild(U.kpi({ label: "风险", value: counts.risk || 0, level: counts.risk ? "red" : "", sub: "资质逾期或整改/管控到期" }));
-    kpis.appendChild(U.kpi({ label: "缺数据", value: counts.data || 0, level: counts.data ? "gray" : "", sub: "不知道是否达标" }));
+    kpis.appendChild(U.kpi({ label: "在册人员", value: people.length, sub: "纳入规划模型 " + list.length + " 人" }));
+    kpis.appendChild(U.kpi({ label: "可报检", value: counts.ready || 0, level: counts.ready ? "green" : "", sub: "硬性项已齐" }));
+    kpis.appendChild(U.kpi({ label: "未达标项", value: counts.blocked || 0, level: counts.blocked ? "amber" : "", sub: "经历或检查未达要求" }));
+    kpis.appendChild(U.kpi({ label: "风险", value: counts.risk || 0, level: counts.risk ? "red" : "", sub: "资质逾期或管控到期" }));
+    kpis.appendChild(U.kpi({ label: "缺数据", value: counts.data || 0, level: counts.data ? "gray" : "", sub: "字段缺失，无法判定" }));
     wrap.appendChild(kpis);
 
     /* 筛选 */
     const bar = U.el("div", "filters");
     const st = U.el("select");
-    st.innerHTML = '<option value="all">全部状态</option><option value="risk">风险</option><option value="blocked">硬卡点</option>' +
+    st.innerHTML = '<option value="all">全部状态</option><option value="risk">风险</option><option value="blocked">未达标项</option>' +
       '<option value="data">缺数据</option><option value="ready">可报检</option><option value="running">积累中</option>' +
-      '<option value="terminal">已到顶</option><option value="unknown">待定</option>';
+      '<option value="terminal">已达最高职级</option><option value="unknown">待定</option>';
     st.value = S.status; st.onchange = function () { S.status = st.value; paint(); };
     bar.appendChild(st);
 
@@ -68,8 +68,8 @@
     q.oninput = function () { S.q = q.value.trim(); paint(); };
     bar.appendChild(q);
     if (S.q || S.stage !== "all") {
-      const chip = U.el("button", "fchip on", "清除人员/阶段 ×");
-      chip.title = "回到全员全阶段";
+      const chip = U.el("button", "fchip on", "清除筛选 ×");
+      chip.title = "清除人员与阶段筛选";
       chip.onclick = function () { S.q = ""; S.stage = "all"; location.hash = "#/lifecycle"; };
       bar.appendChild(chip);
     }
@@ -79,17 +79,17 @@
     const card = U.el("section", "card");
     const hd = U.el("header");
     hd.appendChild(U.el("h3", null, "生命周期行动清单"));
-    hd.appendChild(U.el("span", "hint", "按风险→卡点→缺数据→可报检排序 · 点行看人员档案"));
+    hd.appendChild(U.el("span", "hint", "按风险、未达标项、缺数据、可报检排序"));
     card.appendChild(hd);
     const box = U.el("div", "tblwrap");
     const tbl = U.el("table", "tbl");
-    tbl.innerHTML = '<thead><tr><th>人员</th><th>阶段</th><th>下一站</th><th>就绪</th><th>状态</th><th>卡点</th><th>下一动作</th><th>预计达标</th></tr></thead><tbody></tbody>';
+    tbl.innerHTML = '<thead><tr><th>人员</th><th>阶段</th><th>下一站</th><th>就绪</th><th>状态</th><th>未达标项</th><th>下一动作</th><th>预计达标</th></tr></thead><tbody></tbody>';
     const tb = tbl.querySelector("tbody");
     box.appendChild(tbl);
     card.appendChild(box);
     wrap.appendChild(card);
     if (!list.length) {
-      wrap.appendChild(U.el("div", "dempty", "当前快照没有规划数据：先在 engine 里生成 p.plan，或确认 people 非空。"));
+      wrap.appendChild(U.el("div", "dempty", "当前数据无法生成晋升规划。"));
       return;
     }
 

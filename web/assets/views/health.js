@@ -67,16 +67,16 @@
 
     const kpis = U.el("div", "grid kpis");
     kpis.appendChild(U.kpi({ label: "健康记录", value: n, sub: Object.keys(people).length + " 人 · 月度填报" }));
-    kpis.appendChild(U.kpi({ label: "BMI ≥ 28（超限）", value: over, level: over ? "red" : "", sub: over ? "需关注体检与减重" : "无超限" }));
-    kpis.appendChild(U.kpi({ label: "BMI 24–28（偏高）", value: high, level: high ? "amber" : "", sub: "建议运动与饮食干预" }));
-    kpis.appendChild(U.kpi({ label: "未填 BMI", value: miss, level: miss ? "gray" : "", sub: "补数据才能判" }));
+    kpis.appendChild(U.kpi({ label: "BMI 超限（≥28）", value: over, level: over ? "red" : "", sub: over ? "需航医复评" : "无超限" }));
+    kpis.appendChild(U.kpi({ label: "BMI 偏高（24–28）", value: high, level: high ? "amber" : "", sub: "建议随访" }));
+    kpis.appendChild(U.kpi({ label: "未填 BMI", value: miss, level: miss ? "gray" : "", sub: "字段缺失，无法判定" }));
     wrap.appendChild(kpis);
 
     /* 分布 */
     const dist = U.el("div", "card");
     const dh = U.el("header");
     dh.appendChild(U.el("h3", null, "BMI 分布"));
-    dh.appendChild(U.el("span", "hint", "按《飞行技术管理手册》体检相关口径只做提示，不替代航医结论"));
+    dh.appendChild(U.el("span", "hint", "仅作提示，不替代航医结论"));
     dist.appendChild(dh);
     const db = U.el("div", "body");
     const max = Math.max(over, high, n - over - high - miss, miss, 1);
@@ -94,7 +94,6 @@
     const c = U.el("div", "card");
     const h = U.el("header");
     h.appendChild(U.el("h3", null, "明细（按 BMI 从高到低）"));
-    h.appendChild(U.el("span", "hint", "点行看这个人的历史记录"));
     c.appendChild(h);
     const b = U.el("div", "body");
     const wrapT = U.el("div", "tblwrap");

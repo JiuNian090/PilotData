@@ -7,17 +7,17 @@
   const CH = {
     fo: {
       t: "副驾驶晋升",
-      sub: "A1 → A2 → B → C → D → E · 每段差什么",
+      sub: "A1 至 E 级阶段要求",
       stages: ["STU", "CP_A1", "CP_A2", "CP_B", "CP_C", "CP_D", "CP_E"]
     },
     cap: {
       t: "机长晋升",
-      sub: "Z → A → C → D → E → F（高阶） · 分控线与拟升级",
+      sub: "Z 至 F 级阶段要求与分控线",
       stages: ["CAP_Z", "CAP_A", "CAP_C", "CAP_D", "CAP_E", "CAP_F"]
     },
     ins: {
       t: "教员资格",
-      sub: "教员等级 · 带飞学员 · 36 个月更新",
+      sub: "教员等级、带飞与更新周期",
       stages: ["INS"]
     }
   };
@@ -162,7 +162,7 @@
         h: "分控线",
         html: '<div class="ctlname">' + U.esc(pipe.ctlName) + "</div>" +
           (tiles.length ? '<div class="statrow">' + tiles.join("") + "</div>" : "") +
-          (pipe.eta ? '<div class="note">按当前节奏预计 <b>' + U.esc(pipe.eta) + "</b> 达成</div>" : "")
+          (pipe.eta ? '<div class="note">预计 <b>' + U.esc(pipe.eta) + "</b> 达成</div>" : "")
       });
     }
 
@@ -230,17 +230,17 @@
       const n = people.filter(function (p) { return p.stage === s; }).length;
       return n ? { s: s, n: n } : null;
     }).filter(Boolean);
-    kpis.appendChild(U.kpi({ label: cfg.t, value: people.length, sub: dist.slice(0, 3).map(function (x) { return stageLabel(x.s).replace(" 类副驾驶", "").replace("（高阶）", "") + " " + x.n; }).join(" · ") }));
-    kpis.appendChild(U.kpi({ label: "超分控线", value: over, level: over ? "red" : "", sub: over ? "本月必须处理" : "无超期" }));
+    kpis.appendChild(U.kpi({ label: "在册人数", value: people.length, sub: dist.slice(0, 3).map(function (x) { return stageLabel(x.s).replace(" 类副驾驶", "").replace("（高阶）", "") + " " + x.n; }).join(" · ") }));
+    kpis.appendChild(U.kpi({ label: "超分控线", value: over, level: over ? "red" : "", sub: over ? "本月待处理" : "无超期" }));
     kpis.appendChild(U.kpi({ label: "硬性项已齐", value: ready, level: ready ? "green" : "", sub: "可直接报检" }));
-    kpis.appendChild(U.kpi({ label: "数据不全", value: unknown, level: unknown ? "gray" : "", sub: "补数据才能判进度" }));
+    kpis.appendChild(U.kpi({ label: "数据不全", value: unknown, level: unknown ? "gray" : "", sub: "字段缺失，无法判定" }));
     wrap.appendChild(kpis);
 
     let stageFilter = null;
 
     /* 2. 阶段漏斗 */
     const fc = U.el("div", "card");
-    fc.appendChild(header("阶段漏斗", people.length + " 人 · 拖到下一段要补什么"));
+    fc.appendChild(header("阶段漏斗", people.length + " 人 · 按当前阶段统计"));
     const fb = U.el("div", "body");
     const funnel = U.el("div", "funnel");
     const maxN = Math.max.apply(null, dist.map(function (x) { return x.n; }).concat([1]));
@@ -442,13 +442,13 @@
     const top = Object.keys(counter).map(function (k) { return { k: k, n: counter[k] }; })
       .sort(function (a, b) { return b.n - a.n; }).slice(0, 6);
     const c = U.el("div", "card");
-    c.appendChild(header("本通道卡点", "按未达标项聚合 · 点条看是谁"));
+    c.appendChild(header("未达标项分布", "按未达标项聚合"));
     const b = U.el("div", "body");
-    if (!top.length) b.appendChild(U.el("div", "empty", "没有未达标项"));
+    if (!top.length) b.appendChild(U.el("div", "empty", "无未达标项"));
     top.forEach(function (t) {
       const row = U.el("div", "li");
       row.innerHTML = '<div class="dot"></div><div style="flex:1;min-width:0"><div class="tt">' + U.esc(t.k) + "</div>" +
-        '<div class="dd">' + t.n + " 人卡在这一项</div>" +
+        '<div class="dd">' + t.n + " 人未达标</div>" +
         '<div class="bar" style="grid-template-columns:1fr;margin-top:5px"><div class="tr" style="height:5px"><div class="fl" style="width:' +
         Math.round(t.n / Math.max(people.length, 1) * 100) + '%"></div></div></div></div>';
       row.onclick = function () {
@@ -471,9 +471,9 @@
       return overdue(p) || (p.pipe && p.pipe.ctlLeft !== null && p.pipe.ctlLeft !== undefined && p.pipe.ctlLeft <= 90);
     }).sort(function (a, b) { return (a.pipe.ctlLeft || 0) - (b.pipe.ctlLeft || 0); }).slice(0, 8);
     const c = U.el("div", "card");
-    c.appendChild(header("最需要动作", "按分控线剩余天数排序"));
+    c.appendChild(header("临近分控线", "按剩余天数排序"));
     const b = U.el("div", "body");
-    if (!list.length) b.appendChild(U.el("div", "empty", "没有临期人员"));
+    if (!list.length) b.appendChild(U.el("div", "empty", "无临近分控线人员"));
     list.forEach(function (p) {
       const row = U.el("div", "li");
       const left = p.pipe.ctlLeft;
@@ -492,9 +492,9 @@
   function upgCard(people) {
     const list = people.filter(function (p) { return p.upg; });
     const c = U.el("div", "card");
-    c.appendChild(header("拟升级观察", list.length + " 人有升级记录 · 点行看明细"));
+    c.appendChild(header("拟升级人员", list.length + " 人有升级记录"));
     const b = U.el("div", "body");
-    if (!list.length) { b.appendChild(U.el("div", "empty", "还没有拟升级记录")); c.appendChild(b); return c; }
+    if (!list.length) { b.appendChild(U.el("div", "empty", "无拟升级记录")); c.appendChild(b); return c; }
     const wrap = U.el("div", "tblwrap");
     const tb = U.el("table", "tbl");
     tb.innerHTML = "<thead><tr><th>姓名</th><th>班组</th><th>阶段</th><th>总经历</th><th>总起落</th><th>升级次数</th><th>上次检查</th><th>备注</th></tr></thead>";
@@ -520,9 +520,9 @@
   function teachCard(people) {
     const list = people.filter(function (p) { return p.teacher; });
     const c = U.el("div", "card");
-    c.appendChild(header("带飞与教员等级", list.length + " 人 · 36 个月更新（区间以手册为准）"));
+    c.appendChild(header("带飞与教员等级", list.length + " 人 · 更新周期 36 个月"));
     const b = U.el("div", "body");
-    if (!list.length) { b.appendChild(U.el("div", "empty", "还没有带飞记录")); c.appendChild(b); return c; }
+    if (!list.length) { b.appendChild(U.el("div", "empty", "无带飞记录")); c.appendChild(b); return c; }
     const wrap = U.el("div", "tblwrap");
     const tb = U.el("table", "tbl");
     tb.innerHTML = "<thead><tr><th>姓名</th><th>班组</th><th>阶段</th><th>教员等级</th><th>带飞学员</th><th>来源</th></tr></thead>";

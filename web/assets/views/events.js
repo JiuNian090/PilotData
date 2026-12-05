@@ -58,10 +58,10 @@
     all.forEach(function (e) { if (e.source) sources[e.source] = 1; });
 
     const kpis = U.el("div", "grid kpis");
-    kpis.appendChild(U.kpi({ label: "事件", value: all.length, sub: "同一天同一件事只算一条" }));
-    kpis.appendChild(U.kpi({ label: "涉及人员", value: Object.keys(peopleSet).length, sub: "覆盖 " + people.length + " 人中" }));
-    kpis.appendChild(U.kpi({ label: "近 30 天", value: recent, level: recent ? "amber" : "", sub: "需要跟进的近期事件" }));
-    kpis.appendChild(U.kpi({ label: "来源表", value: Object.keys(sources).length, sub: "检查 / 谈心 / 学习 / 复盘 / 考核 / FNPT / 重点 / 拜师" }));
+    kpis.appendChild(U.kpi({ label: "事件", value: all.length, sub: "按日期与事项去重" }));
+    kpis.appendChild(U.kpi({ label: "涉及人员", value: Object.keys(peopleSet).length, sub: "占在册 " + people.length + " 人" }));
+    kpis.appendChild(U.kpi({ label: "近 30 天", value: recent, level: recent ? "amber" : "", sub: "近 30 天记录" }));
+    kpis.appendChild(U.kpi({ label: "来源表", value: Object.keys(sources).length, sub: "记录表来源" }));
     wrap.appendChild(kpis);
 
     const bar = U.el("div", "filters");
@@ -79,7 +79,7 @@
 
     if (S.pid) {
       const p = people.find(function (x) { return x.id === S.pid; });
-      const chip = U.el("button", "fchip on", "只看 " + (p ? p.name : S.pid) + " ×");
+      const chip = U.el("button", "fchip on", "人员：" + (p ? p.name : S.pid) + " ×");
       chip.title = "清除人员筛选";
       chip.onclick = function () { S.pid = ""; location.hash = U.hashFor("events", { type: S.type, q: S.q }); };
       bar.appendChild(chip);
@@ -92,7 +92,7 @@
     const card = U.el("section", "card");
     const hd = U.el("header");
     hd.appendChild(U.el("h3", null, "事件流"));
-    hd.appendChild(U.el("span", "hint", "按日期倒序 · 点人员标签进档案事件页 · 点类型可筛同类"));
+    hd.appendChild(U.el("span", "hint", "按日期倒序"));
     card.appendChild(hd);
     const box = U.el("div", "tblwrap");
     const tbl = U.el("table", "tbl");
@@ -116,7 +116,7 @@
 
     function paint() {
       const rows = rowsNow();
-      cnt.textContent = "命中 " + rows.length + " 条 / 共 " + all.length + " 条";
+      cnt.textContent = rows.length + " / " + all.length + " 条";
       tb.innerHTML = rows.map(function (e) {
         const t = TYPE_MAP[e.type] || { t: e.label || e.type || "事件", cls: "gray" };
         const ppl = e.people.map(function (x) {
@@ -131,7 +131,7 @@
       }).join("");
       if (!rows.length) {
         tb.innerHTML = '<tr><td colspan="5"><div class="empty">' +
-          (all.length ? "没有匹配的事件。" : "当前快照还没有可归属的事件。重新从 WPS 拉取全表后，检查计划、谈心、学习、复盘等会按人挂到这里。") +
+          (all.length ? "无匹配事件。" : "当前数据无事件记录。") +
           "</div></td></tr>";
       }
       [].forEach.call(tb.querySelectorAll("[data-type]"), function (b) {

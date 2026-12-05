@@ -4,10 +4,10 @@
   const U = root.SZUI;
 
   const SECTIONS = [
-    { lv: "red", title: "红色 · 逾期或 30 天内", desc: "逾期未完成或 30 天内到期，先处理这些。", empty: "这一级暂时没有" },
-    { lv: "amber", title: "橙色 · 31–60 天", desc: "31–60 天内到期，排进近期计划。", empty: "这一级暂时没有" },
-    { lv: "yellow", title: "黄色 · 61–90 天", desc: "61–90 天内到期，提前准备检查与材料。", empty: "这一级暂时没有" },
-    { lv: "gray", title: "灰色 · 数据缺口", desc: "补数据才能判定，不会误报；先补齐字段再看结论。", empty: "这一级暂时没有" }
+    { lv: "red", title: "红色 · 逾期或 30 天内", empty: "无记录" },
+    { lv: "amber", title: "橙色 · 31–60 天", empty: "无记录" },
+    { lv: "yellow", title: "黄色 · 61–90 天", empty: "无记录" },
+    { lv: "gray", title: "灰色 · 数据缺口", empty: "无记录" }
   ];
   const LV_KEYS = SECTIONS.map((s) => s.lv);
   const LV_TABS = [{ k: "all", t: "全部" }].concat(SECTIONS.map((s) => ({ k: s.lv, t: U.LEVEL[s.lv].t })));
@@ -17,33 +17,33 @@
      这样“哪一类、哪些人、缺什么”一眼能看到，而不是红橙黄灰全混在一起。 */
   const CATS = [
     {
-      k: "cred", t: "资质监控", tone: "navy",
-      desc: "体检、英语、复训、应急、危险品、安保、换季、CRM、PBN、护照、教员、机长年度",
-      empty: "资质表为空或全部在有效期内；先导入资质梳理表",
+      k: "cred", t: "资质", tone: "navy",
+      desc: "体检、英语、复训、应急、危险品、安保等",
+      empty: "无记录或均在有效期内",
       test: (a) => /^(MED|EN_|PROF|RECURRENT|EMERG|DG_|SEC_|SEASON|CRM_|PBN|PASS_|TRI_|CAP_YEAR)/.test(a.ruleId || "")
     },
     {
       k: "exp", t: "飞行经历", tone: "amber",
-      desc: "90 天 3 起落、A1 每月 10 小时、机长 180 天未执行航线",
-      empty: "缺少最近飞行日期或近 90 天起落数；补齐飞行经历后才判定",
+      desc: "90 天 3 起落、A1 月度 10 小时、机长 180 天航线",
+      empty: "无记录或字段缺失",
       test: (a) => /^(LDG_90D|FLT_)/.test(a.ruleId || "")
     },
     {
       k: "prog", t: "检查与晋升", tone: "yellow",
-      desc: "阶段硬性项、分控线、升级次数、教员更新、二检转 C",
-      empty: "当前没有未达标项，或相关阶段表为空",
+      desc: "阶段硬性项、分控线、升级次数、教员更新",
+      empty: "无未达标项",
       test: (a) => /^(ITEM_|CP_|CAP_|UPG_|TEACHER_)/.test(a.ruleId || "")
     },
     {
       k: "risk", t: "风险与管控", tone: "red",
       desc: "整改逾期、重点人员退出、检查计划到期",
-      empty: "整改/重点人员/检查计划当前无到期事项，或对应表为空",
+      empty: "无到期事项",
       test: (a) => /^(RECTIFY|FOCUS|CHECKPLAN)/.test(a.ruleId || "")
     },
     {
-      k: "data", t: "数据缺口", tone: "gray",
-      desc: "缺出生日期、英语到期、阶段起始、状态等，补齐后才能判定",
-      empty: "当前没有缺字段记录；若刚导入数据，请先看“数据质量”页",
+      k: "data", t: "数据字段", tone: "gray",
+      desc: "出生日期、英语到期、阶段起始、状态",
+      empty: "无缺失字段记录",
       test: (a) => a.level === "gray" || /^(MISS_|STALE_|STATUS_|AGE_BROKEN)/.test(a.ruleId || "")
     }
   ];
@@ -179,7 +179,7 @@
     list.forEach((a) => {
       const tr = U.el("tr");
       tr.style.cursor = "pointer";
-      tr.title = "点击查看依据与下一步";
+      tr.title = "查看判定依据";
       tr.innerHTML =
         '<td><span class="adot ' + U.esc(a.level) + '"></span> ' + U.esc((U.LEVEL[a.level] && U.LEVEL[a.level].t) || a.level) + "</td>" +
         "<td><b>" + U.esc(a.who) + "</b></td>" +
@@ -222,7 +222,7 @@
   function summaryCard(list, onPick) {
     const c = U.el("div", "card");
     const h = U.el("header");
-    h.innerHTML = "<div><h3>类别总览</h3><div class=\"hint\">先看哪一类、涉及多少人；点一行只看该类</div></div>" +
+    h.innerHTML = "<div><h3>类别总览</h3></div>" +
       '<span class="sp"></span><span class="mini">' + list.length + " 条</span>";
     c.appendChild(h);
     const body = U.el("div", "body");
@@ -268,12 +268,11 @@
       '<span class="mini">' + list.length + " 条 · " + people + " 人</span>" +
       (lc.red ? '<span class="tag red">红 ' + lc.red + "</span>" : "") +
       (lc.amber ? '<span class="tag amber">橙 ' + lc.amber + "</span>" : "") +
-      (lc.gray ? '<span class="tag gray">灰 ' + lc.gray + "</span>" : "") +
-      '<span class="hint">' + U.esc(def.desc) + "</span>";
+      (lc.gray ? '<span class="tag gray">灰 ' + lc.gray + "</span>" : "");
     sec.appendChild(h);
 
     if (!list.length) {
-      sec.appendChild(U.el("div", "empty", def.empty || "这一类当前没有预警"));
+      sec.appendChild(U.el("div", "empty", def.empty || "无记录"));
       return sec;
     }
 
@@ -375,7 +374,7 @@
 
     const search = U.el("input");
     search.type = "search";
-    search.placeholder = "搜姓名 / 事项 / 条款 / 依据";
+    search.placeholder = "姓名 / 事项 / 条款 / 依据";
     search.value = st.text;
     let timer = null;
     search.oninput = () => {
@@ -390,7 +389,7 @@
 
     if (st.pid) {
       const one = all.find((a) => String(a.pid) === String(st.pid));
-      const chip = U.el("button", "fchip on", "只看 " + U.esc((one && one.who) || st.pid) + " ×");
+      const chip = U.el("button", "fchip on", "姓名：" + U.esc((one && one.who) || st.pid) + " ×");
       chip.title = "清除人员筛选";
       chip.onclick = () => { if (!host.isConnected) return; st.pid = ""; apply(); };
       ctlRow.appendChild(chip);
@@ -446,7 +445,7 @@
       LV_TABS.forEach((d) => { lvBtns[d.k].classList.toggle("on", st.level === d.k); });
       KIND_TABS.forEach((d) => { kindBtns[d.k].classList.toggle("on", st.kind === d.k); });
       CAT_TABS.forEach((d) => { catBtns[d.k].classList.toggle("on", st.cat === d.k); });
-      cnt.textContent = "命中 " + current.length + " 条 / 共 " + all.length + " 条";
+      cnt.textContent = current.length + " / " + all.length + " 条";
       const filtered = st.level !== "all" || st.kind !== "all" || st.cat !== "all" || st.unit !== "all" || !!st.text || !!st.pid;
       reset.style.display = filtered ? "" : "none";
       syncHash(st);
@@ -455,9 +454,9 @@
       if (!current.length && filtered) {
         /* 全被筛空：给一个能一键回到全量的空态 */
         const c = U.el("div", "card");
-        const e = U.el("div", "empty", "没有符合条件的预警");
+        const e = U.el("div", "empty", "无匹配记录");
         e.style.padding = "34px 16px";
-        const b = U.el("button", "btn", "清除筛选，看全部");
+        const b = U.el("button", "btn", "清除筛选");
         b.style.marginTop = "12px";
         b.onclick = () => { if (!host.isConnected) return; st.level = "all"; st.kind = "all"; st.cat = "all"; st.unit = "all"; st.text = ""; st.pid = ""; search.value = ""; usel.value = "all"; apply(); };
         e.appendChild(b);
