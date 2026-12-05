@@ -125,18 +125,39 @@
     tools.appendChild(exp);
     tree.appendChild(tools);
 
+    /* 审班提示单独置顶：它对应“今天谁飞、怎么搭配”，比总览/预警更靠前，
+       但仍复用同一套入口与计数，不另造页面。 */
+    const PIN = "audit";
+    const pinsEl = U.el("div", "navpins");
+    tree.appendChild(pinsEl);
+    const pinRecs = [];
+    NAV_FLAT.filter(function (it) { return it.k === PIN; }).forEach(function (it) {
+      const b = U.el("button", "navi navpin" + (it.k === view ? " on" : ""));
+      b.type = "button";
+      b.title = it.d || it.t;
+      const badge = navBadge(it.k);
+      b.innerHTML = '<span class="nic">' + U.esc(it.ic || "\u00b7") + "</span>" +
+        '<span class="ntx"><b>' + U.esc(it.t) + '</b><small>' + U.esc(it.d || "") + "</small></span>" +
+        (badge ? '<span class="nn' + (badge.hot ? " hot" : badge.warm ? " warm" : "") + '">' + badge.t + "</span>" : "");
+      b.onclick = function () { resetScroll(); if (onPick) onPick(); location.hash = "#/" + it.k; };
+      pinsEl.appendChild(b);
+      pinRecs.push({ it: it, b: b });
+    });
+
     const groupsEl = U.el("div", "navgroups");
     tree.appendChild(groupsEl);
     const recs = [];
     NAV.forEach(function (g) {
+      const normal = g.items.filter(function (it) { return it.k !== PIN; });
+      if (!normal.length) return;
       const sec = U.el("section", "ng");
       const hd = U.el("button", "ngh");
       hd.type = "button";
-      hd.innerHTML = '<span class="car">\u25b8</span><span class="ngt">' + U.esc(g.g) + '</span><span class="ngn">' + g.items.length + "</span>";
+      hd.innerHTML = '<span class="car">\u25b8</span><span class="ngt">' + U.esc(g.g) + '</span><span class="ngn">' + normal.length + "</span>";
       hd.title = g.hint || g.g;
       const list = U.el("div", "ngl");
       const items = [];
-      g.items.forEach(function (it) {
+      normal.forEach(function (it) {
         const b = U.el("button", "navi" + (it.k === view ? " on" : ""));
         b.type = "button";
         b.title = it.d || it.t;
@@ -166,6 +187,10 @@
     }
     function apply() {
       const query = q.toLowerCase();
+      pinRecs.forEach(function (x) {
+        const hay = (x.it.t + " " + (x.it.d || "") + " " + (x.it.kw || "") + " " + x.it.g).toLowerCase();
+        x.b.hidden = !!query && hay.indexOf(query) < 0;
+      });
       recs.forEach(function (r) {
         let hit = 0;
         r.items.forEach(function (x) {
@@ -176,8 +201,9 @@
         });
         const groupHit = !query || (r.g.g + " " + (r.g.hint || "")).toLowerCase().indexOf(query) >= 0;
         r.sec.hidden = !!query && !hit && !groupHit;
+        const curGroup = view === PIN ? "" : (root.SZNav.groupOf(view) || "今日工作");
         const auto = query ? true
-          : (opened[r.g.g] !== undefined ? !!opened[r.g.g] : r.g.g === (root.SZNav.groupOf(view) || "今日工作"));
+          : (opened[r.g.g] !== undefined ? !!opened[r.g.g] : r.g.g === curGroup);
         r.sec.classList.toggle("open", auto);
       });
       exp.textContent = allOpen() ? "收起" : "展开";
