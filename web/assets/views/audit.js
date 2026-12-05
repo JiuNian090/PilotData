@@ -143,8 +143,39 @@
     viewFlights(A, scope).forEach((f) => f.crew.forEach((c) => set.add(c.id || c.name)));
     return set.size;
   }
-  function gapCount(A, scope) { return viewFlights(A, scope).filter((f) => f.level === "amber" && f.crew.length < 3).length; }
+  function gapCount(A, scope) { return viewFlights(A, scope).filter((f) => f.level === "amber" && f.crew.length < 3 && !isAck(A, f)).length; }
   function lvName(lv) { return lv === "red" ? "红线" : lv === "amber" ? "需三人制" : lv === "yellow" ? "提示" : "无提示"; }
+
+  /* 已阅：只在本机隐藏“需核对”，不上传、不影响其他登录者。 */
+  const ACK_KEY = "sz_audit_acks_v1";
+  let ACK_MEM = null;
+  function ackAll() {
+    if (ACK_MEM) return ACK_MEM;
+    try { ACK_MEM = JSON.parse(localStorage.getItem(ACK_KEY) || "{}") || {}; }
+    catch (e) { ACK_MEM = {}; }
+    return ACK_MEM;
+  }
+  function ackId(A, f) {
+    return [A.date || "", f.row, f.fno || "", f.dep || "", (f.crew || []).map((c) => c.id || c.name).sort().join(",")].join("|");
+  }
+  function isAck(A, f) { return f && f.level === "amber" && !!ackAll()[ackId(A, f)]; }
+  function setAck(A, f, on) {
+    if (!f || f.level !== "amber") return false;
+    const m = ackAll(), k = ackId(A, f);
+    if (on) m[k] = { at: Date.now() }; else delete m[k];
+    try { localStorage.setItem(ACK_KEY, JSON.stringify(m)); } catch (e) {}
+    return true;
+  }
+  function clearAcks() {
+    ACK_MEM = {};
+    try { localStorage.removeItem(ACK_KEY); } catch (e) {}
+  }
+  function ackCount(A, scope) {
+    return viewFlights(A, scope).filter((f) => isAck(A, f)).length;
+  }
+  function effCount(A, scope, lv) {
+    return viewFlights(A, scope).filter((f) => f.level === lv && !isAck(A, f)).length;
+  }
   function rankName(c) { return S ? S.rankName(c.rank) : (c.rankCn || c.rank); }
   function rankShort(c) { return S ? S.rankShort(c.rank) : (c.rank || "?"); }
   function fnoShort(f) { const a = String(f.fno || "").split("/"); return a[0] + (a.length > 1 ? "+" + (a.length - 1) : ""); }
@@ -181,7 +212,8 @@
       (r.satisfied ? "✓" : f.level === "red" ? "✕" : "!") + "</i><span>" + U.esc(r.text) + "</span></div>").join("") + "</div>";
   }
 
-  function stripHtml(f, scope) {
+  function stripHtml(f, scope, A) {
+    const acked = isAck(A, f);
     const tags = [];
     if (f.intl) tags.push('<span class="au-tag intl">国际</span>');
     (f.special || []).forEach((s) => tags.push('<span class="au-tag sp">' + U.esc(s) + "</span>"));
@@ -190,15 +222,16 @@
       const n = (f.crew || []).filter((c) => c.inLedger).length;
       tags.push('<span class="au-tag unit">本分部 ' + n + "</span>");
     }
-    const badge = f.level === "amber" && f.crew.length >= 3 ? "需核对" : lvName(f.level);
-    return '<div class="au-strip ' + f.level + (uniqRisks(f).length ? " has-risk" : "") + '" data-row="' + f.row + '" data-search="' +
+    const badge = acked ? "已阅" : f.level === "amber" && f.crew.length >= 3 ? "需核对" : lvName(f.level);
+    return '<div class="au-strip ' + f.level + (acked ? " ack" : "") + (uniqRisks(f).length ? " has-risk" : "") + '" data-row="' + f.row + '" data-search="' +
       U.esc([f.fno, f.route, f.dep, (f.crew || []).map((c) => c.name).join(" ")].join(" ")) + '">' +
       '<div class="t">' + U.esc(f.dep || "--:--") + "<small>" + U.esc((f.arr || "").slice(0, 5)) + "</small></div>" +
       '<div class="fn">' + U.esc(fnoShort(f)) + "<small>" + U.esc((f.fleet || "") + " · " + (f.tail || "")) + "</small></div>" +
       '<div class="rt"><span>' + U.esc(f.route || (f.backup ? "备份组" : "")) + "</span>" + tags.join("") + "</div>" +
       '<div class="crew">' + (f.crew || []).map(crewCap).join("") + "</div>" +
       riskHtml(f) +
-      '<div class="bd"><span class="au-badge ' + f.level + '">' + badge + "</span>" +
+      '<div class="bd"><span class="au-badge ' + (acked ? "ack" : f.level) + '">' + badge + "</span>" +
+      (f.level === "amber" ? '<button type="button" class="au-ack' + (acked ? " undo" : "") + '" data-ack="' + f.row + '">' + (acked ? "撤销" : "知道了") + "</button>" : "") +
       (uniqRisks(f).length > 2 ? '<span class="au-sat">+' + (uniqRisks(f).length - 2) + " 条</span>" : "") + "</div>" +
       "</div>";
   }
@@ -236,28 +269,28 @@
   }
 
   function kpis(A, scope) {
-    const red = count(A, scope, "red"), amb = count(A, scope, "amber"), yel = count(A, scope, "yellow");
-    const ppl = stars(A, scope).length, gap = gapCount(A, scope);
+    const red = effCount(A, scope, "red"), amb = effCount(A, scope, "amber"), yel = effCount(A, scope, "yellow");
+    const ppl = stars(A, scope).length, gap = gapCount(A, scope), ack = ackCount(A, scope);
     return '<div class="au-kpis">' +
       '<div class="au-kpi red" data-kpi="red"><div class="lb">红线提示</div><div class="vv">' + red + '</div><div class="sb">需要调整机组或增派人员</div></div>' +
-      '<div class="au-kpi amber" data-kpi="amber"><div class="lb">需核对 / 需补人</div><div class="vv">' + amb + '</div><div class="sb">' + gap + " 班当前仅 2 人</div></div>" +
+      '<div class="au-kpi amber" data-kpi="amber"><div class="lb">需核对 / 需补人</div><div class="vv">' + amb + '</div><div class="sb">' + gap + " 班当前仅 2 人" + (ack ? " · 已阅 " + ack + " 班" : "") + "</div></div>" +
       '<div class="au-kpi info" data-kpi="star"><div class="lb">在班重点人员</div><div class="vv">' + ppl + '</div><div class="sb">仅列' + (scope === "unit" ? "本分部" : "全基地") + "命中人员</div></div>" +
       "</div>" +
-      '<div class="au-note"><b>信息提示，不作为运行依据。</b>本页只提供审班参考，不执行审批、不放行、不替代天健/南航智飞；实际运行以公司手册、值班领导决定为准。</div>';
+      '<div class="au-note"><b>信息提示，不作为运行依据。</b>本页只提供审班参考，不执行审批、不放行、不替代天健/南航智飞；实际运行以公司手册、值班领导决定为准。<br><span class="acknote">“已阅”仅在本机隐藏该班组的需核对提示，不上传云端、不影响其他登录者，也不代表审批或放行。</span></div>';
   }
 
   function banner(A, scope) {
-    const n = viewFlights(A, scope).length, red = count(A, scope, "red"), amb = count(A, scope, "amber"), ppl = stars(A, scope).length;
+    const n = viewFlights(A, scope).length, red = effCount(A, scope, "red"), amb = effCount(A, scope, "amber"), ppl = stars(A, scope).length, ack = ackCount(A, scope);
     const base = scope === "base";
     const tone = red ? "alert" : "clear";
     let sub;
     if (base) {
       sub = red
         ? "均为 55 岁以上机长未搭配 B 类以上副驾。建议在 18:40 前调整，或增派 B 类以上副驾转三人制。"
-        : (amb + " 班需核对，" + ppl + " 名重点人员。");
+        : (amb + " 班需核对，" + ppl + " 名重点人员。" + (ack ? "已阅 " + ack + " 班。" : ""));
     } else {
-      const br = count(A, "base", "red");
-      sub = (red ? "请优先处理红线；" : "") + amb + " 班需核对，" + ppl + " 名重点人员。" +
+      const br = effCount(A, "base", "red");
+      sub = (red ? "请优先处理红线；" : "") + amb + " 班需核对，" + ppl + " 名重点人员。" + (ack ? "已阅 " + ack + " 班。" : "") +
         (br ? "全基地另有 <b>" + br + "</b> 条红线，均未匹配到五分部机组；" : "全基地红线均未匹配到五分部机组；") +
         '<button type="button" class="link" data-goto-scope="base">查看全基地 →</button>';
     }
@@ -318,10 +351,11 @@
       kpis(A, scope) +
       '<div class="au-tabs"><button class="on" data-tab="today">今日提示</button><button data-tab="pair">搭组核查</button><button data-tab="kb">规则与依据</button></div>' +
       '<div class="au-toolbar"><div class="au-chips">' +
-      '<button class="au-chip on" data-f="focus">待处理 <b>' + (count(A, scope, "red") + count(A, scope, "amber")) + "</b></button>" +
+      '<button class="au-chip on" data-f="focus">待处理 <b>' + (effCount(A, scope, "red") + effCount(A, scope, "amber")) + "</b></button>" +
       '<button class="au-chip" data-f="all">全部 <b>' + viewFlights(A, scope).length + "</b></button>" +
-      '<button class="au-chip red" data-f="red"><i class="dt r"></i>红线 <b>' + count(A, scope, "red") + "</b></button>" +
+      '<button class="au-chip red" data-f="red"><i class="dt r"></i>红线 <b>' + effCount(A, scope, "red") + "</b></button>" +
       '<button class="au-chip" data-f="star"><i class="dt"></i>重点人员 <b>' + stars(A, scope).length + "</b></button>" +
+      '<button class="au-chip" data-f="ack">已阅 <b>' + ackCount(A, scope) + "</b></button>" +
       '</div><label class="au-search"><input type="search" id="auQ" placeholder="航班号 / 姓名 / 航段"></label><span class="au-sort">排序 风险优先 · 同级按起飞时间</span></div>' +
       '<div id="auBanner">' + banner(A, scope) + "</div>" +
       '<div id="auCatLegend"></div>' +
@@ -377,7 +411,7 @@
     const mask = U.el("div", "au-mask");
     const drawer = U.el("aside", "au-drawer");
     drawer.innerHTML = '<div class="dh"><div><h3 id="auDwT">—</h3><div class="meta" id="auDwM"></div></div><button class="x" id="auDwX" aria-label="关闭">×</button></div>' +
-      '<div class="db" id="auDwB"></div><div class="df"><button class="btn ghost" id="auDwPair">核对本班搭组</button><button class="btn" id="auDwCopy">复制提示</button><button class="btn primary" id="auDwClose">关闭</button></div>';
+      '<div class="db" id="auDwB"></div><div class="df"><button class="btn" id="auDwAck" style="display:none">标记已阅</button><button class="btn ghost" id="auDwPair">核对本班搭组</button><button class="btn" id="auDwCopy">复制提示</button><button class="btn primary" id="auDwClose">关闭</button></div>';
     document.body.appendChild(mask);
     document.body.appendChild(drawer);
     function closeDw() { mask.classList.remove("on"); drawer.classList.remove("on"); }
@@ -387,6 +421,29 @@
     document.addEventListener("keydown", function escDw(e) { if (e.key === "Escape") closeDw(); });
 
     let cur = null;
+    function refresh() {
+      const rv = page.querySelector('[data-kpi="red"] .vv'); if (rv) rv.textContent = effCount(A, scope, "red");
+      const av = page.querySelector('[data-kpi="amber"] .vv'); if (av) av.textContent = effCount(A, scope, "amber");
+      const asb = page.querySelector('[data-kpi="amber"] .sb');
+      if (asb) asb.textContent = gapCount(A, scope) + " 班当前仅 2 人" + (ackCount(A, scope) ? " · 已阅 " + ackCount(A, scope) + " 班" : "");
+      const bn = page.querySelector("#auBanner"); if (bn) bn.innerHTML = banner(A, scope);
+      const pairs = {
+        focus: effCount(A, scope, "red") + effCount(A, scope, "amber"),
+        all: viewFlights(A, scope).length,
+        red: effCount(A, scope, "red"),
+        star: stars(A, scope).length,
+        ack: ackCount(A, scope)
+      };
+      Object.keys(pairs).forEach(function (k) {
+        const b = page.querySelector('[data-f="' + k + '"] b'); if (b) b.textContent = pairs[k];
+      });
+      paintList(A, scope, page);
+    }
+    function toggleAck(f, on) {
+      if (!setAck(A, f, on)) return;
+      refresh();
+      if (cur && cur.row === f.row) closeDw();
+    }
     function openRow(row) {
       const f = (A.flights || []).find((x) => x.row === row);
       if (!f) return;
@@ -407,10 +464,24 @@
           (r.rule ? '<span class="cl">规则 ' + U.esc(r.rule) + (r.clause ? " · 条款 " + U.esc(r.clause) : "") + "</span>" : "") + "</div>").join("") : "") +
         '<div class="sec">条款原文</div><div class="quote">' + U.esc(clauseFor(f)) + "</div>";
       drawer.classList.add("on"); mask.classList.add("on");
+      const ackBtn = drawer.querySelector("#auDwAck");
+      if (ackBtn) {
+        const acked = isAck(A, f);
+        ackBtn.style.display = f.level === "amber" ? "" : "none";
+        ackBtn.textContent = acked ? "撤销已阅" : "标记已阅";
+        ackBtn.onclick = function () { toggleAck(f, !acked); };
+      }
       drawer.querySelector("#auDwPair").onclick = function () { closeDw(); goPair(f); };
       drawer.querySelector("#auDwCopy").onclick = function () { copyFlight(f); };
     }
     page.addEventListener("click", function (e) {
+      const ak = e.target.closest("[data-ack]");
+      if (ak) {
+        e.preventDefault(); e.stopPropagation();
+        const f = (A.flights || []).find((x) => x.row === +ak.getAttribute("data-ack"));
+        if (f) toggleAck(f, !isAck(A, f));
+        return;
+      }
       const st = e.target.closest("[data-row]"); if (st) { openRow(+st.getAttribute("data-row")); return; }
       const pr = e.target.closest("[data-prow]"); if (pr) { openRow(+pr.getAttribute("data-prow")); return; }
       const kp = e.target.closest("[data-kpi]"); if (kp) { setFilter(page, kp.getAttribute("data-kpi")); return; }
@@ -471,14 +542,38 @@
     });
   }
 
-  function paintList(A, scope, page) {
-    const host = page.querySelector("#auList");
+  function refreshAudit(A, scope, page) {
+    if (page.__filter === "ack" && ackCount(A, scope) === 0) {
+      page.__filter = "focus";
+      page.querySelectorAll("[data-f]").forEach(function (x) { x.classList.toggle("on", x.getAttribute("data-f") === "focus"); });
+      saveFilter(page);
+    }
+    const rv = page.querySelector('[data-kpi="red"] .vv'); if (rv) rv.textContent = effCount(A, scope, "red");
+    const av = page.querySelector('[data-kpi="amber"] .vv'); if (av) av.textContent = effCount(A, scope, "amber");
+    const asb = page.querySelector('[data-kpi="amber"] .sb');
+    if (asb) asb.textContent = gapCount(A, scope) + " 班当前仅 2 人" + (ackCount(A, scope) ? " · 已阅 " + ackCount(A, scope) + " 班" : "");
+    const bn = page.querySelector("#auBanner"); if (bn) bn.innerHTML = banner(A, scope);
+    const pairs = {
+      focus: effCount(A, scope, "red") + effCount(A, scope, "amber"),
+      all: viewFlights(A, scope).length,
+      red: effCount(A, scope, "red"),
+      star: stars(A, scope).length,
+      ack: ackCount(A, scope)
+    };
+    Object.keys(pairs).forEach(function (k) {
+      const b = page.querySelector('[data-f="' + k + '"] b'); if (b) b.textContent = pairs[k];
+    });
+    paintList(A, scope, page);
+  }
+
+  function paintList(A, scope, page) {    const host = page.querySelector("#auList");
     if (!host) return;
     const f = page.__filter || "focus";
     const q = String((page.querySelector("#auQ") || {}).value || "").trim().toLowerCase();
     let arr = viewFlights(A, scope);
-    if (f === "focus") arr = arr.filter((x) => x.level === "red" || x.level === "amber");
+    if (f === "focus") arr = arr.filter((x) => x.level === "red" || (x.level === "amber" && !isAck(A, x)));
     else if (f === "red") arr = arr.filter((x) => x.level === "red");
+    else if (f === "ack") arr = arr.filter((x) => isAck(A, x));
     else if (f === "star") arr = arr.filter((x) => (x.crew || []).some((c) => c.zk || c.star));
     if (f === "star" && page.__cat) {
       arr = arr.filter((x) => (x.crew || []).some((c) =>
@@ -509,14 +604,14 @@
       const ownRows = new Set(own.map((x) => x.row));
       const other = arr.filter((x) => !ownRows.has(x.row) && (x.crew || []).some((c) => (c.zk || c.star) && !c.inLedger));
       const block = (cls, title, hint, rows) => rows.length
-        ? '<div class="au-group ' + cls + '"><span class="gt">' + title + '</span><span class="gc">' + rows.length + ' 班</span><span class="gh">' + hint + '</span></div>' + rows.map((x) => stripHtml(x, scope)).join("")
+        ? '<div class="au-group ' + cls + '"><span class="gt">' + title + '</span><span class="gc">' + rows.length + ' 班</span><span class="gh">' + hint + '</span></div>' + rows.map((x) => stripHtml(x, scope, A)).join("")
         : "";
       host.innerHTML = block("own", "本分部重点人员执飞", "本分部关注人员在机组中", own) +
         block("other", "其他分部重点人员搭组", "本分部机组与其同飞，关注搭组", other) ||
         '<div class="au-empty">没有匹配的航班</div>';
       return;
     }
-    host.innerHTML = arr.map((x) => stripHtml(x, scope)).join("") || '<div class="au-empty">没有匹配的航班</div>';
+    host.innerHTML = arr.map((x) => stripHtml(x, scope, A)).join("") || '<div class="au-empty">没有匹配的航班</div>';
   }
 
   function clauseFor(f) {
@@ -676,7 +771,7 @@
     const mask = U.el("div", "au-mask");
     const drawer = U.el("aside", "au-drawer");
     drawer.innerHTML = '<div class="dh"><div><h3 id="auDwT">—</h3><div class="meta" id="auDwM"></div></div><button class="x" id="auDwX" aria-label="关闭">×</button></div>' +
-      '<div class="db" id="auDwB"></div><div class="df"><button class="btn ghost" id="auDwPair">核对本班搭组</button><button class="btn" id="auDwCopy">复制提示</button><button class="btn primary" id="auDwClose">关闭</button></div>';
+      '<div class="db" id="auDwB"></div><div class="df"><button class="btn" id="auDwAck" style="display:none">标记已阅</button><button class="btn ghost" id="auDwPair">核对本班搭组</button><button class="btn" id="auDwCopy">复制提示</button><button class="btn primary" id="auDwClose">关闭</button></div>';
     document.body.appendChild(mask);
     document.body.appendChild(drawer);
     const closeDw = function () { mask.classList.remove("on"); drawer.classList.remove("on"); };
@@ -704,10 +799,28 @@
           (r.rule ? '<span class="cl">规则 ' + U.esc(r.rule) + (r.clause ? " · 条款 " + U.esc(r.clause) : "") + "</span>" : "") + "</div>").join("") : "") +
         '<div class="sec">条款原文</div><div class="quote">' + U.esc(clauseFor(f)) + "</div>";
       drawer.classList.add("on"); mask.classList.add("on");
+      const ackBtn = drawer.querySelector("#auDwAck");
+      if (ackBtn) {
+        const acked = isAck(A, f);
+        ackBtn.style.display = f.level === "amber" ? "" : "none";
+        ackBtn.textContent = acked ? "撤销已阅" : "标记已阅";
+        ackBtn.onclick = function () {
+          if (!setAck(A, f, !isAck(A, f))) return;
+          closeDw();
+          refreshAudit(A, scope, page);
+        };
+      }
       drawer.querySelector("#auDwPair").onclick = function () { closeDw(); go(U.hashFor("audit", { scope: scope, tab: "pair", a: f.crew[0] ? (f.crew[0].id || f.crew[0].name) : "", b: f.crew[1] ? (f.crew[1].id || f.crew[1].name) : "" })); };
       drawer.querySelector("#auDwCopy").onclick = function () { copyFlight(f); };
     }
     page.addEventListener("click", function (e) {
+      const ak = e.target.closest("[data-ack]");
+      if (ak) {
+        e.preventDefault(); e.stopPropagation();
+        const f = (A.flights || []).find((x) => x.row === +ak.getAttribute("data-ack"));
+        if (f && setAck(A, f, !isAck(A, f))) refreshAudit(A, scope, page);
+        return;
+      }
       const st = e.target.closest("[data-row]"); if (st) { openRow(+st.getAttribute("data-row")); return; }
       const pr = e.target.closest("[data-prow]"); if (pr) { openRow(+pr.getAttribute("data-prow")); return; }
       const kp = e.target.closest("[data-kpi]");
@@ -806,7 +919,7 @@
         }).then(function (v) {
           if (v !== "ok") return;
           skipPull = true;
-          S.clear(); A = null; paint(); skipPull = false;
+          S.clear(); clearAcks(); A = null; paint(); skipPull = false;
           if (opts.toast) opts.toast(shared ? "本机已清除；云端仍保留" : "已清除本机审班数据");
           if (opts.onChange) opts.onChange();
         });
@@ -821,6 +934,7 @@
           if (v !== "ok") return;
           clearCloud.disabled = true; clearCloud.textContent = "清除中…";
           S.clearCloud().then(function () {
+            clearAcks();
             A = load(); paint();
             if (opts.toast) opts.toast("云端已清除；本机审班表仍保留");
             if (opts.onChange) opts.onChange(A);
@@ -836,6 +950,7 @@
       if (btn) { btn.disabled = true; btn.textContent = "解析中…"; }
       try {
         const d = await S.parseFile(file, root.DATA);
+        clearAcks();
         S.save(d);
         paint();
         if (opts.toast) opts.toast("已导入本机：" + (d.date || file.name) + " · " + d.stats.flights + " 班；需要全员可见请点“上传云端”");
