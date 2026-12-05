@@ -131,11 +131,19 @@
         }).join(" ");
         const more = (x.blockers || []).length > 2 ? ' <span class="mini gray">+' + ((x.blockers || []).length - 2) + "</span>" : "";
         const act = x.nextAction ? esc(x.nextAction.label) : "—";
+        let ready = '<span class="mini gray">—</span>';
+        if (x.score !== null && x.score !== undefined) {
+          const v = Math.max(0, Math.min(100, Number(x.score) || 0));
+          const barCls = v >= 90 ? "ok" : v >= 70 ? "mid" : v >= 40 ? "warn" : "low";
+          ready = '<div class="readyp" title="已完成 ' + (x.met || 0) + ' 项，共 ' + (x.known || 0) + ' 项可判定">' +
+            '<span class="rdybar"><i class="' + barCls + '" style="width:' + v + '%"></i></span>' +
+            "<b>" + v + '%</b> <span class="mini gray">' + (x.met || 0) + "/" + (x.known || 0) + "</span></div>";
+        }
         return '<tr data-id="' + esc(p.id) + '">' +
           '<td><b>' + esc(p.name) + '</b> <span class="mini gray">' + esc(p.id || "") + "</span></td>" +
           "<td>" + esc(x.stageLabel || p.stageLabel || "—") + "</td>" +
           "<td>" + esc(x.nextLabel || "—") + "</td>" +
-          "<td>" + (x.score === null || x.score === undefined ? '<span class="mini gray">—</span>' : '<b>' + x.score + "%</b> <span class=\"mini gray\">" + x.met + "/" + (x.known || 0) + "</span>") + "</td>" +
+          "<td>" + ready + "</td>" +
           '<td><span class="tag ' + sm.cls + '">' + sm.t + "</span></td>" +
           "<td>" + (bl || '<span class="mini gray">—</span>') + more + "</td>" +
           "<td>" + act + "</td>" +

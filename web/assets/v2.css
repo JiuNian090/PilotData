@@ -91,6 +91,15 @@ h1,h2,h3,h4{margin:0;letter-spacing:-.01em}
 .unitbar{height:6px;border-radius:99px;background:var(--track);overflow:hidden;display:flex;margin-top:5px}
 .bar .fl{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--navy-600),var(--navy-500))}
 .bar .vv{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+/* 晋升清单“就绪”进度：条在数值左侧，低/中/高用颜色区分 */
+.readyp{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.readyp b{font-variant-numeric:tabular-nums;min-width:38px}
+.rdybar{width:64px;height:7px;border-radius:999px;background:var(--track);overflow:hidden;flex:none}
+.rdybar i{display:block;height:100%;border-radius:999px;background:var(--red)}
+.rdybar i.low{background:var(--red)}
+.rdybar i.warn{background:var(--amber)}
+.rdybar i.mid{background:var(--navy-500)}
+.rdybar i.ok{background:var(--green)}
 
 /* ---------- 名单 ---------- */
 .list{display:flex;flex-direction:column}
