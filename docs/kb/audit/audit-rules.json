@@ -1,0 +1,371 @@
+{
+  "version": "2026-12-05.2",
+  "source": "《飞行部三级审班管理规定》（2026-11-16 修订）",
+  "severity_order": [
+    "red",
+    "amber",
+    "yellow",
+    "info"
+  ],
+  "verdicts": {
+    "ok": {
+      "label": "可以同飞",
+      "desc": "未触发限制条款"
+    },
+    "ok3": {
+      "label": "可以同飞，建议三人制",
+      "desc": "增派第三名成员后更稳妥"
+    },
+    "review": {
+      "label": "可以同飞，建议核对",
+      "desc": "建议值班干部核对搭组与关注人员情况"
+    },
+    "no": {
+      "label": "存在搭组风险",
+      "desc": "触发限制性条款，建议拆分或换人"
+    },
+    "unknown": {
+      "label": "数据不足",
+      "desc": "缺年龄/关注级别/日期等关键字段，提示补录后参考"
+    }
+  },
+  "rules": [
+    {
+      "id": "A01",
+      "title": "每套机组最多 1 名作风类/技术类关注人员",
+      "clause": "4.2",
+      "category": "组",
+      "level": "red",
+      "trigger": "同一航班机组中“作风类关注 + 技术类关注”人数 ≥ 2",
+      "logic": "count(crew where watchlist in (作风类,技术类)) >= 2 → 禁止",
+      "action": "必须拆分：保留风险最低的 1 人，另一人换组；换人后重新走二级/三级审班",
+      "inputs": [
+        "crew.watchlist.category"
+      ],
+      "quote": "每套飞行组中最多有1名作风类或技术类关注人员",
+      "tags": []
+    },
+    {
+      "id": "A02",
+      "title": "一般/高度关注作风类机长 → 三人制",
+      "clause": "4.2",
+      "category": "组",
+      "level": "amber",
+      "trigger": "机长 watchlist=作风类 且 level ∈ {一般关注, 重点关注, 高度关注}",
+      "logic": "crew.captain.watchlist(作风类, level>=一般) → required_crew=3",
+      "action": "增派第三名机组成员；若无法增派，二级审班出具书面意见并升级三级",
+      "inputs": [
+        "crew.captain.watchlist.level"
+      ],
+      "quote": "一般关注或高度关注的作风类关注机长：安排三人制",
+      "tags": []
+    },
+    {
+      "id": "A03",
+      "title": "作风类关注副驾的二人制/三人制边界",
+      "clause": "4.2",
+      "category": "组",
+      "level": "amber",
+      "trigger": "副驾 watchlist=作风类（一般/高度）且机组为二人制",
+      "logic": "if captain.rank >= D: 2 人制可接受（人力不足时）；else 必须 3 人制",
+      "action": "C 类及以下机长搭组时必须加第三成员；D 类以上可二人制但需在审班意见中注明",
+      "inputs": [
+        "crew.fo.watchlist.level",
+        "crew.captain.rank"
+      ],
+      "quote": "与D类以上机长搭组，可2人制",
+      "tags": []
+    },
+    {
+      "id": "A04",
+      "title": "关注人员/新运行人员不得执行重要航班、高高原",
+      "clause": "4.2",
+      "category": "班",
+      "level": "red",
+      "trigger": "航班 is 重要保障/VIP/高高原 且 机组含 一般/高度作风关注 或 新运行人员",
+      "logic": "flight.priority or flight.highland → 禁止 watchlist(level>=一般) / new_ops",
+      "action": "换组或换航班；确需执行须三级审班专项批准并记录理由",
+      "inputs": [
+        "flight.priority",
+        "flight.highland",
+        "crew.watchlist",
+        "crew.new_ops"
+      ],
+      "quote": "不得执行重要航班、高高原机场等航线",
+      "tags": []
+    },
+    {
+      "id": "A05",
+      "title": "“三新”人员首月三人制 / 新高阶三月限制",
+      "clause": "4.2",
+      "category": "组",
+      "level": "amber",
+      "trigger": "新机长（首聘）、新改装 ≤ 1 个月；新高阶机长 ≤ 3 个月",
+      "logic": "new_captain or new_conversion (<=30d) → 3 人制；new_senior (<=90d) → 特殊机场不授权起落",
+      "action": "按“三新”标签加第三成员；新高阶机长在特殊机场/区域仅作监控或换座",
+      "inputs": [
+        "crew.new_captain_since",
+        "crew.new_conversion_since",
+        "crew.new_senior_since"
+      ],
+      "quote": "新机长、新改装人员第一个月三人制运行",
+      "tags": []
+    },
+    {
+      "id": "A06",
+      "title": "新运行人员首月三人制 + 分部专项搭组",
+      "clause": "4.2",
+      "category": "组",
+      "level": "amber",
+      "trigger": "临时分流/更换基地到深圳运行 ≤ 1 个月",
+      "logic": "new_ops (<=30d) → 3 人制 且 需分部评估的专项搭组方案",
+      "action": "提示确认分部专项搭组方案；未备案时标注数据不足",
+      "inputs": [
+        "crew.new_ops_since"
+      ],
+      "quote": "原则上前一个月安排三人制运行",
+      "tags": []
+    },
+    {
+      "id": "A07",
+      "title": "健康关注：高度三人制、一般增强",
+      "clause": "4.2",
+      "category": "组",
+      "level": "amber",
+      "trigger": "健康关注人员上航班",
+      "logic": "health=高度 → 3 人制；health=一般 → 搭组增强（原则上 3 人制）",
+      "action": "高度关注必须三人制；一般关注核对搭组实力并提示分部",
+      "inputs": [
+        "crew.health_level"
+      ],
+      "quote": "健康关注中的高度关注人员安排三人制运行",
+      "tags": []
+    },
+    {
+      "id": "A08",
+      "title": "55 周岁及以上机长：三人制 + 一副 B 类以上",
+      "clause": "2.4.1.1",
+      "category": "组",
+      "level": "red",
+      "trigger": "机长年龄 ≥ 55（或排班表标“③55岁”）",
+      "logic": "captain.age>=55 → required_crew=3 且 至少一名副驾 rank>=B；二人制或副驾<B → 不合规",
+      "action": "二人制直接判红，必须增派 B 类以上副驾或第三成员",
+      "inputs": [
+        "crew.captain.age",
+        "crew.fo.rank"
+      ],
+      "quote": "55周岁及以上机长执飞航班，同时一副B类以上副驾",
+      "tags": []
+    },
+    {
+      "id": "A09",
+      "title": "特殊机场航线尽量三人制",
+      "clause": "2.4.1.1",
+      "category": "班",
+      "level": "yellow",
+      "trigger": "航段含 大理 DLU / 丽江 LJG / 大连 DLC / 西双版纳 JHG",
+      "logic": "route intersects special_airports → prefer_crew=3",
+      "action": "人力富裕时加第三成员；二人制需在风险提示中标注",
+      "inputs": [
+        "flight.airports"
+      ],
+      "quote": "特殊机场航线：大理、丽江、大连、西双版纳",
+      "tags": []
+    },
+    {
+      "id": "A10",
+      "title": "国际航线尽量三人制",
+      "clause": "2.4.1.1",
+      "category": "班",
+      "level": "yellow",
+      "trigger": "航段含国际/地区机场",
+      "logic": "flight.international → prefer_crew=3",
+      "action": "人力富裕时加第三成员；二人制需在风险提示中标注",
+      "inputs": [
+        "flight.airports"
+      ],
+      "quote": "国际航线",
+      "tags": []
+    },
+    {
+      "id": "A11",
+      "title": "四段航班尽量三人制",
+      "clause": "2.4.1.1",
+      "category": "班",
+      "level": "amber",
+      "trigger": "当日计划航段数 ≥ 4",
+      "logic": "flight.segments>=4 → prefer_crew=3",
+      "action": "优先增派第三成员；核对值勤期与疲劳风险",
+      "inputs": [
+        "flight.segments"
+      ],
+      "quote": "当日计划执行四段航班的机组",
+      "tags": []
+    },
+    {
+      "id": "A12",
+      "title": "D 类机长 + 不满 1 年 A2 副驾 → 三人制",
+      "clause": "2.4.1.1",
+      "category": "组",
+      "level": "amber",
+      "trigger": "机长 rank=D 且副驾 A2 放行不满 1 年",
+      "logic": "captain.rank==D and fo.a2_since<365d → 3 人制",
+      "action": "增派第三成员；A2 放行日期缺失时判“数据不足”并提示补录",
+      "inputs": [
+        "crew.captain.rank",
+        "crew.fo.a2_since"
+      ],
+      "quote": "D类机长和不满1年放A2的副驾",
+      "tags": []
+    },
+    {
+      "id": "A13",
+      "title": "C 类机长 + B 类副驾互搭 → 三人制",
+      "clause": "2.4.1.1",
+      "category": "组",
+      "level": "amber",
+      "trigger": "机长 rank=C 且副驾 rank=B",
+      "logic": "captain.rank==C and fo.rank==B → 3 人制",
+      "action": "增派第三成员；排班表已用“③”标注的视为已按三人制预排，核对实际人数",
+      "inputs": [
+        "crew.captain.rank",
+        "crew.fo.rank"
+      ],
+      "quote": "C类机长和B类副驾互搭时",
+      "tags": []
+    },
+    {
+      "id": "A14",
+      "title": "同乘机长 → 三人制",
+      "clause": "2.4.1.1",
+      "category": "组",
+      "level": "yellow",
+      "trigger": "同一航班含 2 名及以上机长（含教员/检查员）",
+      "logic": "count(crew.rank startswith CAP)>=2 → prefer_crew=3",
+      "action": "核对同乘目的与搭配；非训练/检查任务时提示",
+      "inputs": [
+        "crew.rank"
+      ],
+      "quote": "同乘机长",
+      "tags": []
+    },
+    {
+      "id": "A15",
+      "title": "18:00 后起飞 / 00:00 后落地 / 特殊天气 → 优先三人制",
+      "clause": "2.4.1.1",
+      "category": "班",
+      "level": "yellow",
+      "trigger": "起飞 ≥18:00 或落地 ≤00:00 或当日有特殊天气/增强要求",
+      "logic": "late_dep or late_arr or weather_enhance → prefer_crew=3",
+      "action": "人力富裕时优先加第三成员；与疲劳、值勤期一起评估",
+      "inputs": [
+        "flight.dep",
+        "flight.arr",
+        "weather.enhance"
+      ],
+      "quote": "计划18:00之后起飞的航班",
+      "tags": []
+    },
+    {
+      "id": "A16",
+      "title": "受关注航线机长等级下限",
+      "clause": "2.4.1.1",
+      "category": "班",
+      "level": "red",
+      "trigger": "航段含 广元/义乌/兰州 或 茅台",
+      "logic": "GYS/YIW/LHW → captain.rank>=D；WMT → captain.rank>=E",
+      "action": "低于下限直接判红，必须换机长；换人后重新审班",
+      "inputs": [
+        "flight.airports",
+        "crew.captain.rank"
+      ],
+      "quote": "广元、义乌、兰州安排D类以上机长，茅台安排E类以上机长",
+      "tags": []
+    },
+    {
+      "id": "A17",
+      "title": "180 天未飞机场机长必须提示",
+      "clause": "2.3.1",
+      "category": "人",
+      "level": "amber",
+      "trigger": "机长 180 天内未飞某机场（审班表标红/Sheet2 清单）",
+      "logic": "captain.recent_airport_gap → 标注风险提示并核对近期经历",
+      "action": "在《运行安全风险提示》中单列；必要时安排带飞/换组",
+      "inputs": [
+        "flight.airports",
+        "crew.captain.recent_airports"
+      ],
+      "quote": "180天未执行航线任务机长情况",
+      "tags": []
+    },
+    {
+      "id": "A18",
+      "title": "一级/二级不得与三级为同一人",
+      "clause": "3.7",
+      "category": "流程参考",
+      "level": "info",
+      "trigger": "一级或二级审班员 == 三级审班员",
+      "logic": "auditor_role_overlap → 制度参考，页面不校验角色",
+      "action": "页面仅展示条款；值班人员安排由值班干部按制度掌握",
+      "inputs": [],
+      "quote": "一级和二级审班员不能和三级审班员为同一人",
+      "tags": []
+    },
+    {
+      "id": "A19",
+      "title": "机组变更需按制度重新审班（制度参考）",
+      "clause": "3.8",
+      "category": "流程参考",
+      "level": "info",
+      "trigger": "当日发生病事假/衔接/超时/返航备降等导致机组变更",
+      "logic": "crew_changed → 制度参考，页面不跟踪状态",
+      "action": "变更后按制度重新走三级审班；本系统仅提示、不记录状态",
+      "inputs": [],
+      "quote": "再次发起三级审班",
+      "tags": []
+    },
+    {
+      "id": "A20",
+      "title": "三级审班时限与角色",
+      "clause": "6",
+      "category": "流程",
+      "level": "info",
+      "trigger": "每日审班流程",
+      "logic": "16:10 天气 / 16:30 实力要求 / 18:00 预排 / 18:10 一级 / 18:40 二级 / 19:00 三级",
+      "action": "页面展示制度时限供参考；不设倒计时、不通知、不标超时",
+      "inputs": [],
+      "quote": "于19：00前，在天健系统完成次日三级审班和系统确认",
+      "tags": []
+    },
+    {
+      "id": "A21",
+      "title": "外公司机组由派出公司审核",
+      "clause": "3.8",
+      "category": "流程",
+      "level": "info",
+      "trigger": "在深圳运行的外公司机组",
+      "logic": "crew.airline != CSN → 仅做航前风险提醒",
+      "action": "仅作航前风险提醒；不纳入本公司搭组提示",
+      "inputs": [
+        "crew.airline"
+      ],
+      "quote": "由机组派出公司进行机组实力审核确认",
+      "tags": []
+    },
+    {
+      "id": "A22",
+      "title": "关注名单与运行标签维护",
+      "clause": "5",
+      "category": "数据",
+      "level": "info",
+      "trigger": "关注人员进入/退出/级别变化",
+      "logic": "watchlist.version++ → 当日审班重算",
+      "action": "运行管理室维护名单；本系统只读展示，不生成历史快照",
+      "inputs": [
+        "watchlist"
+      ],
+      "quote": "录入审班程序，并在排班系统做好运行标签",
+      "tags": []
+    }
+  ]
+}

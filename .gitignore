@@ -28,6 +28,10 @@ docs/kb/manual*.txt
 ~$*
 *.bak
 
+# 审班方案/原型/过程截图：只在本地讨论，不进仓库
+docs/审班提示-*
+docs/assets/audit/
+
 # 本地工具与临时目录
 _wps/
 _work/

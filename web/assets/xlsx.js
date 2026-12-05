@@ -4,10 +4,22 @@
 "use strict";
 
 /* --- 极简 xlsx 读取：拆 zip + 解压 + 解析工作表 --- */
-async function inflateRaw(u8){
+async function inflateRaw(u8, maxBytes){
   const ds=new DecompressionStream("deflate-raw");
-  const st=new Blob([u8]).stream().pipeThrough(ds);
-  return new Uint8Array(await new Response(st).arrayBuffer());
+  const reader=new Blob([u8]).stream().pipeThrough(ds).getReader();
+  const chunks=[]; let total=0;
+  while(true){
+    const r=await reader.read();
+    if(r.done) break;
+    chunks.push(r.value); total+=r.value.length;
+    if(maxBytes && total>=maxBytes){
+      try{ await reader.cancel(); }catch(e){}
+      break;
+    }
+  }
+  const out=new Uint8Array(total); let p=0;
+  for(const c of chunks){ out.set(c,p); p+=c.length; }
+  return out;
 }
 async function unzip(u8){
   const dv=new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
@@ -21,14 +33,16 @@ async function unzip(u8){
   const dec=new TextDecoder();
   for(let i=0;i<cnt;i++){
     if(dv.getUint32(p,true)!==0x02014b50) break;
-    const method=dv.getUint16(p+10,true), csize=dv.getUint32(p+20,true);
+    const method=dv.getUint16(p+10,true), csize=dv.getUint32(p+20,true), usize=dv.getUint32(p+24,true);
     const nlen=dv.getUint16(p+28,true), elen=dv.getUint16(p+30,true), clen=dv.getUint16(p+32,true);
     const lho=dv.getUint32(p+42,true);
     const name=dec.decode(u8.subarray(p+46,p+46+nlen));
     const lnlen=dv.getUint16(lho+26,true), lelen=dv.getUint16(lho+28,true);
     const start=lho+30+lnlen+lelen;
     const raw=u8.subarray(start,start+csize);
-    out[name]= method===0 ? raw : await inflateRaw(raw);
+    /* 大工作表（常见于“格式刷到 1048576 行”的任务表）只解压头部，
+       避免为了前几百行把几十 MB 全解出来、卡住主线程。 */
+    out[name]= method===0 ? raw : await inflateRaw(raw, usize > 8*1024*1024 ? 2*1024*1024 : 0);
     p+=46+nlen+elen+clen;
   }
   return out;
@@ -44,9 +58,15 @@ function parseSharedXml(xml){
   }
   return out;
 }
-function parseSheetXml(xml, shared){
+function parseSheetXml(xml, shared, maxRows){
   const rows=[]; const rowRe=/<row[^>]*>([\s\S]*?)<\/row>/g; let rm;
+  const cap = maxRows || 20000;
+  let seen = 0;
   while((rm=rowRe.exec(xml))){
+    /* 有些工作簿会把空行/格式行写到 1048576 行，整表 XML 可达几十 MB。
+       只取前 cap 行，并跳过没有单元格的空行，避免无意义的解析。 */
+    if(++seen > cap) break;
+    if(rm[1].indexOf("<c") < 0) continue;
     const arr=[];
     const cellRe=/<c([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g; let cm;
     while((cm=cellRe.exec(rm[1]))){
@@ -99,7 +119,8 @@ function sheetNameMap(files, dec) {
   return map;
 }
 
-async function readWorkbook(file) {
+async function readWorkbook(file, opts) {
+  opts = opts || {};
   const u8 = new Uint8Array(await file.arrayBuffer());
   const files = await unzip(u8);
   const dec = new TextDecoder();
@@ -108,12 +129,12 @@ async function readWorkbook(file) {
   const names = sheetNameMap(files, dec);
   const keys = Object.keys(files).filter(k => /^xl\/worksheets\/sheet\d+\.xml$/.test(k))
     .sort((a, b) => sheetNumber(a) - sheetNumber(b));
-  return keys.map((k, i) => ({ name: names[k] || ("工作表" + (i + 1)), file: k, rows: parseSheetXml(dec.decode(files[k]), shared) }));
+  return keys.map((k, i) => ({ name: names[k] || ("工作表" + (i + 1)), file: k, rows: parseSheetXml(dec.decode(files[k]), shared, opts.maxRows) }));
 }
 
 // 多表工作簿 -> { 表名: rows[][] }，喂给规则引擎
-async function readSheets(file) {
-  const list = await readWorkbook(file);
+async function readSheets(file, opts) {
+  const list = await readWorkbook(file, opts);
   const out = {};
   list.forEach(s => { out[s.name] = s.rows; });
   return { list: list, data: out };

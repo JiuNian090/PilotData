@@ -1,0 +1,612 @@
+/* 审班提示页：只读信息提示。不执行审批、不记录结论、不跟踪审班状态。
+   数据来自本机导入的飞行任务表（SZAuditData），与人员台账分开存储。 */
+(function (root) {
+  "use strict";
+  const U = root.SZUI;
+  const S = root.SZAuditData;
+
+  const TIME_ROWS = [
+    ["16:10", "GOC 转发次日天气要求", "一级值班干部"],
+    ["16:30", "发布实力要求（无特殊则发“无要求”）", "一级"],
+    ["18:00", "运行室交预排任务表", "运行室"],
+    ["18:10", "完成审班、发布风险提示", "一级"],
+    ["18:40", "按分工调整机组", "二级"],
+    ["19:00", "完成审班（南航智飞提交，制度要求）", "三级"]
+  ];
+
+  function load() { return S ? S.load() : null; }
+  function scopeNow() {
+    const q = U.qs ? U.qs() : {};
+    if (q.scope === "unit" || q.scope === "base") return q.scope;
+    try { const s = localStorage.getItem("sz_audit_scope_v1"); if (s === "unit" || s === "base") return s; } catch (e) {}
+    return "unit";
+  }
+  function inScope(f) { return (f.crew || []).some((c) => c.inLedger); }
+  function unitFlights(A) { return (A.flights || []).filter((f) => !f.backup && inScope(f)); }
+  function baseFlights(A) { return (A.flights || []).filter((f) => !f.backup); }
+  function viewFlights(A, scope) { return scope === "unit" ? unitFlights(A) : baseFlights(A); }
+  function count(A, scope, lv) { return viewFlights(A, scope).filter((f) => f.level === lv).length; }
+  function stars(A, scope) {
+    const seen = new Set(), out = [];
+    const all = scope === "unit" ? (A.flights || []).filter(inScope) : (A.flights || []);
+    all.forEach((f) => (f.crew || []).forEach((c) => {
+      if (!(c.zk || c.star)) return;
+      if (scope === "unit" && !c.inLedger) return;
+      const k = c.id || c.name;
+      if (seen.has(k)) return;
+      seen.add(k);
+      out.push(Object.assign({}, c, { flight: f, cat: (c.zk && c.zk.cat) || "★未分类", lv: (c.zk && c.zk.level) || "" }));
+    }));
+    return out;
+  }
+  function unitCrewCount(A) {
+    const set = new Set();
+    unitFlights(A).forEach((f) => f.crew.forEach((c) => { if (c.inLedger) set.add(c.id || c.name); }));
+    return set.size;
+  }
+  function crewCount(A, scope) {
+    const set = new Set();
+    viewFlights(A, scope).forEach((f) => f.crew.forEach((c) => set.add(c.id || c.name)));
+    return set.size;
+  }
+  function gapCount(A, scope) { return viewFlights(A, scope).filter((f) => f.level === "amber" && f.crew.length < 3).length; }
+  function lvName(lv) { return lv === "red" ? "红线" : lv === "amber" ? "需三人制" : lv === "yellow" ? "提示" : "无提示"; }
+  function rankName(c) { return S ? S.rankName(c.rank) : (c.rankCn || c.rank); }
+  function rankShort(c) { return S ? S.rankShort(c.rank) : (c.rank || "?"); }
+  function fnoShort(f) { const a = String(f.fno || "").split("/"); return a[0] + (a.length > 1 ? "+" + (a.length - 1) : ""); }
+  function uniqRisks(f) {
+    const seen = {}, out = [];
+    (f.risks || []).forEach((r) => {
+      const k = r.rule || r.text;
+      if (seen[k]) return;
+      seen[k] = 1; out.push(r);
+    });
+    return out;
+  }
+
+  function crewCap(c) {
+    const tech = (c.zk && c.zk.cat === "技术类") || (!c.zk && c.star);
+    const mk = [];
+    if (c.is3) mk.push('<span class="mk amber">③</span>');
+    if (c.is55) mk.push('<span class="mk red">55</span>');
+    if (c.star) mk.push('<span class="mk ' + (tech ? "amber" : "red") + '">★</span>');
+    if (c.cat3) mk.push('<span class="mk gray">Ⅲ</span>');
+    let cls = "";
+    if (c.is55 || (c.zk && c.zk.cat !== "技术类")) cls = "hot";
+    else if (tech) cls = "tech";
+    return '<span class="au-cap ' + cls + '" title="' + U.esc(rankName(c)) + '"><span class="r">' + U.esc(rankShort(c)) + "</span>" + U.esc(c.name) + mk.join("") + "</span>";
+  }
+
+  function riskHtml(f) {
+    const rs = uniqRisks(f).slice(0, 2);
+    if (!rs.length) return "";
+    return '<div class="risk">' + rs.map((r) => '<div class="txt ' + (r.satisfied ? "sat" : "") + '"><i>' +
+      (r.satisfied ? "✓" : f.level === "red" ? "✕" : "!") + "</i><span>" + U.esc(r.text) + "</span></div>").join("") + "</div>";
+  }
+
+  function stripHtml(f, scope) {
+    const tags = [];
+    if (f.intl) tags.push('<span class="au-tag intl">国际</span>');
+    (f.special || []).forEach((s) => tags.push('<span class="au-tag sp">' + U.esc(s) + "</span>"));
+    if ((f.segs || 1) >= 4) tags.push('<span class="au-tag hi">四段</span>');
+    if (scope === "unit") {
+      const n = (f.crew || []).filter((c) => c.inLedger).length;
+      tags.push('<span class="au-tag unit">本分部 ' + n + "</span>");
+    }
+    const badge = f.level === "amber" && f.crew.length >= 3 ? "需核对" : lvName(f.level);
+    return '<div class="au-strip ' + f.level + (uniqRisks(f).length ? " has-risk" : "") + '" data-row="' + f.row + '" data-search="' +
+      U.esc([f.fno, f.route, f.dep, (f.crew || []).map((c) => c.name).join(" ")].join(" ")) + '">' +
+      '<div class="t">' + U.esc(f.dep || "--:--") + "<small>" + U.esc((f.arr || "").slice(0, 5)) + "</small></div>" +
+      '<div class="fn">' + U.esc(fnoShort(f)) + "<small>" + U.esc((f.fleet || "") + " · " + (f.tail || "")) + "</small></div>" +
+      '<div class="rt"><span>' + U.esc(f.route || (f.backup ? "备份组" : "")) + "</span>" + tags.join("") + "</div>" +
+      '<div class="crew">' + (f.crew || []).map(crewCap).join("") + "</div>" +
+      riskHtml(f) +
+      '<div class="bd"><span class="au-badge ' + f.level + '">' + badge + "</span>" +
+      (uniqRisks(f).length > 2 ? '<span class="au-sat">+' + (uniqRisks(f).length - 2) + " 条</span>" : "") + "</div>" +
+      "</div>";
+  }
+
+  function topbar() {
+    const A = load();
+    if (!A) return null;
+    const cur = scopeNow();
+    const u = unitFlights(A).length, b = baseFlights(A).length;
+    const box = U.el("div", "au-topscope");
+    box.innerHTML = '<span class="lb">视角</span>' +
+      '<button type="button" data-top-scope="unit" class="' + (cur === "unit" ? "on" : "") + '">五分部 <b>' + u + "</b></button>" +
+      '<button type="button" data-top-scope="base" class="' + (cur === "base" ? "on" : "") + '">全基地 <b>' + b + "</b></button>";
+    box.querySelectorAll("button").forEach((btn) => {
+      btn.onclick = function () {
+        const s = btn.getAttribute("data-top-scope");
+        try { localStorage.setItem("sz_audit_scope_v1", s); } catch (e) {}
+        location.hash = U.hashFor("audit", { scope: s });
+      };
+    });
+    return box;
+  }
+
+  function band(A, scope, stats) {
+    const n = stats.flights, ppl = stats.stars;
+    return '<div class="au-band"><div>' +
+      '<div class="d">' + U.esc(A.date || "日期未识别") + "<small>" + U.esc(A.weekday || "") + "</small></div>" +
+      '<div class="sub"><b>深圳基地 320/330</b><span>·</span><b>' + (scope === "unit" ? "五分部视角" : "全基地视角") + "</b>" +
+      "<span>·</span>" + n + " 班 / " + stats.crew + " 人<span>·</span>任务表 " + U.esc(A.importedAt || "已导入") +
+      '<span class="ro">只读 · 仅提示</span></div>' +
+      "</div>" +
+      '<div class="right"><div class="t">制度时限 19:00（参考）</div><div class="v">' + (scope === "unit" ? "五分部" : "全基地") +
+      '</div><div class="n">' + U.esc(A.source || "") + "</div></div>" +
+      "</div>";
+  }
+
+  function kpis(A, scope) {
+    const red = count(A, scope, "red"), amb = count(A, scope, "amber"), yel = count(A, scope, "yellow");
+    const ppl = stars(A, scope).length, gap = gapCount(A, scope);
+    return '<div class="au-kpis">' +
+      '<div class="au-kpi red" data-kpi="red"><div class="lb">红线提示</div><div class="vv">' + red + '</div><div class="sb">需要调整机组或增派人员</div></div>' +
+      '<div class="au-kpi amber" data-kpi="amber"><div class="lb">需核对 / 需补人</div><div class="vv">' + amb + '</div><div class="sb">' + gap + " 班当前仅 2 人</div></div>" +
+      '<div class="au-kpi info" data-kpi="star"><div class="lb">在班重点人员</div><div class="vv">' + ppl + '</div><div class="sb">仅列' + (scope === "unit" ? "本分部" : "全基地") + "命中人员</div></div>" +
+      "</div>" +
+      '<div class="au-note"><b>信息提示，不作为运行依据。</b>本页只提供审班参考，不执行审批、不放行、不替代天健/南航智飞；实际运行以公司手册、值班领导决定为准。</div>';
+  }
+
+  function banner(A, scope) {
+    const n = viewFlights(A, scope).length, red = count(A, scope, "red"), amb = count(A, scope, "amber"), ppl = stars(A, scope).length;
+    if (scope === "unit") {
+      const br = count(A, "base", "red");
+      return '<div class="au-banner"><span class="ic">' + (red ? "⚠" : "✓") + '</span><div><span class="lb">五分部视角 ' + n + " 班 · " + red + " 条红线。</span>" +
+        amb + " 班需核对，" + ppl + " 名重点人员。" + (br ? "全基地另有 <b>" + br + "</b> 条红线，均未匹配到五分部机组；" : "全基地红线均未匹配到五分部机组；") +
+        '<button type="button" class="link" data-goto-scope="base">查看全基地 →</button></div><button type="button" class="x" aria-label="收起">×</button></div>';
+    }
+    return '<div class="au-banner alert"><span class="ic">⚠</span><div><span class="lb">全基地 ' + n + " 班 · " + red + " 条红线：</span>" +
+      "均为 55 岁以上机长未搭配 B 类以上副驾。建议在 18:40 前调整，或增派 B 类以上副驾转三人制。</div><button type=\"button\" class=\"x\" aria-label=\"收起\">×</button></div>";
+  }
+
+  function peopleHtml(A, scope) {
+    const list = stars(A, scope);
+    if (!list.length) return '<div class="au-empty" style="padding:18px">当前视角没有重点人员</div>';
+    return '<div class="au-people">' + list.map((p) => {
+      const cls = p.zk && p.zk.level === "重点关注" ? "p1" : "p2";
+      const f = p.flight || {};
+      return '<div class="au-pcard ' + cls + '" data-prow="' + f.row + '">' +
+        '<div class="au-pav">' + U.esc(String(p.name || "").slice(-2)) + "</div>" +
+        '<div class="who"><b>' + U.esc(p.name) + '</b><span class="cat">' + U.esc(p.zk ? p.cat : "★未分类") + "</span>" +
+        '<div class="meta">' + U.esc(rankName(p)) + " · " + U.esc(fnoShort(f)) + " " + U.esc(f.dep || "") + " · " + (f.crew || []).length + " 人</div>" +
+        '<div class="sug">' + U.esc(p.zk ? (p.zk.level || "未定级") + " · " + (p.zk.cat || "") : "排班表标★，级别待核") + "</div>" +
+        "</div></div>";
+    }).join("") + "</div>";
+  }
+
+  function railHtml(A, scope) {
+    const st = A.stats || {};
+    const unitN = unitFlights(A).length, unitCrew = unitCrewCount(A);
+    const matched = st.matched || 0, allCrew = st.uniqueCrew || 0;
+    return '<aside class="au-rail">' +
+      '<section class="au-card"><header><h4>审班时限参考</h4><span class="hint">制度</span></header><div class="body"><div class="au-time">' +
+      TIME_ROWS.map((r) => '<div class="tr"><div class="k">' + r[0] + '</div><div class="m"><b>' + U.esc(r[1]) + "</b><small>" + U.esc(r[2]) + "</small></div></div>").join("") +
+      '<div class="foot">以上仅为规定时限，本系统不跟踪实际完成状态。</div></div></div></section>' +
+      '<section class="au-card"><header><h4>' + (scope === "unit" ? "五分部重点人员" : "今日重点人员") + '</h4><span class="hint">' + stars(A, scope).length + " 人</span></header><div class=\"body\">" + peopleHtml(A, scope) + "</div></section>" +
+      '<section class="au-card"><header><h4>数据体检</h4><span class="hint">已校验</span></header><div class="body"><div class="au-health">' +
+      '<div class="row"><span>任务表日期</span><b>' + U.esc(A.date || "—") + "</b></div>" +
+      '<div class="row"><span>全基地 / 五分部</span><b>' + (st.flights || 0) + " 班 / " + unitN + " 班</b></div>" +
+      '<div class="row"><span>全基地 / 五分部机组</span><b>' + allCrew + " / " + unitCrew + " 人</b></div>" +
+      '<div class="row"><span>台账命中</span><b>' + matched + " / " + allCrew + "</b></div>" +
+      '<div class="row"><span>未建档</span><b>' + (st.unmatched || 0) + "</b></div>" +
+      '<div class="row"><span>180 天名单</span><b>' + ((A.sheet2 || []).length) + " 人</b></div>" +
+      '<div class="note">五分部按姓名 + 员工号匹配台账；未建档人员只跑排班表通用规则，关注级别与三新不判断。审班数据独立存储，不参与台账预警。</div>' +
+      "</div></div></section></aside>";
+  }
+
+  function todayHtml(A, scope) {
+    return band(A, scope, { flights: viewFlights(A, scope).length, crew: scope === "unit" ? unitCrewCount(A) : crewCount(A, "base"), stars: stars(A, scope).length }) +
+      kpis(A, scope) +
+      '<div class="au-tabs"><button class="on" data-tab="today">今日提示</button><button data-tab="pair">搭组核查</button><button data-tab="kb">规则与依据</button></div>' +
+      '<div class="au-toolbar"><div class="au-chips">' +
+      '<button class="au-chip on" data-f="focus">待处理 <b>' + (count(A, scope, "red") + count(A, scope, "amber")) + "</b></button>" +
+      '<button class="au-chip" data-f="all">全部 <b>' + viewFlights(A, scope).length + "</b></button>" +
+      '<button class="au-chip red" data-f="red"><i class="dt r"></i>红线 <b>' + count(A, scope, "red") + "</b></button>" +
+      '<button class="au-chip" data-f="star"><i class="dt"></i>重点人员 <b>' + stars(A, scope).length + "</b></button>" +
+      '</div><label class="au-search"><input type="search" id="auQ" placeholder="航班号 / 姓名 / 航段"></label><span class="au-sort">排序 风险优先 · 同级按起飞时间</span></div>' +
+      '<div id="auBanner">' + banner(A, scope) + "</div>" +
+      '<div class="au-body"><div class="au-list" id="auList"></div>' + railHtml(A, scope) + "</div>";
+  }
+
+  function pairHtml(A, scope) {
+    return band(A, scope, { flights: viewFlights(A, scope).length, crew: scope === "unit" ? unitCrewCount(A) : crewCount(A, "base"), stars: stars(A, scope).length }) +
+      '<div class="au-tabs"><button data-tab="today">今日提示</button><button class="on" data-tab="pair">搭组核查</button><button data-tab="kb">规则与依据</button></div>' +
+      '<div class="au-pair"><div class="au-pairbox"><div class="au-pick">' +
+      '<select id="auA"></select><button class="sw" id="auSwap" title="交换">⇄</button><select id="auB"></select></div>' +
+      '<div id="auVerdict"></div>' +
+      '<div class="au-pairnote"><b>提示口径：</b>只列五档——未触发提示 / 可以同飞，建议三人制 / 可以同飞，建议核对 / 存在搭组风险 / 数据不足。不使用加权评分，每条结论都能回到规则与条款原文。</div>' +
+      '</div><div class="au-pairside"><div class="au-card"><header><h4>快速选择</h4><span class="hint">从今日航班中选</span></header><div class="body"><div class="au-quick" id="auQuick"></div></div></div>' +
+      '<div class="au-card"><header><h4>查看说明</h4></header><div class="body"><div class="au-pairnote">这里只做两人组合的提示，不给出“批准/不批准”。实际搭组仍需按当天气象、运行要求与值班领导决定执行。</div></div></div></div></div>';
+  }
+
+  function kbHtml(A, scope) {
+    return band(A, scope, { flights: viewFlights(A, scope).length, crew: scope === "unit" ? unitCrewCount(A) : crewCount(A, "base"), stars: stars(A, scope).length }) +
+      '<div class="au-tabs"><button data-tab="today">今日提示</button><button data-tab="pair">搭组核查</button><button class="on" data-tab="kb">规则与依据</button></div>' +
+      '<div class="au-kb"><div class="au-kbsearch"><input type="search" id="auKbQ" placeholder="按规则号 / 条款 / 关键词筛"><span class="cnt" id="auKbCnt"></span></div>' +
+      '<div id="auKbTable"></div><div class="au-sections" id="auSections"></div></div>';
+  }
+
+  function render(host) {
+    clearDrawers();
+    const A = load();
+    host.innerHTML = "";
+    if (!A) {
+      const box = U.el("div", "au-blank");
+      box.innerHTML = '<div class="k">AUDIT BRIEFING · READ ONLY</div><h3>还没有导入审班任务表</h3>' +
+        '<p>请到“数据与规则”页的“审班数据源”导入深圳基地 320/330 飞行任务表（.xlsx）。文件只在这台电脑解析，不会上传；导入后只影响审班提示，不改人员台账、预警和晋升数据。</p>' +
+        '<div class="acts"><button class="btn primary" id="auGoData">去导入审班数据</button><button class="btn" id="auGoHome">回到预警概览</button></div>';
+      host.appendChild(box);
+      const gd = box.querySelector("#auGoData"); if (gd) gd.onclick = () => { location.hash = "#/data"; };
+      const gh = box.querySelector("#auGoHome"); if (gh) gh.onclick = () => { location.hash = "#/overview"; };
+      return;
+    }
+    const scope = scopeNow();
+    const page = U.el("div", "audit-page");
+    page.innerHTML = todayHtml(A, scope);
+    host.appendChild(page);
+    bind(A, scope, page);
+
+    // 抽屉容器
+    const mask = U.el("div", "au-mask");
+    const drawer = U.el("aside", "au-drawer");
+    drawer.innerHTML = '<div class="dh"><div><h3 id="auDwT">—</h3><div class="meta" id="auDwM"></div></div><button class="x" id="auDwX" aria-label="关闭">×</button></div>' +
+      '<div class="db" id="auDwB"></div><div class="df"><button class="btn ghost" id="auDwPair">核对本班搭组</button><button class="btn" id="auDwCopy">复制提示</button><button class="btn primary" id="auDwClose">关闭</button></div>';
+    document.body.appendChild(mask);
+    document.body.appendChild(drawer);
+    function closeDw() { mask.classList.remove("on"); drawer.classList.remove("on"); }
+    mask.onclick = closeDw;
+    drawer.querySelector("#auDwX").onclick = closeDw;
+    drawer.querySelector("#auDwClose").onclick = closeDw;
+    document.addEventListener("keydown", function escDw(e) { if (e.key === "Escape") closeDw(); });
+
+    let cur = null;
+    function openRow(row) {
+      const f = (A.flights || []).find((x) => x.row === row);
+      if (!f) return;
+      cur = f;
+      const v = f.level === "red" ? ["red", "✕ 存在搭组风险", (uniqRisks(f)[0] || {}).text || "触发红线规则，建议调整机组或增派人员。"]
+        : f.level === "amber" ? ["amber", "△ 需人工核对", (uniqRisks(f)[0] || {}).text || "触发橙线规则，建议补足人数或增派人员后复核。"]
+          : f.level === "yellow" ? ["yellow", "○ 未触发限制，附提示", (uniqRisks(f)[0] || {}).text || "有提示项，建议在班前提示中注明。"]
+            : ["ok", "✓ 未触发提示", "未触发红线/橙线规则，仍需按当天气象与运行要求复核。"];
+      drawer.querySelector("#auDwT").textContent = f.fno || "备份组";
+      drawer.querySelector("#auDwM").textContent = (f.route || "") + " · " + (f.dep || "") + "–" + (f.arr || "") + " · " + (f.fleet || "") + "/" + (f.tail || "") + " · " + f.crew.length + " 人";
+      drawer.querySelector("#auDwB").innerHTML =
+        '<div class="verdict ' + v[0] + '"><b>' + v[1] + "</b><span>" + U.esc(v[2]) + "</span></div>" +
+        '<div class="sec">机组 · ' + f.crew.length + " 人</div>" +
+        f.crew.map((c) => '<div class="pc"><div class="av">' + U.esc(c.name.slice(-2)) + '</div><div class="who"><b>' + U.esc(c.name) + '</b><span class="r">' + U.esc(rankName(c)) + "</span>" +
+          '<div class="tg">' + (c.is55 ? "<i>55岁</i>" : "") + (c.is3 ? "<i>③ C类三人制</i>" : "") + (c.star ? "<i>★ " + U.esc(c.zk ? c.zk.cat : "关注") + "</i>" : "") +
+          (c.cat3 ? "<i>Ⅲ类</i>" : "") + (c.zk ? "<i>" + U.esc(c.zk.cat) + "·" + U.esc(c.zk.level || "未定级") + "</i>" : (c.inLedger ? "<i>已建档</i>" : "<i>未建档</i>")) + "</div></div></div>").join("") +
+        (uniqRisks(f).length ? '<div class="sec">提示依据</div>' + uniqRisks(f).map((r) => '<div class="hit"><b>' + U.esc(r.text) + "</b>" +
+          (r.rule ? '<span class="cl">规则 ' + U.esc(r.rule) + (r.clause ? " · 条款 " + U.esc(r.clause) : "") + "</span>" : "") + "</div>").join("") : "") +
+        '<div class="sec">条款原文</div><div class="quote">' + U.esc(clauseFor(f)) + "</div>";
+      drawer.classList.add("on"); mask.classList.add("on");
+      drawer.querySelector("#auDwPair").onclick = function () { closeDw(); goPair(f); };
+      drawer.querySelector("#auDwCopy").onclick = function () { copyFlight(f); };
+    }
+    page.addEventListener("click", function (e) {
+      const st = e.target.closest("[data-row]"); if (st) { openRow(+st.getAttribute("data-row")); return; }
+      const pr = e.target.closest("[data-prow]"); if (pr) { openRow(+pr.getAttribute("data-prow")); return; }
+      const kp = e.target.closest("[data-kpi]"); if (kp) { setFilter(page, kp.getAttribute("data-kpi")); return; }
+      const gs = e.target.closest("[data-goto-scope]"); if (gs) { setScope(gs.getAttribute("data-goto-scope")); return; }
+      const tb = e.target.closest("[data-tab]"); if (tb) { goTab(tb.getAttribute("data-tab")); return; }
+      const x = e.target.closest(".au-banner .x"); if (x) { const b = x.closest(".au-banner"); if (b) b.remove(); }
+    });
+    bindList(A, scope, page);
+  }
+
+  function bind(A, scope, page) {
+    const tb = page.querySelector(".au-tabs");
+    function goTab(tab) {
+      if (tab === "today") { location.hash = U.hashFor("audit", { scope: scope }); return; }
+      location.hash = U.hashFor("audit", { scope: scope, tab: tab });
+    }
+    function setScope(s) {
+      try { localStorage.setItem("sz_audit_scope_v1", s); } catch (e) {}
+      location.hash = U.hashFor("audit", { scope: s, tab: tabNow() });
+    }
+    if (tb) tb.addEventListener("click", function () {});
+    page.__goTab = goTab;
+    page.__setScope = setScope;
+  }
+
+  function bindList(A, scope, page) {
+    const q = page.querySelector("#auQ");
+    if (q) q.oninput = function () { paintList(A, scope, page); };
+    page.querySelectorAll("[data-f]").forEach((b) => {
+      b.onclick = function () {
+        page.querySelectorAll("[data-f]").forEach((x) => x.classList.remove("on"));
+        b.classList.add("on");
+        page.__filter = b.getAttribute("data-f");
+        paintList(A, scope, page);
+      };
+    });
+    page.__filter = "focus";
+    paintList(A, scope, page);
+    page.querySelectorAll("[data-tab]").forEach((b) => {
+      b.onclick = function () {
+        const t = b.getAttribute("data-tab");
+        if (t === "today") location.hash = U.hashFor("audit", { scope: scope });
+        else location.hash = U.hashFor("audit", { scope: scope, tab: t });
+      };
+    });
+    page.querySelectorAll("[data-goto-scope]").forEach((b) => {
+      b.onclick = function () {
+        const s = b.getAttribute("data-goto-scope");
+        try { localStorage.setItem("sz_audit_scope_v1", s); } catch (e) {}
+        location.hash = U.hashFor("audit", { scope: s });
+      };
+    });
+  }
+
+  function paintList(A, scope, page) {
+    const host = page.querySelector("#auList");
+    if (!host) return;
+    const f = page.__filter || "focus";
+    const q = String((page.querySelector("#auQ") || {}).value || "").trim().toLowerCase();
+    let arr = viewFlights(A, scope);
+    if (f === "focus") arr = arr.filter((x) => x.level === "red" || x.level === "amber");
+    else if (f === "red") arr = arr.filter((x) => x.level === "red");
+    else if (f === "star") arr = arr.filter((x) => (x.crew || []).some((c) => c.zk || c.star));
+    if (q) arr = arr.filter((x) => (String(x.fno) + " " + String(x.route) + " " + (x.crew || []).map((c) => c.name).join(" ") + " " + String(x.dep)).toLowerCase().indexOf(q) >= 0);
+    arr.sort((a, b) => {
+      const w = { red: 0, amber: 1, yellow: 2, ok: 3 };
+      return (w[a.level] - w[b.level]) || String(a.dep).localeCompare(String(b.dep));
+    });
+    host.innerHTML = arr.map((x) => stripHtml(x, scope)).join("") || '<div class="au-empty">没有匹配的航班</div>';
+  }
+
+  function clauseFor(f) {
+    const K = root.SZAUDIT_KB;
+    const r = uniqRisks(f)[0];
+    if (r && K && K.sections) {
+      const parts = String(r.clause || "").split(".");
+      for (let n = parts.length; n > 0; n--) {
+        const key = parts.slice(0, n).join(".");
+        const sec = K.sections.find((s) => String(s.id) === key);
+        if (sec && (sec.text || (sec.paras && sec.paras.length))) return sec.text || sec.paras.join("\n");
+      }
+      const sec = K.sections.find((s) => s.id === r.clause);
+      if (sec) return sec.text || (sec.paras || []).join("\n");
+    }
+    return "规则来自《飞行部三级审班管理规定》（2026-11-16 修订）。";
+  }
+
+  function copyFlight(f) {
+    const lines = ["【审班提示 · 仅参考】", (f.fno || "") + " " + (f.route || "") + " " + (f.dep || "") + "–" + (f.arr || ""),
+      "机组：" + f.crew.map((c) => c.name + "(" + rankName(c) + ")").join("、")];
+    uniqRisks(f).forEach((r) => lines.push((r.level === "red" ? "红线：" : "提示：") + r.text));
+    lines.push("信息提示，不作为运行依据；不执行审批、不放行。");
+    copy(lines.join("\n"));
+  }
+
+  function copy(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => {}, () => fallback(text));
+    } else fallback(text);
+  }
+  function fallback(text) {
+    const t = document.createElement("textarea"); t.value = text; t.style.position = "fixed"; t.style.opacity = "0";
+    document.body.appendChild(t); t.select(); try { document.execCommand("copy"); } catch (e) {} t.remove();
+  }
+
+  function goPair(f) {
+    const a = f.crew[0], b = f.crew[1];
+    const cur = scopeNow();
+    location.hash = U.hashFor("audit", { scope: cur, tab: "pair", a: a ? (a.id || a.name) : "", b: b ? (b.id || b.name) : "" });
+  }
+
+  function paintPair(A, scope, page) {
+    const crew = (S ? S.uniqueCrew(A) : []);
+    const q = U.qs();
+    const a0 = q.a || "", b0 = q.b || "";
+    const first = viewFlights(A, scope).find((f) => f.level === "red")
+      || viewFlights(A, scope).find((f) => f.level === "amber" && f.crew.length < 3)
+      || viewFlights(A, scope).find((f) => f.crew.length >= 2)
+      || viewFlights(A, scope)[0];
+    const da = a0 || (first && first.crew[0] && (first.crew[0].id || first.crew[0].name)) || (crew[0] && (crew[0].id || crew[0].name));
+    const db = b0 || (first && first.crew[1] && (first.crew[1].id || first.crew[1].name)) || (crew[1] && (crew[1].id || crew[1].name));
+    const sa = page.querySelector("#auA"), sb = page.querySelector("#auB");
+    if (!sa || !sb) return;
+    const opt = (c) => '<option value="' + U.esc(c.id || c.name) + '">' + U.esc(c.name) + "（" + U.esc(rankName(c)) + "）" + (c.zk ? " · " + U.esc(c.zk.cat) : "") + "</option>";
+    sa.innerHTML = '<option value="">选择第一人</option>' + crew.map(opt).join("");
+    sb.innerHTML = '<option value="">选择第二人</option>' + crew.map(opt).join("");
+    if (da) sa.value = da; if (db) sb.value = db;
+    const map = {};
+    crew.forEach((c) => { map[c.id || c.name] = c; });
+    function draw() {
+      const a = map[sa.value], b = map[sb.value];
+      const v = S.evaluatePair(a, b);
+      const box = page.querySelector("#auVerdict");
+      box.className = "au-verdict " + (v.level || "unknown");
+      box.innerHTML = "<h4>" + U.esc(v.tag) + "</h4><div class=\"who\">" + (a ? U.esc(a.name) + "（" + U.esc(rankName(a)) + "）" : "—") + " 与 " +
+        (b ? U.esc(b.name) + "（" + U.esc(rankName(b)) + "）" : "—") + "</div>" +
+        (v.reasons.length ? "<ul>" + v.reasons.map((r) => "<li>" + U.esc(r.text) + "<span style=\"display:block;font-size:10px;color:#98A2B3\">条款 " + U.esc(r.clause) + "</span></li>").join("") + "</ul>" : "") +
+        '<div class="cl">不构成审批或放行；实际搭组按当天气象、运行要求与值班领导决定。</div>';
+    }
+    sa.onchange = draw; sb.onchange = draw;
+    const sw = page.querySelector("#auSwap");
+    if (sw) sw.onclick = function () { const t = sa.value; sa.value = sb.value; sb.value = t; draw(); };
+    const quick = page.querySelector("#auQuick");
+    if (quick) {
+      const gaps = viewFlights(A, scope).filter((f) => f.level === "red" || (f.level === "amber" && f.crew.length < 3)).slice(0, 4);
+      quick.innerHTML = gaps.map((f) => '<button type="button" data-qa="' + U.esc(f.crew[0].id || f.crew[0].name) + '" data-qb="' + U.esc((f.crew[1] || f.crew[0]).id || (f.crew[1] || f.crew[0]).name) + '">' + U.esc(f.fno) + " · " + f.crew.map((c) => c.name).join(" / ") + "</button>").join("") || '<div class="au-pairnote">今天没有需要补人的航班。</div>';
+      quick.querySelectorAll("[data-qa]").forEach((btn) => {
+        btn.onclick = function () { sa.value = btn.getAttribute("data-qa"); sb.value = btn.getAttribute("data-qb"); draw(); };
+      });
+    }
+    if (!sa.value && crew[0]) sa.value = crew[0].id || crew[0].name;
+    if (!sb.value && crew[1]) sb.value = crew[1].id || crew[1].name;
+    draw();
+  }
+
+  function paintKB(A, page) {
+    const K = root.SZAUDIT_KB;
+    const box = page.querySelector("#auKbTable");
+    if (!K) { box.innerHTML = '<div class="au-empty">审班知识库未加载。</div>'; return; }
+    const input = page.querySelector("#auKbQ");
+    const cnt = page.querySelector("#auKbCnt");
+    function draw() {
+      const q = (input.value || "").trim().toLowerCase();
+      const rows = (K.rules || []).filter((r) => !q || [r.id, r.title, r.trigger, r.action, r.clause, r.quote].join(" ").toLowerCase().indexOf(q) >= 0);
+      cnt.textContent = "共 " + (K.rules || []).length + " 条 · 当前 " + rows.length + " 条";
+      box.innerHTML = '<table class="au-rules"><thead><tr><th>规则</th><th>级别</th><th>主题</th><th>触发条件 / 建议</th><th>条款</th></tr></thead><tbody>' +
+        rows.map((r) => "<tr><td class=\"c\">" + U.esc(r.id) + "</td><td><span class=\"lv " + U.esc(r.level) + "\">" + U.esc(r.level === "red" ? "红线" : r.level === "amber" ? "需核对" : r.level === "yellow" ? "提示" : "参考") + "</span></td><td>" + U.esc(r.title) + "</td><td>" + U.esc(r.trigger || "") + (r.action ? '<div style="color:#667085;margin-top:2px">建议：' + U.esc(r.action) + "</div>" : "") + '</td><td class="c">' + U.esc(r.clause || "") + "</td></tr>").join("") +
+        "</tbody></table>";
+    }
+    input.oninput = draw;
+    draw();
+    const sec = page.querySelector("#auSections");
+    sec.innerHTML = (K.sections || []).map((s) => "<details><summary>" + U.esc(s.id) + " · " + U.esc(s.title) + "</summary><div class=\"p\">" + U.esc(s.text) + "</div></details>").join("");
+  }
+
+  function clearDrawers() {
+    document.querySelectorAll(".au-drawer,.au-mask").forEach((n) => n.remove());
+    document.body.classList.remove("au-open");
+  }
+
+  function renderTab(host) {
+    clearDrawers();
+    const A = load();
+    if (!A) return render(host);
+    const scope = scopeNow();
+    const q = U.qs();
+    const tab = q.tab === "pair" || q.tab === "kb" ? q.tab : "today";
+    host.innerHTML = "";
+    const page = U.el("div", "audit-page");
+    page.innerHTML = tab === "pair" ? pairHtml(A, scope) : tab === "kb" ? kbHtml(A, scope) : todayHtml(A, scope);
+    host.appendChild(page);
+    if (tab === "today") { bindList(A, scope, page); bindDrawer(A, scope, page); }
+    else if (tab === "pair") { paintPair(A, scope, page); page.querySelectorAll("[data-tab]").forEach((b) => { b.onclick = () => go(tabToHash(b.getAttribute("data-tab"), scope)); }); }
+    else { paintKB(A, page); page.querySelectorAll("[data-tab]").forEach((b) => { b.onclick = () => go(tabToHash(b.getAttribute("data-tab"), scope)); }); }
+  }
+
+  function tabToHash(tab, scope) {
+    return tab === "today" ? U.hashFor("audit", { scope: scope }) : U.hashFor("audit", { scope: scope, tab: tab });
+  }
+  function go(h) { location.hash = h; }
+
+  function bindDrawer(A, scope, page) {
+    const mask = U.el("div", "au-mask");
+    const drawer = U.el("aside", "au-drawer");
+    drawer.innerHTML = '<div class="dh"><div><h3 id="auDwT">—</h3><div class="meta" id="auDwM"></div></div><button class="x" id="auDwX" aria-label="关闭">×</button></div>' +
+      '<div class="db" id="auDwB"></div><div class="df"><button class="btn ghost" id="auDwPair">核对本班搭组</button><button class="btn" id="auDwCopy">复制提示</button><button class="btn primary" id="auDwClose">关闭</button></div>';
+    document.body.appendChild(mask);
+    document.body.appendChild(drawer);
+    const closeDw = function () { mask.classList.remove("on"); drawer.classList.remove("on"); };
+    mask.onclick = closeDw;
+    drawer.querySelector("#auDwX").onclick = closeDw;
+    drawer.querySelector("#auDwClose").onclick = closeDw;
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeDw(); });
+
+    function openRow(row) {
+      const f = (A.flights || []).find((x) => x.row === row);
+      if (!f) return;
+      const v = f.level === "red" ? ["red", "✕ 存在搭组风险", (uniqRisks(f)[0] || {}).text || "触发红线规则，建议调整机组或增派人员。"]
+        : f.level === "amber" ? ["amber", "△ 需人工核对", (uniqRisks(f)[0] || {}).text || "触发橙线规则，建议补足人数或增派人员后复核。"]
+          : f.level === "yellow" ? ["yellow", "○ 未触发限制，附提示", (uniqRisks(f)[0] || {}).text || "有提示项，建议在班前提示中注明。"]
+            : ["ok", "✓ 未触发提示", "未触发红线/橙线规则，仍需按当天气象与运行要求复核。"];
+      drawer.querySelector("#auDwT").textContent = f.fno || "备份组";
+      drawer.querySelector("#auDwM").textContent = (f.route || "") + " · " + (f.dep || "") + "–" + (f.arr || "") + " · " + (f.fleet || "") + "/" + (f.tail || "") + " · " + f.crew.length + " 人";
+      drawer.querySelector("#auDwB").innerHTML =
+        '<div class="verdict ' + v[0] + '"><b>' + v[1] + "</b><span>" + U.esc(v[2]) + "</span></div>" +
+        '<div class="sec">机组 · ' + f.crew.length + " 人</div>" +
+        f.crew.map((c) => '<div class="pc"><div class="av">' + U.esc(c.name.slice(-2)) + '</div><div class="who"><b>' + U.esc(c.name) + '</b><span class="r">' + U.esc(rankName(c)) + "</span>" +
+          '<div class="tg">' + (c.is55 ? "<i>55岁</i>" : "") + (c.is3 ? "<i>③ C类三人制</i>" : "") + (c.star ? "<i>★ " + U.esc(c.zk ? c.zk.cat : "关注") + "</i>" : "") +
+          (c.cat3 ? "<i>Ⅲ类</i>" : "") + (c.zk ? "<i>" + U.esc(c.zk.cat) + "·" + U.esc(c.zk.level || "未定级") + "</i>" : (c.inLedger ? "<i>已建档</i>" : "<i>未建档</i>")) + "</div></div></div>").join("") +
+        (uniqRisks(f).length ? '<div class="sec">提示依据</div>' + uniqRisks(f).map((r) => '<div class="hit"><b>' + U.esc(r.text) + "</b>" +
+          (r.rule ? '<span class="cl">规则 ' + U.esc(r.rule) + (r.clause ? " · 条款 " + U.esc(r.clause) : "") + "</span>" : "") + "</div>").join("") : "") +
+        '<div class="sec">条款原文</div><div class="quote">' + U.esc(clauseFor(f)) + "</div>";
+      drawer.classList.add("on"); mask.classList.add("on");
+      drawer.querySelector("#auDwPair").onclick = function () { closeDw(); go(U.hashFor("audit", { scope: scope, tab: "pair", a: f.crew[0] ? (f.crew[0].id || f.crew[0].name) : "", b: f.crew[1] ? (f.crew[1].id || f.crew[1].name) : "" })); };
+      drawer.querySelector("#auDwCopy").onclick = function () { copyFlight(f); };
+    }
+    page.addEventListener("click", function (e) {
+      const st = e.target.closest("[data-row]"); if (st) { openRow(+st.getAttribute("data-row")); return; }
+      const pr = e.target.closest("[data-prow]"); if (pr) { openRow(+pr.getAttribute("data-prow")); return; }
+      const kp = e.target.closest("[data-kpi]");
+      if (kp) {
+        const k = kp.getAttribute("data-kpi");
+        const f = k === "star" ? "star" : k === "red" ? "red" : "focus";
+        page.querySelectorAll("[data-f]").forEach((x) => x.classList.toggle("on", x.getAttribute("data-f") === f));
+        page.__filter = f; paintList(A, scope, page); return;
+      }
+      const x = e.target.closest(".au-banner .x"); if (x) { const b = x.closest(".au-banner"); if (b) b.remove(); }
+    });
+  }
+
+  /* 数据页的“审班数据源”卡片 */
+  function dataSourceCard(opts) {
+    opts = opts || {};
+    const box = U.el("div", "au-src");
+    const inp = U.el("input");
+    inp.type = "file"; inp.accept = ".xlsx"; inp.style.display = "none";
+    box.appendChild(inp);
+    let A = load();
+
+    function unitStats() {
+      const n = A ? unitFlights(A).length : 0;
+      const c = A ? unitCrewCount(A) : 0;
+      return n + " / " + c;
+    }
+    function paint() {
+      A = load();
+      const st = A && A.stats ? A.stats : null;
+      box.innerHTML = '<input type="file" accept=".xlsx" style="display:none">' +
+        '<div class="top"><div><div class="nm">' + (A ? U.esc(A.source || "飞行任务表.xlsx") : "未导入") +
+        '<span class="tag ' + (A ? "on" : "") + '">' + (A ? "已导入 · 本机" : "未导入") + "</span></div>" +
+        '<div class="meta">' + (A ? "任务表日期 " + U.esc(A.date || "—") + " · 导入于 " + U.esc(A.importedAt || "—") + " · 只在本机解析，不上传" : "独立于人员台账：只影响审班提示，不改台账、预警和晋升数据。") + "</div></div>" +
+        '<div class="acts">' + (A ? '<button class="btn ghost" data-a="view">查看审班提示</button><button class="btn ghost" data-a="clear">清除</button>' : "") +
+        '<button class="btn primary" data-a="import">' + (A ? "重新导入" : "导入审班表") + "</button></div></div>" +
+        (A ? '<div class="stats"><div class="st"><span>全基地</span><b>' + (st.flights || 0) + " 班</b></div>" +
+          '<div class="st"><span>五分部</span><b>' + unitStats() + "</b></div>" +
+          '<div class="st"><span>重点人员（全基地）</span><b>' + (st.stars || 0) + " 人</b></div>" +
+          '<div class="st"><span>未建档</span><b>' + (st.unmatched || 0) + " 人</b></div></div>" : "") +
+        '<div class="note">规则：新任务表导入后直接替换上一份，不保留历史；导入失败不会覆盖旧数据；切换或清除主数据源不影响这里。</div>';
+      const file = box.querySelector('input[type="file"]');
+      file.onchange = function () { if (file.files && file.files[0]) doImport(file.files[0]); };
+      const imp = box.querySelector('[data-a="import"]');
+      if (imp) imp.onclick = function () { file.click(); };
+      const view = box.querySelector('[data-a="view"]');
+      if (view) view.onclick = function () { location.hash = "#/audit"; };
+      const clr = box.querySelector('[data-a="clear"]');
+      if (clr) clr.onclick = function () {
+        U.ask({
+          title: "清除审班数据？", desc: "只清除本机保存的审班任务表，人员台账、预警和晋升数据不受影响。清除后审班提示页会回到未导入状态。",
+          options: [{ label: "清除审班数据", value: "ok", kind: "danger" }]
+        }).then(function (v) {
+          if (v !== "ok") return;
+          S.clear(); paint();
+          if (opts.toast) opts.toast("已清除审班数据");
+          if (opts.onChange) opts.onChange();
+        });
+      };
+    }
+    async function doImport(file) {
+      const btn = box.querySelector('[data-a="import"]');
+      if (btn) { btn.disabled = true; btn.textContent = "解析中…"; }
+      try {
+        const d = await S.parseFile(file, root.DATA);
+        S.save(d);
+        paint();
+        if (opts.toast) opts.toast("审班表已导入：" + (d.date || file.name) + " · " + d.stats.flights + " 班");
+        if (opts.onChange) opts.onChange(d);
+      } catch (e) {
+        if (opts.toast) opts.toast("审班表解析失败：" + (e && e.message ? e.message : e), true);
+        if (btn) { btn.disabled = false; btn.textContent = A ? "重新导入" : "导入审班表"; }
+      }
+    }
+    paint();
+    return box;
+  }
+
+  if (typeof window !== "undefined") window.addEventListener("hashchange", clearDrawers);
+
+  root.SZAuditView = {
+    render: renderTab,
+    topbar: topbar,
+    dataSourceCard: dataSourceCard,
+    scope: scopeNow
+  };
+})(typeof globalThis !== "undefined" ? globalThis : this);

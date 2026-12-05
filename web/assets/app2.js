@@ -4,6 +4,7 @@
   "use strict";
   const U = root.SZUI;
   const NAV = [
+    { g: "审班", items: [{ k: "audit", t: "审班提示", ic: "✈" }] },
     { g: "总览", items: [{ k: "overview", t: "预警概览", ic: "◎" }, { k: "alerts", t: "预警中心", ic: "⚠" }] },
     { g: "人员", items: [{ k: "people", t: "人员名册", ic: "☰" }, { k: "quals", t: "资质矩阵", ic: "▤" }] },
     { g: "晋升通道", items: [
@@ -18,6 +19,7 @@
     { g: "数据", items: [{ k: "data", t: "数据与规则", ic: "⚙" }] }
   ];
   const TITLES = {
+    audit: ["审班提示", "只读信息提示 · 不做审批 · 不替代天健/南航智飞"],
     overview: ["预警概览", "分部健康度 · 今日必办"],
     alerts: ["预警中心", "按剩余天数分四级 · 点任一条看依据"],
     people: ["人员名册", "全员档案 · 搜索与筛选"],
@@ -151,6 +153,9 @@
     ttl.ondblclick = function () { window.scrollTo({ top: 0, behavior: "smooth" }); };
     bar.appendChild(ttl);
     bar.appendChild(U.el("span", "sp"));
+    if (view === "audit" && root.SZAuditView && root.SZAuditView.topbar) {
+      try { const sc = root.SZAuditView.topbar(); if (sc) bar.appendChild(sc); } catch (e) {}
+    }
     const D = root.DATA;
     const pr = U.el("button", "btn", "打印 / PDF");
     pr.title = "打印当前页；在打印对话框里选“另存为 PDF”";
@@ -345,6 +350,14 @@
     info.appendChild(dataActions());
     wrap.appendChild(U.card({ title: "数据源", hint: "当前页面正在使用的数据 · 开着页面每 5 分钟自动检查更新", body: info }));
 
+    /* 审班数据源：独立于人员台账，只影响审班提示 */
+    if (root.SZAuditView && root.SZAuditView.dataSourceCard) {
+      try {
+        const auBody = root.SZAuditView.dataSourceCard({ toast: toast });
+        wrap.appendChild(U.card({ title: "审班数据源", hint: "独立于人员台账 · 仅本机 · 新表覆盖旧表", body: auBody }));
+      } catch (e) { /* 审班模块异常不影响数据页 */ }
+    }
+
     /* 规则说明 */
     const cat = root.SZRuleCatalog;
     const rw = U.el("div");
@@ -465,6 +478,7 @@
 
     const C = (k) => ({ render: (w) => root.SZChannel.render(w, { D: root.DATA, alerts: state.alerts }, k) });
     const view = {
+      audit: root.SZAuditView,
       overview: root.SZCockpit, alerts: root.SZAlerts,
       people: root.SZRoster, quals: root.SZMatrix, team: root.SZTeam, health: root.SZHealth,
       fo: C("fo"), cap: C("cap"), ins: C("ins"),
