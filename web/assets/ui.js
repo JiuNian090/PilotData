@@ -236,19 +236,21 @@
       '<div class="itv">' + cur + (need ? "<i> / " + need + "</i>" : "") + "</div></div>";
   }
 
-  /* 预警 → 抽屉（条款原文从 SZClauseText 取） */
-  function trimQuote(t) {
-    const s = String(t || "");
-    return s.length > 760 ? s.slice(0, 760) + "……（完整原文见手册对应页）" : s;
-  }
+  /* 预警 → 抽屉（条款原文由 clause-util 只取本条节选） */
   function alertDrawer(a) {
     const ct = (root.SZClauseText || {})[a.clause] || null;
+    const CU = root.SZClauseUtil || {};
+    const st = CU.statusOf ? CU.statusOf(a.clause) : { kind: ct ? "text" : "missing", label: "" };
+    const ex = CU.excerpt ? CU.excerpt(a.clause, a.topic || a.name) : null;
+    let cite;
+    if (st.kind === "text" && ex) cite = { h: "手册依据（" + a.clause + "）", quote: ex, page: ct.p };
+    else if (st.kind === "external") cite = { h: "依据来源（" + a.clause + "）", text: st.label + "。本手册条款库未收录该条正文，本条未改用其他条款替代。" };
+    else cite = { h: "手册依据（" + a.clause + "）", text: "条款库未收录该条正文，请按条款号在手册核对；本条不引用其他条款。" };
     const secs = [
       { h: "事实", text: a.evidence || "—" },
       { h: "为什么算这一条", html: "规则 <code>" + esc(a.ruleId) + "</code> · " + esc(KIND[a.kind] || a.kind) +
         (a.confidence === "doubt" ? ' · <span class="tag doubt">口径待确认</span>' : "") },
-      ct ? { h: "手册依据（" + a.clause + "）", quote: trimQuote(ct.t), page: ct.p }
-         : { h: "手册依据（" + a.clause + "）", text: "条款库未收录该条正文，请查手册原文。" },
+      cite,
       { h: "下一步", text: a.action || "—" }
     ];
     if (a.needs) secs.push({ h: "这条规则用到的字段", text: "涉及：" + a.needs + "。字段缺失时这一条会沉默，不会误报。" });

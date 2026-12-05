@@ -537,18 +537,18 @@ tMap.forEach(rec=>{
    把“某人有某资质、何时到期、证据在哪”变成一行一条，而不是 9 个布尔。
    页面、规则、质量面板都读同一份 p.cred，避免三处各算一遍。 */
 const CRED_DEFS = [
-  { k:'MED',     label:'体检合格证',   col:'体检合格证有效期', clause:'3.1.13.1', months:12, words:['体检'] },
+  { k:'MED',     label:'体检合格证',   col:'体检合格证有效期', clause:'5.2.2.2', months:12, words:['体检'] },
   { k:'REC',     label:'复训',         col:'复训',             clause:'3.4.13.1', months:12, words:['定期复训','年度复训'] },
   { k:'EMERG',   label:'应急训练',     col:'应急训练',         clause:'3.4.10',   months:24, words:['应急','生存'] },
-  { k:'DG',      label:'危险品训练',   col:'危险品',           clause:'5.1.3.9',  months:24, words:['危险品'] },
+  { k:'DG',      label:'危险品训练',   col:'危险品',           clause:'训练大纲·危险品',  months:24, words:['危险品'] },
   { k:'SEASON',  label:'换季学习',     col:'换季学习',         clause:'公司换季要求', months:6, words:['换季'] },
-  { k:'SEC',     label:'安保培训',     col:'安保培训',         clause:'9.5.1',    months:24, words:['安保','保安'] },
-  { k:'TRI',     label:'TRI 教员资格', col:'TRI（仅教员填写）', clause:'3.4.6',    months:36, words:['TRI','教员'] },
+  { k:'SEC',     label:'安保培训',     col:'安保培训',         clause:'训练大纲·安保',    months:24, words:['安保','保安'] },
+  { k:'TRI',     label:'TRI 教员资格', col:'TRI（仅教员填写）', clause:'3.4.6.1',    months:36, words:['TRI','教员'] },
   { k:'CAPYEAR', label:'机长年度检查', col:'机长年度',         clause:'5.4.3.1',  months:12, words:['机长年度','航线检查'] },
-  { k:'CRM',     label:'CRM 训练',     col:'CRM完成日期',      clause:'3.4.11',   months:24, words:['CRM','机组资源'] },
-  { k:'PASS',    label:'护照',         col:'护照有效期',       clause:'证件',     months:120, words:[] },
+  { k:'CRM',     label:'CRM 训练',     col:'CRM完成日期',      clause:'训练大纲·CRM',   months:24, words:['CRM','机组资源'] },
+  { k:'PASS',    label:'护照',         col:'护照有效期',       clause:'证件管理',     months:120, words:[] },
   { k:'PROF',    label:'熟练检查',     col:'熟练检查到期日',   clause:'3.4.13.2', months:6,  words:['熟练检查'] },
-  { k:'PBN',     label:'PBN 训练',     col:'PBN训练到期日',    clause:'3.4.12',   months:12, words:['PBN','所需性能'] },
+  { k:'PBN',     label:'PBN 训练',     col:'PBN训练到期日',    clause:'训练大纲·PBN',   months:12, words:['PBN','所需性能'] },
   { k:'LDG90',   label:'近期经历（90 天 3 起落）', col:'近期经历是否满足（90天3起落）', clause:'5.2.5.1', months:null, words:[] },
   { k:'TYPE',    label:'机型资格',     col:'机型资格（南航智行显示）', clause:'机型', months:null, words:[] }
 ];
@@ -603,10 +603,10 @@ function buildCred(p){
   }
   // 英语：主档的“英语到期日期”是当前唯一真实可用的到期日
   if(p.enExp){
-    add({k:'EN', label:'ICAO 英语'+(p.enLevel?' '+p.enLevel+' 级':''), clause:'3.4.5.1', months:36,
+    add({k:'EN', label:'ICAO 英语'+(p.enLevel?' '+p.enLevel+' 级':''), clause:'CCAR-61部·语言能力', months:36,
       source:'人员基础信息·英语到期日期'}, p.enExp, '', String(p.enLevel||''));
   } else {
-    missing({k:'EN', label:'ICAO 英语'+(p.enLevel?' '+p.enLevel+' 级':''), clause:'3.4.5.1', months:36,
+    missing({k:'EN', label:'ICAO 英语'+(p.enLevel?' '+p.enLevel+' 级':''), clause:'CCAR-61部·语言能力', months:36,
       source:'人员基础信息·英语到期日期'}, '英语等级有/无，但到期日期为空');
   }
   CRED_DEFS.forEach(function(def){

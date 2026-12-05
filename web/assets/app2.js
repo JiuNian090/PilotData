@@ -30,7 +30,7 @@
       { k: "team", t: "队伍事务", ic: "▣", d: "重点人员 · 整改 · 工作任务", kw: "重点 整改 任务 队伍" }
     ] },
     { g: "规则与数据", hint: "要求是什么、数据从哪来、质量如何", items: [
-      { k: "cycle", t: "全生命周期要求", ic: "◇", d: "14 阶段流程图 · 54 项要求 · 法规依据", kw: "要求 法规 生命周期 流程 180天 课程" },
+      { k: "cycle", t: "规则说明", ic: "◇", d: "267 条手册规则 · 14 阶段要求 · 判定与依据", kw: "规则 说明 手册 条款 判定 阈值 后果 生命周期 要求" },
       { k: "data", t: "数据源与刷新", ic: "⚙", d: "数据从哪来、怎么更新、标准化库", kw: "数据源 刷新 云端 本地 数据库" },
       { k: "quality", t: "数据质量", ic: "◍", d: "规则覆盖 · 事件归属 · 缺哪张表哪一列", kw: "质量 覆盖 缺数据 事件归属" }
     ] }
@@ -69,7 +69,7 @@
     seat: ["左座监控", "左座 250 h / 80 起落 · 检查与结果"],
     events: ["事件追踪", "检查 · 谈心 · 学习 · 复盘 · 考核，按人合并去重"],
     team: ["队伍事务", "重点人员 · 整改 · 工作任务"],
-    cycle: ["全生命周期要求", "阶段流程图 · 资质/经历/起落/课程 · 法规依据与数据来源"],
+    cycle: ["规则说明", "267 条手册规则 · 生命周期阶段要求 · 判定条件与依据"],
     data: ["数据源与刷新", "数据从哪来 · 怎么更新 · 标准化库"],
     quality: ["数据质量", "规则覆盖 · 事件归属 · 资质覆盖 · 缺哪张表哪一列"],
     directory: ["功能目录", "按任务找入口 · 分组大纲 · 每个页面什么时候用"],
@@ -192,7 +192,7 @@
   }
 
 
-  const state = { alerts: [], cat: null, catQ: "", catKind: "all", catLimit: 60 };
+  const state = { alerts: [] };
 
   function srcInfo() {
     try { return JSON.parse(localStorage.getItem("szw5_data_src_v1") || "null"); } catch (e) { return null; }
@@ -536,62 +536,7 @@
       } catch (e) { /* 审班模块异常不影响数据页 */ }
     }
 
-    /* 规则说明 */
-    const cat = root.SZRuleCatalog;
-    const rw = U.el("div");
-    if (!cat) {
-      rw.appendChild(U.el("div", "empty", "规则目录未加载。"));
-    } else {
-      const bar = U.el("div", "filters");
-      bar.style.marginBottom = "10px";
-      const search = U.el("input");
-      search.type = "search";
-      search.placeholder = "按条款号 / 主题 / 关键词筛";
-      search.value = state.catQ;
-      search.oninput = () => { state.catQ = search.value.trim(); state.catLimit = 60; paintCat(tbody); };
-      bar.appendChild(search);
-      const ks = U.el("select");
-      ks.innerHTML = '<option value="all">全部章节</option>' + cat.sources.map((s, i) =>
-        '<option value="' + i + '">' + U.esc(s) + "</option>").join("");
-      ks.onchange = () => { state.catKind = ks.value; state.catLimit = 60; paintCat(tbody); };
-      bar.appendChild(ks);
-      bar.appendChild(U.el("span", "sp"));
-      bar.appendChild(U.el("span", "cnt", "共 " + ((cat.counts && cat.counts.total) || (cat.rows || []).length) + " 条 · 其中 " + ((cat.counts && cat.counts.doubt) || 0) + " 条口径待确认"));
-      rw.appendChild(bar);
-
-      const box = U.el("div", "tblwrap");
-      const tbl = U.el("table", "tbl");
-      tbl.innerHTML = "<thead><tr><th>条款</th><th>主题</th><th>判定条件</th><th>阈值</th><th>对象</th><th>后果</th></tr></thead>";
-      const tbody = U.el("tbody");
-      tbl.appendChild(tbody);
-      box.appendChild(tbl);
-      rw.appendChild(box);
-      const more = U.el("button", "btn", "加载更多");
-      more.onclick = () => { state.catLimit += 60; paintCat(tbody); };
-      rw.appendChild(more);
-      paintCat(tbody);
-    }
-    wrap.appendChild(U.card({ title: "规则说明", hint: "267 条来自手册，41 条已能自动判定", body: rw }));
-
     main.appendChild(wrap);
-
-    function paintCat(tbody) {
-      tbody.innerHTML = "";
-      const rows = (cat.rows || []).filter((r) => {
-        if (state.catKind !== "all" && String(r[6]) !== state.catKind) return false;
-        if (!state.catQ) return true;
-        const hay = (r[0] + " " + r[1] + " " + r[2] + " " + r[3]).toLowerCase();
-        return hay.indexOf(state.catQ.toLowerCase()) >= 0;
-      });
-      rows.slice(0, state.catLimit).forEach((r) => {
-        const tr = U.el("tr");
-        tr.innerHTML = '<td class="c">' + U.esc(r[0]) + "</td><td>" + U.esc(r[1]) +
-          (r[7] ? ' <span class="tag doubt">待确认</span>' : "") + "</td><td>" + U.esc(r[2]) +
-          "</td><td>" + U.esc(r[3]) + "</td><td>" + U.esc(r[4]) + "</td><td>" + U.esc(r[5]) + "</td>";
-        tbody.appendChild(tr);
-      });
-      if (!rows.length) tbody.innerHTML = '<tr><td colspan="6"><div class="empty">没有匹配的规则</div></td></tr>';
-    }
   }
 
   async function runImport(f, say) {

@@ -84,25 +84,25 @@
     needs: "机长本场训练检查合格日"
   });
   deadline({
-    id: "CP_A2_450D", clause: "3.4.4.3", topic: "A2→B 分部分控线（15 个月 / 450 天）",
+    id: "CP_A2_450D", clause: "公司副驾驶分控线", topic: "A2→B 分部分控线（15 个月 / 450 天）",
     stages: ["CP_A2"], days: 450, window: 120,
     action: "进入重点带飞、确保按期报检；超过 450 天要写原因，超过 24 个月退出副驾驶岗位",
     needs: "A2 生效日期"
   });
   deadline({
-    id: "CP_A2_24M", clause: "3.4.4.3", topic: "A2→B 法定红线（24 个日历月 / 730 天）",
+    id: "CP_A2_24M", clause: "公司副驾驶分控线", topic: "A2→B 法定红线（24 个日历月 / 730 天）",
     stages: ["CP_A2"], days: 730, window: 180,
     action: "立即安排 B 类航线技术检查；逾期按规定退出副驾驶岗位",
     needs: "A2 生效日期"
   });
   deadline({
-    id: "CP_B_540D", clause: "3.4.4.8", topic: "B→C 分部分控线（18 个月 / 540 天）",
+    id: "CP_B_540D", clause: "公司副驾驶分控线", topic: "B→C 分部分控线（18 个月 / 540 天）",
     stages: ["CP_B"], days: 540, window: 120,
     action: "安排转 C 类机长检查；二检通过后 210 个日历日内必须完成，否则降 D 类并终止一次升级训练",
     needs: "B 类生效日期 / 二检通过日"
   });
   deadline({
-    id: "CP_B_210D", clause: "3.4.4.8", topic: "二检通过后 210 个日历日内转 C",
+    id: "CP_B_210D", clause: "公司副驾驶分控线", topic: "二检通过后 210 个日历日内转 C",
     stages: ["CP_B"], days: 210, window: 90,
     from: function (p) { return pd(p.toC && p.toC.second); },
     fromName: "二检通过日",
@@ -111,17 +111,17 @@
     needs: "二检通过日期（机长A转C 表）"
   });
   deadline({
-    id: "CP_C_540D", clause: "3.4.4.8", topic: "C 类副驾驶 18 个月分控线",
+    id: "CP_C_540D", clause: "公司副驾驶分控线", topic: "C 类副驾驶 18 个月分控线",
     stages: ["CP_C"], days: 540, window: 120,
     action: "核查转 D 类条件与经历完成情况", needs: "C 类生效日期"
   });
   deadline({
-    id: "CP_D_540D", clause: "3.4.4.8", topic: "D 类副驾驶 18 个月分控线",
+    id: "CP_D_540D", clause: "公司副驾驶分控线", topic: "D 类副驾驶 18 个月分控线",
     stages: ["CP_D"], days: 540, window: 120,
     action: "核查转 E 类条件与经历完成情况", needs: "D 类生效日期"
   });
   deadline({
-    id: "CP_E_540D", clause: "3.4.4.8", topic: "E 类副驾驶 18 个月分控线",
+    id: "CP_E_540D", clause: "公司副驾驶分控线", topic: "E 类副驾驶 18 个月分控线",
     stages: ["CP_E"], days: 540, window: 120,
     action: "核查 E 类 3000 小时 / 200 起落与转机长条件", needs: "E 类生效日期"
   });
@@ -174,7 +174,7 @@
     }
   });
   rule({
-    id: "AGE_50_HIGH", clause: "3.4.4.5", topic: "满 50 周岁转高阶机长 / 教员的年龄限制",
+    id: "AGE_50_HIGH", clause: "6.8.1.2", topic: "满 50 周岁转高阶机长 / 教员的年龄限制",
     kind: "training", action: "转高阶机长与教员聘任的年龄上限为 50 周岁，之后按现有等级保持",
     check: function (env) {
       const p = env.p;
@@ -207,7 +207,7 @@
 
   /* --- 三、英语资质（3.4.9.2） --- */
   rule({
-    id: "EN_EXP", clause: "3.4.9.2", topic: "ICAO 英语等级到期",
+    id: "EN_EXP", clause: "CCAR-61部·语言能力", topic: "ICAO 英语等级到期",
     kind: "qual", action: "安排英语等级复测；未持有效 4 级不得进入升级训练，国际/地区航线资格随之失效",
     check: function (env) {
       const p = env.p;
@@ -221,7 +221,7 @@
     }
   });
   rule({
-    id: "EN_MISSING", clause: "6.14.1", topic: "有英语等级但没有到期日",
+    id: "EN_MISSING", clause: "数据质量要求", topic: "有英语等级但没有到期日",
     kind: "quality", action: "补齐 ICAO 英语等级到期日；没有到期日等于无法预警",
     check: function (env) {
       const p = env.p;
@@ -232,7 +232,7 @@
 
   /* --- 四、数据缺口（6.14.1 持续监控） --- */
   rule({
-    id: "STALE_90", clause: "6.14.1", topic: "主档超过 90 天未更新",
+    id: "STALE_90", clause: "数据质量要求", topic: "主档超过 90 天未更新",
     kind: "quality", action: "确认该员工数据是否需要更新；长期不更新会让预警和统计同时失真",
     check: function (env) {
       const p = env.p;
@@ -241,7 +241,7 @@
     }
   });
   rule({
-    id: "STALE_180", clause: "6.14.1", topic: "主档超过 180 天未更新",
+    id: "STALE_180", clause: "数据质量要求", topic: "主档超过 180 天未更新",
     kind: "quality", action: "列入数据治理清单，逐个核实后更新",
     check: function (env) {
       const p = env.p;
@@ -250,7 +250,7 @@
     }
   });
   rule({
-    id: "MISS_BIRTH", clause: "6.14.1", topic: "出生日期缺失",
+    id: "MISS_BIRTH", clause: "数据质量要求", topic: "出生日期缺失",
     kind: "quality", action: "从人员综合信息 / 深圳基地总经历表回填出生日期（允许派生回填）",
     check: function (env) {
       const p = env.p;
@@ -259,7 +259,7 @@
     }
   });
   rule({
-    id: "AGE_BROKEN", clause: "6.14.1", topic: "年龄列疑似公式失效",
+    id: "AGE_BROKEN", clause: "数据质量要求", topic: "年龄列疑似公式失效",
     kind: "quality", action: "不要手改年龄列，应按出生日期重算",
     check: function (env) {
       const p = env.p;
@@ -268,7 +268,7 @@
     }
   });
   rule({
-    id: "STATUS_UNKNOWN", clause: "6.14.1", topic: "阶段条件数据不完整",
+    id: "STATUS_UNKNOWN", clause: "数据质量要求", topic: "阶段条件数据不完整",
     kind: "quality", action: "补齐该阶段的前置条件数据（日期/经历/检查），否则无法判定能否晋级",
     check: function (env) {
       const p = env.p;
@@ -280,12 +280,12 @@
 
   /* --- 五、阶段硬性项（按阶段绑定条款） --- */
   const ITEM_RULES = [
-    ["CP_A1", "3.4.4.3", "A1 阶段硬性项未达标"],
-    ["CP_A2", "3.4.4.3", "A2 阶段硬性项未达标"],
-    ["CP_B", "3.4.4.8", "B 阶段硬性项未达标"],
-    ["CP_C", "3.4.4.8", "C 阶段硬性项未达标"],
-    ["CP_D", "3.4.4.8", "D 阶段硬性项未达标"],
-    ["CP_E", "3.4.4.8", "E 阶段硬性项未达标"]
+    ["CP_A1", "训练大纲·副驾驶晋级", "A1 阶段硬性项未达标"],
+    ["CP_A2", "训练大纲·副驾驶晋级", "A2 阶段硬性项未达标"],
+    ["CP_B", "训练大纲·副驾驶晋级", "B 阶段硬性项未达标"],
+    ["CP_C", "训练大纲·副驾驶晋级", "C 阶段硬性项未达标"],
+    ["CP_D", "训练大纲·副驾驶晋级", "D 阶段硬性项未达标"],
+    ["CP_E", "训练大纲·副驾驶晋级", "E 阶段硬性项未达标"]
   ];
   ITEM_RULES.forEach(function (row) {
     rule({
@@ -306,7 +306,7 @@
 
   /* --- 六、教员资格（3.4.6.2） --- */
   rule({
-    id: "TEACHER_36M", clause: "3.4.6.2", topic: "教员等级 36 个月有效期",
+    id: "TEACHER_36M", clause: "3.4.6.1", topic: "教员等级 36 个月有效期",
     kind: "qual", action: "期满前 90 天内完成相应教员等级更新检查，否则等级失效",
     needs: "教员聘任 / 等级生效日",
     requires: "teacher.validFrom",
@@ -323,7 +323,7 @@
     }
   });
   rule({
-    id: "TEACHER_REFRESH", clause: "3.4.6.2", topic: "本场教员每半年复训",
+    id: "TEACHER_REFRESH", clause: "6.9.11.4", topic: "本场教员每半年复训",
     kind: "qual", action: "每半年安排一次本场教员复训，否则取消本场教员资格",
     needs: "上次本场教员复训日期",
     requires: "teacher.refreshAt",
@@ -385,17 +385,17 @@
 
   const QUAL_RULES = [
     ["PROF_CHECK", "3.4.13.2", "熟练检查（前 6 个月完成）", "PROF", "熟练检查到期日（资质梳理表）"],
-    ["MED", "3.1.13.1", "I 级体检合格证", "MED", "体检合格证有效期（资质梳理表）"],
+    ["MED", "5.2.2.2", "I 级体检合格证", "MED", "体检合格证有效期（资质梳理表）"],
     ["LDG_90D", "5.2.5.1", "90 个连续日历日 3 起落", "LDG90", "近期经历是否满足（资质梳理表）"],
     ["RECURRENT", "3.4.13.1", "定期复训（12 个月）", "REC", "复训（资质梳理表）"],
     ["EMERG", "3.4.10", "应急生存训练（24 个月）", "EMERG", "应急训练（资质梳理表）"],
-    ["PBN", "3.4.12", "PBN / RNP 训练（12 个月）", "PBN", "PBN 训练到期日（资质梳理表）"],
-    ["DG_EXP", "5.1.3.9", "危险品训练（24 个月）", "DG", "危险品（资质梳理表）"],
-    ["SEC_EXP", "9.5.1", "安保培训（24 个月）", "SEC", "安保培训（资质梳理表）"],
+    ["PBN", "训练大纲·PBN", "PBN / RNP 训练（12 个月）", "PBN", "PBN 训练到期日（资质梳理表）"],
+    ["DG_EXP", "训练大纲·危险品", "危险品训练（24 个月）", "DG", "危险品（资质梳理表）"],
+    ["SEC_EXP", "训练大纲·安保", "安保培训（24 个月）", "SEC", "安保培训（资质梳理表）"],
     ["SEASON_EXP", "公司换季要求", "换季学习（每半年）", "SEASON", "换季学习（资质梳理表）"],
-    ["CRM_EXP", "3.4.11", "CRM 训练（24 个月）", "CRM", "CRM 完成日期（资质梳理表）"],
+    ["CRM_EXP", "训练大纲·CRM", "CRM 训练（24 个月）", "CRM", "CRM 完成日期（资质梳理表）"],
     ["CAP_YEAR", "5.4.3.1", "机长年度航线检查（12 个月）", "CAPYEAR", "机长年度（资质梳理表）"],
-    ["TRI_EXP", "3.4.6", "TRI 教员资格（36 个月）", "TRI", "TRI（仅教员填写）"],
+    ["TRI_EXP", "3.4.6.1", "TRI 教员资格（36 个月）", "TRI", "TRI（仅教员填写）"],
     ["PASS_EXP", "证件管理", "护照有效期", "PASS", "护照有效期（资质梳理表）"]
   ];
   QUAL_RULES.forEach(function (row) {
@@ -423,7 +423,7 @@
   const RISK_RULES = [
     ["RECTIFY_OVERDUE", "6.14.1", "整改超期未关闭", "rectifyDue", "rectifyOpen", "整改期限", "risk.rectifyDue"],
     ["FOCUS_EXIT", "6.14.1", "重点人员管控到期", "focusExit", null, "最早退出时间", "risk.focusExit"],
-    ["CHECKPLAN", "5.4.3.2", "检查计划超期", "checkPlanDue", "checkPlanOpen", "计划检查日期", "risk.checkPlanDue"]
+    ["CHECKPLAN", "公司检查计划管理", "检查计划超期", "checkPlanDue", "checkPlanOpen", "计划检查日期", "risk.checkPlanDue"]
   ];
   RISK_RULES.forEach(function (row) {
     rule({

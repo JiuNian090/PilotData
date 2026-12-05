@@ -1,4 +1,4 @@
-// P10 验收：全生命周期要求页 / 导航入口 / 资质回退模型不报错
+// P10 验收：规则说明页 / 导航入口 / 资质回退模型不报错
 const fs = await import("node:fs/promises");
 const { dirname, join } = await import("node:path");
 const { fileURLToPath } = await import("node:url");
@@ -35,11 +35,13 @@ await guard("CYCLE", async () => {
     rows: document.querySelectorAll(".cycle-tbl tbody tr").length,
     kpis: document.querySelectorAll(".kpi").length,
     courses: [...document.querySelectorAll(".card")].find((c) => c.innerText.includes("课程 / 检查节点"))?.querySelectorAll("tbody tr").length || 0,
+    ruleRows: [...document.querySelectorAll(".card")].find((c) => c.innerText.includes("手册规则目录"))?.querySelectorAll("tbody tr").length || 0,
     text: document.body.innerText
   }));
   out("CYCLE", s);
   if (s.nodes !== 14) throw new Error("流程节点应为 14，实际 " + s.nodes);
   if (s.rows < 40) throw new Error("要求表行数过少：" + s.rows);
+  if (!s.ruleRows) throw new Error("缺少手册规则目录");
   if (!s.text.includes("全生命周期流程")) throw new Error("缺少流程图标题");
   if (!s.text.includes("5.2.5.1")) throw new Error("缺少 90 天 3 起落条款");
   if (!s.text.includes("180 天未执行航线")) throw new Error("缺少 180 天未执行航线要求");
@@ -62,10 +64,10 @@ await guard("CYCLE_FILTER", async () => {
 await guard("NAV_CYCLE", async () => {
   const s = await page.evaluate(() => {
     const items = [...document.querySelectorAll(".side .navi")].map((x) => x.innerText.replace(/\s+/g, ""));
-    return { count: items.length, has: items.some((t) => t.indexOf("全生命周期要求") >= 0) };
+    return { count: items.length, has: items.some((t) => t.indexOf("规则说明") >= 0) };
   });
   out("NAV_CYCLE", s);
-  if (!s.has) throw new Error("侧栏缺少“全生命周期要求”");
+  if (!s.has) throw new Error("侧栏缺少“规则说明”");
 });
 
 console.log("PAGE_ERRS", JSON.stringify(await page.evaluate(() => window.__errs || [])));

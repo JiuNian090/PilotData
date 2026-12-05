@@ -5,7 +5,7 @@
   "use strict";
   const U = root.SZUI;
   const CY = root.SZCycle;
-  const S = { stage: "all", cat: "all", q: "" };
+  const S = { stage: "all", cat: "all", q: "", rq: "", rk: "all", rlim: 60 };
   function esc(v) { return U.esc(v === null || v === undefined ? "" : String(v)); }
 
   function coverOf(req, people) {
@@ -135,6 +135,71 @@
     ctbl.innerHTML = '<thead><tr><th>阶段</th><th>课程 / 检查</th><th>时点</th><th>证据来源</th></tr></thead><tbody></tbody>';
     const ctb = ctbl.querySelector("tbody");
     cbox.appendChild(ctbl); ccard.appendChild(cbox); wrap.appendChild(ccard);
+
+    /* 规则说明：手册规则目录（原在“数据源与刷新”页，现并入本页） */
+    const cat = root.SZRuleCatalog;
+    const rcard = U.el("section", "card");
+    const rh = U.el("header");
+    rh.appendChild(U.el("h3", null, "手册规则目录"));
+    rh.appendChild(U.el("span", "hint", "267 条来自手册，41 条已能自动判定"));
+    rcard.appendChild(rh);
+    let paintRules = null;
+    if (!cat) {
+      rcard.appendChild(U.el("div", "empty", "规则目录未加载。"));
+    } else {
+      const rw = U.el("div");
+      const rbar = U.el("div", "filters");
+      rbar.style.marginBottom = "10px";
+      const rq = U.el("input");
+      rq.type = "search";
+      rq.placeholder = "按条款号 / 主题 / 关键词筛";
+      rq.value = S.rq;
+      const rk = U.el("select");
+      rk.innerHTML = '<option value="all">全部章节</option>' + cat.sources.map(function (s) {
+        return '<option value="' + esc(s.key) + '">' + esc(s.title) + "</option>";
+      }).join("");
+      rk.value = S.rk;
+      const rcnt = U.el("span", "cnt", "");
+      const box = U.el("div", "tblwrap");
+      const tbl = U.el("table", "tbl");
+      tbl.innerHTML = "<thead><tr><th>条款</th><th>主题</th><th>判定条件</th><th>阈值</th><th>对象</th><th>后果</th></tr></thead>";
+      const tbody = U.el("tbody");
+      tbl.appendChild(tbody);
+      box.appendChild(tbl);
+      const more = U.el("button", "btn", "加载更多");
+      rbar.appendChild(rq);
+      rbar.appendChild(rk);
+      rbar.appendChild(U.el("span", "sp"));
+      rbar.appendChild(rcnt);
+      rw.appendChild(rbar);
+      rw.appendChild(box);
+      rw.appendChild(more);
+      rcard.appendChild(rw);
+
+      rq.oninput = function () { S.rq = rq.value.trim(); S.rlim = 60; paintRules(); };
+      rk.onchange = function () { S.rk = rk.value; S.rlim = 60; paintRules(); };
+      more.onclick = function () { S.rlim += 60; paintRules(); };
+
+      function paintRulesImpl() {
+        const rows = (cat.rows || []).filter(function (r) {
+          if (S.rk !== "all" && String(r[6]) !== S.rk) return false;
+          if (!S.rq) return true;
+          const hay = (r[0] + " " + r[1] + " " + r[2] + " " + r[3]).toLowerCase();
+          return hay.indexOf(S.rq.toLowerCase()) >= 0;
+        });
+        rcnt.textContent = "共 " + ((cat.counts && cat.counts.total) || (cat.rows || []).length) +
+          " 条 · 其中 " + ((cat.counts && cat.counts.doubt) || 0) + " 条口径待确认";
+        tbody.innerHTML = rows.slice(0, S.rlim).map(function (r) {
+          return '<tr><td class="c">' + esc(r[0]) + "</td><td>" + esc(r[1]) +
+            (r[7] ? ' <span class="tag doubt">待确认</span>' : "") + "</td><td>" + esc(r[2]) +
+            "</td><td>" + esc(r[3]) + "</td><td>" + esc(r[4]) + "</td><td>" + esc(r[5]) + "</td></tr>";
+        }).join("") || '<tr><td colspan="6"><div class="empty">没有匹配的规则</div></td></tr>';
+        more.hidden = rows.length <= S.rlim;
+      }
+      paintRules = paintRulesImpl;
+    }
+    wrap.appendChild(rcard);
+    if (paintRules) paintRules();
 
     function stageLabel(k) {
       if (k === "*") return "全部阶段";
