@@ -377,6 +377,46 @@
   function clear() {
     localStorage.removeItem(KEY);
   }
+
+  /* ---------- 云端共享（密码门之后） ---------- */
+  const CLOUD_API = "/api/audit";
+  async function pullCloud() {
+    if (typeof fetch !== "function") return null;
+    try {
+      const r = await fetch(CLOUD_API, { cache: "no-store", credentials: "same-origin" });
+      if (!r.ok) return null;
+      const d = await r.json();
+      if (!d || d.v !== VERSION || !Array.isArray(d.flights)) return null;
+      d.cloud = true;
+      save(d);
+      return d;
+    } catch (e) { return null; }
+  }
+  async function pushCloud(data) {
+    if (typeof fetch !== "function") throw new Error("当前环境不支持云端同步");
+    const r = await fetch(CLOUD_API, {
+      method: "PUT",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data)
+    });
+    let j = {};
+    try { j = await r.json(); } catch (e) {}
+    if (!r.ok || !j.ok) throw new Error(j.error || ("云端返回 " + r.status));
+    data.sharedAt = j.sharedAt || new Date().toISOString();
+    data.cloud = true;
+    save(data);
+    return j;
+  }
+  async function clearCloud() {
+    if (typeof fetch !== "function") throw new Error("当前环境不支持云端同步");
+    const r = await fetch(CLOUD_API, { method: "DELETE", credentials: "same-origin" });
+    let j = {};
+    try { j = await r.json(); } catch (e) {}
+    if (!r.ok || !j.ok) throw new Error(j.error || ("云端返回 " + r.status));
+    clear();
+  }
+
   async function parseFile(file, D) {
     if (!root.SZXlsx) throw new Error("页面缺少 xlsx 解析脚本，请刷新后再试");
     const sheets = await root.SZXlsx.readSheets(file, { maxRows: 300 });
@@ -388,6 +428,7 @@
     parseSheets: parseSheets, parseFile: parseFile, evaluatePair: evaluatePair,
     uniqueCrew: uniqueCrew, stats: stats,
     load: load, save: save, clear: clear,
+    pullCloud: pullCloud, pushCloud: pushCloud, clearCloud: clearCloud,
     rankName: rankName, rankShort: rankShort, weekdayCn: weekdayCn, nowStamp: nowStamp
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

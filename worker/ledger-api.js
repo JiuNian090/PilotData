@@ -158,3 +158,95 @@ async function secretEqual(a, b) {
   for (let i = 0; i < x.length; i++) d |= x[i] ^ y[i];
   return d === 0;
 }
+
+/* ---------------- 审班表共享 API ---------------- */
+const AUDIT_KEY = "audit:current";
+const AUDIT_META = "audit:meta";
+const AUDIT_MAX = 1024 * 1024; // 1MB，解析后的审班表约 70KB
+
+/**
+ * GET    /api/audit   读取全员共享的审班表
+ * PUT    /api/audit   覆盖写入（只在密码门之后调用）
+ * DELETE /api/audit   清除全员共享的审班表
+ */
+export async function handleAudit(request, env) {
+  if (!env || !env.LEDGER) return json({ ok: false, error: "kv_not_bound" }, 503);
+
+  if (request.method === "GET" || request.method === "HEAD") {
+    const raw = await env.LEDGER.get(AUDIT_KEY);
+    if (!raw) return json({ ok: false, error: "empty" }, 404);
+    let at = "";
+    try { at = JSON.parse(raw).sharedAt || ""; } catch (e) {}
+    return new Response(request.method === "HEAD" ? null : raw, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "X-Audit-At": at,
+      },
+    });
+  }
+
+  if (request.method === "DELETE") {
+    await env.LEDGER.delete(AUDIT_KEY);
+    await env.LEDGER.delete(AUDIT_META);
+    return json({ ok: true }, 200);
+  }
+
+  if (request.method !== "PUT" && request.method !== "POST") {
+    return json({ ok: false, error: "method_not_allowed" }, 405);
+  }
+
+  const declared = Number(request.headers.get("content-length") || 0);
+  if (declared > AUDIT_MAX) return json({ ok: false, error: "too_large" }, 413);
+
+  let body;
+  try { body = await request.json(); } catch (e) { return json({ ok: false, error: "bad_json" }, 400); }
+  if (!validAudit(body)) return json({ ok: false, error: "bad_audit_payload" }, 400);
+
+  const text = JSON.stringify(body);
+  if (text.length > AUDIT_MAX) return json({ ok: false, error: "too_large" }, 413);
+
+  const at = new Date().toISOString();
+  body.sharedAt = at;
+  body.cloud = true;
+  const stored = JSON.stringify(body);
+  if (stored.length > AUDIT_MAX) return json({ ok: false, error: "too_large" }, 413);
+
+  const stats = body.stats || {};
+  const meta = {
+    at,
+    date: String(body.date || "").slice(0, 10),
+    source: String(body.source || "").slice(0, 200),
+    flights: Number(stats.flights || 0),
+    crew: Number(stats.crew || 0),
+    red: Number(stats.red || 0),
+    amber: Number(stats.amber || 0),
+    stars: Number(stats.stars || 0),
+    bytes: stored.length,
+  };
+
+  await env.LEDGER.put(AUDIT_KEY, stored);
+  await env.LEDGER.put(AUDIT_META, JSON.stringify(meta));
+
+  return json({ ok: true, sharedAt: at, ...meta }, 200);
+}
+
+function validAudit(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return false;
+  if (Number(body.v) !== 1) return false;
+  if (typeof body.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(body.date)) return false;
+  if (typeof body.source !== "string" || body.source.length > 200) return false;
+  if (!Array.isArray(body.flights) || body.flights.length < 1 || body.flights.length > 500) return false;
+  for (const f of body.flights) {
+    if (!f || typeof f !== "object") return false;
+    if (typeof f.fno !== "string" || f.fno.length > 100) return false;
+    if (!Array.isArray(f.crew) || f.crew.length < 1 || f.crew.length > 12) return false;
+    for (const c of f.crew) {
+      if (!c || typeof c !== "object") return false;
+      if (typeof c.name !== "string" || !c.name || c.name.length > 40) return false;
+      if (typeof c.rank !== "string" || c.rank.length > 20) return false;
+    }
+  }
+  return true;
+}

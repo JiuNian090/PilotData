@@ -276,12 +276,18 @@
     host.innerHTML = "";
     if (!A) {
       const box = U.el("div", "au-blank");
+      const waitText = "正在检查云端共享的审班表…";
+      const emptyText = "请到“数据与规则”页的“审班数据源”导入深圳基地 320/330 飞行任务表（.xlsx）。文件只在本机解析，可同步到云端供所有登录者查看；导入后只影响审班提示，不改人员台账、预警和晋升数据。";
       box.innerHTML = '<div class="k">AUDIT BRIEFING · READ ONLY</div><h3>还没有导入审班任务表</h3>' +
-        '<p>请到“数据与规则”页的“审班数据源”导入深圳基地 320/330 飞行任务表（.xlsx）。文件只在这台电脑解析，不会上传；导入后只影响审班提示，不改人员台账、预警和晋升数据。</p>' +
+        '<p>' + waitText + '</p>' +
         '<div class="acts"><button class="btn primary" id="auGoData">去导入审班数据</button><button class="btn" id="auGoHome">回到预警概览</button></div>';
       host.appendChild(box);
       const gd = box.querySelector("#auGoData"); if (gd) gd.onclick = () => { location.hash = "#/data"; };
       const gh = box.querySelector("#auGoHome"); if (gh) gh.onclick = () => { location.hash = "#/overview"; };
+      if (S && S.pullCloud) S.pullCloud().then(function (d) {
+        if (d) { render(host); return; }
+        const p = box.querySelector("p"); if (p) p.textContent = emptyText;
+      });
       return;
     }
     const scope = scopeNow();
@@ -523,6 +529,14 @@
     if (tab === "today") { bindList(A, scope, page); bindDrawer(A, scope, page); startClock(page, A); }
     else if (tab === "pair") { paintPair(A, scope, page); page.querySelectorAll("[data-tab]").forEach((b) => { b.onclick = () => go(tabToHash(b.getAttribute("data-tab"), scope)); }); }
     else { paintKB(A, page); page.querySelectorAll("[data-tab]").forEach((b) => { b.onclick = () => go(tabToHash(b.getAttribute("data-tab"), scope)); }); }
+
+    const before = A.sharedAt || "";
+    if (S && S.pullCloud && before) S.pullCloud().then(function (d) {
+      if (!d || (d.sharedAt || "") === before) return;
+      if (location.hash.indexOf("#/audit") !== 0) return;
+      if (!document.body.contains(host)) return;
+      renderTab(host);
+    });
   }
 
   let clockTimer = null;
@@ -607,36 +621,65 @@
       const c = A ? unitCrewCount(A) : 0;
       return n + " / " + c;
     }
+    function clockOf(iso) {
+      try { return new Date(iso).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false }); } catch (e) { return ""; }
+    }
     function paint() {
       A = load();
       const st = A && A.stats ? A.stats : null;
+      const shared = !!(A && A.sharedAt);
+      const tag = A ? (shared ? "云端共享" : "本机 · 未同步") : "未导入";
+      const meta = A
+        ? "任务表日期 " + U.esc(A.date || "—") + " · " + (shared ? "全员更新 " + U.esc(clockOf(A.sharedAt)) + " · 所有登录者刷新可见" : "导入于 " + U.esc(A.importedAt || "—") + " · 仅本机，尚未同步")
+        : "独立于人员台账：只影响审班提示，不改台账、预警和晋升数据。";
       box.innerHTML = '<input type="file" accept=".xlsx" style="display:none">' +
         '<div class="top"><div><div class="nm">' + (A ? U.esc(A.source || "飞行任务表.xlsx") : "未导入") +
-        '<span class="tag ' + (A ? "on" : "") + '">' + (A ? "已导入 · 本机" : "未导入") + "</span></div>" +
-        '<div class="meta">' + (A ? "任务表日期 " + U.esc(A.date || "—") + " · 导入于 " + U.esc(A.importedAt || "—") + " · 只在本机解析，不上传" : "独立于人员台账：只影响审班提示，不改台账、预警和晋升数据。") + "</div></div>" +
+        '<span class="tag ' + (A ? "on" : "") + '">' + tag + "</span></div>" +
+        '<div class="meta">' + meta + "</div></div>" +
         '<div class="acts">' + (A ? '<button class="btn ghost" data-a="view">查看审班提示</button><button class="btn ghost" data-a="clear">清除</button>' : "") +
+        (A && !shared ? '<button class="btn" data-a="sync">同步到全员</button>' : "") +
         '<button class="btn primary" data-a="import">' + (A ? "重新导入" : "导入审班表") + "</button></div></div>" +
         (A ? '<div class="stats"><div class="st"><span>全基地</span><b>' + (st.flights || 0) + " 班</b></div>" +
           '<div class="st"><span>五分部</span><b>' + unitStats() + "</b></div>" +
           '<div class="st"><span>重点人员（全基地）</span><b>' + (st.stars || 0) + " 人</b></div>" +
           '<div class="st"><span>未建档</span><b>' + (st.unmatched || 0) + " 人</b></div></div>" : "") +
-        '<div class="note">规则：新任务表导入后直接替换上一份，不保留历史；导入失败不会覆盖旧数据；切换或清除主数据源不影响这里。</div>';
+        '<div class="note">云端共享：任何密码登录者都可导入并覆盖；新表替换旧表，不保留历史；覆盖前会二次确认。导入失败不会覆盖云端旧数据，人员台账、预警和晋升不受影响。</div>';
       const file = box.querySelector('input[type="file"]');
       file.onchange = function () { if (file.files && file.files[0]) doImport(file.files[0]); };
       const imp = box.querySelector('[data-a="import"]');
       if (imp) imp.onclick = function () { file.click(); };
       const view = box.querySelector('[data-a="view"]');
       if (view) view.onclick = function () { location.hash = "#/audit"; };
+      const sync = box.querySelector('[data-a="sync"]');
+      if (sync) sync.onclick = function () {
+        if (!A) return;
+        sync.disabled = true; sync.textContent = "同步中…";
+        S.pushCloud(A).then(function () {
+          A = load(); paint();
+          if (opts.toast) opts.toast("已同步到全员：" + (A.date || "") + " · " + (A.stats ? A.stats.flights : 0) + " 班");
+          if (opts.onChange) opts.onChange(A);
+        }).catch(function (e) {
+          paint();
+          if (opts.toast) opts.toast("云端同步失败：" + (e && e.message ? e.message : e), true);
+        });
+      };
       const clr = box.querySelector('[data-a="clear"]');
       if (clr) clr.onclick = function () {
         U.ask({
-          title: "清除审班数据？", desc: "只清除本机保存的审班任务表，人员台账、预警和晋升数据不受影响。清除后审班提示页会回到未导入状态。",
-          options: [{ label: "清除审班数据", value: "ok", kind: "danger" }]
+          title: shared ? "清除全员审班表？" : "清除本机审班数据？",
+          desc: shared ? "清除后所有密码登录者刷新都将看不到审班表；人员台账、预警和晋升数据不受影响。" : "只清除本机保存的审班任务表，人员台账、预警和晋升数据不受影响。",
+          options: [{ label: shared ? "清除全员审班表" : "清除本机审班数据", value: "ok", kind: "danger" }]
         }).then(function (v) {
           if (v !== "ok") return;
-          S.clear(); paint();
-          if (opts.toast) opts.toast("已清除审班数据");
-          if (opts.onChange) opts.onChange();
+          const done = function () {
+            paint();
+            if (opts.toast) opts.toast(shared ? "已清除全员审班表" : "已清除本机审班数据");
+            if (opts.onChange) opts.onChange();
+          };
+          if (shared && S.clearCloud) S.clearCloud().then(done).catch(function (e) {
+            if (opts.toast) opts.toast("清除云端失败：" + (e && e.message ? e.message : e), true);
+          });
+          else { S.clear(); done(); }
         });
       };
     }
@@ -647,14 +690,31 @@
         const d = await S.parseFile(file, root.DATA);
         S.save(d);
         paint();
-        if (opts.toast) opts.toast("审班表已导入：" + (d.date || file.name) + " · " + d.stats.flights + " 班");
+        const ok = await U.ask({
+          title: "同步给全员？",
+          desc: "将用这份任务表替换云端当前审班表，其他密码登录者刷新即可看到。取消则只保留在本机，可稍后点“同步到全员”。",
+          options: [{ label: "同步给全员", value: "ok" }]
+        });
+        if (ok !== "ok") {
+          if (opts.toast) opts.toast("已导入本机，尚未同步");
+          if (opts.onChange) opts.onChange(d);
+          return;
+        }
+        const b2 = box.querySelector('[data-a="import"]');
+        if (b2) { b2.disabled = true; b2.textContent = "同步中…"; }
+        await S.pushCloud(d);
+        A = load(); paint();
+        if (opts.toast) opts.toast("已同步到全员：" + (d.date || file.name) + " · " + d.stats.flights + " 班");
         if (opts.onChange) opts.onChange(d);
       } catch (e) {
-        if (opts.toast) opts.toast("审班表解析失败：" + (e && e.message ? e.message : e), true);
-        if (btn) { btn.disabled = false; btn.textContent = A ? "重新导入" : "导入审班表"; }
+        if (opts.toast) opts.toast("审班表处理失败：" + (e && e.message ? e.message : e), true);
+        paint();
       }
     }
     paint();
+    if (!A || (A && A.sharedAt)) {
+      if (S && S.pullCloud) S.pullCloud().then(function (d) { if (d) { A = d; paint(); } });
+    }
     return box;
   }
 
