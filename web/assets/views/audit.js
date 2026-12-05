@@ -413,6 +413,18 @@
       const w = { red: 0, amber: 1, yellow: 2, ok: 3 };
       return (w[a.level] - w[b.level]) || String(a.dep).localeCompare(String(b.dep));
     });
+    if (f === "star" && scope === "unit") {
+      const own = arr.filter((x) => (x.crew || []).some((c) => (c.zk || c.star) && c.inLedger));
+      const ownRows = new Set(own.map((x) => x.row));
+      const other = arr.filter((x) => !ownRows.has(x.row) && (x.crew || []).some((c) => (c.zk || c.star) && !c.inLedger));
+      const block = (cls, title, hint, rows) => rows.length
+        ? '<div class="au-group ' + cls + '"><span class="gt">' + title + '</span><span class="gc">' + rows.length + ' 班</span><span class="gh">' + hint + '</span></div>' + rows.map((x) => stripHtml(x, scope)).join("")
+        : "";
+      host.innerHTML = block("own", "本分部重点人员执飞", "本分部关注人员在机组中", own) +
+        block("other", "其他分部重点人员搭组", "本分部机组与其同飞，关注搭组", other) ||
+        '<div class="au-empty">没有匹配的航班</div>';
+      return;
+    }
     host.innerHTML = arr.map((x) => stripHtml(x, scope)).join("") || '<div class="au-empty">没有匹配的航班</div>';
   }
 

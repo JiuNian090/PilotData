@@ -81,6 +81,15 @@
 /* 主体 */
 .au-body{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px;align-items:start}
 .au-list{display:flex;flex-direction:column;gap:7px;min-width:0}
+/* 重点人员筛选下的两段：本分部执飞 / 其他分部搭组 */
+.au-group{display:flex;align-items:center;gap:8px;padding:6px 2px 4px;border-bottom:1px dashed var(--line2);min-width:0}
+.au-group:first-child{padding-top:0}
+.au-group .gt{font-size:12px;font-weight:750;color:#1D2939;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.au-group .gt::before{content:"";width:6px;height:6px;border-radius:50%;background:#12B76A;flex:0 0 auto}
+.au-group.other .gt::before{background:#F79009}
+.au-group .gc{font-size:10px;font-weight:700;color:#475467;background:#F2F4F7;border-radius:999px;padding:1px 7px;white-space:nowrap}
+.au-group .gh{font-size:10.5px;color:#667085;margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:760px){.au-group .gh{display:none}}
 .au-empty{padding:40px 16px;text-align:center;color:var(--muted);font-size:12.5px;background:#fff;border:1px dashed var(--line);border-radius:10px}
 .au-rail{display:flex;flex-direction:column;gap:10px;min-width:0}
 .au-card{background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:var(--sh);overflow:hidden}
