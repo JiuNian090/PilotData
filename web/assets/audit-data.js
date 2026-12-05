@@ -414,7 +414,8 @@
     let j = {};
     try { j = await r.json(); } catch (e) {}
     if (!r.ok || !j.ok) throw new Error(j.error || ("云端返回 " + r.status));
-    clear();
+    const local = load();
+    if (local) { delete local.sharedAt; delete local.cloud; save(local); }
   }
 
   async function parseFile(file, D) {
