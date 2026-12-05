@@ -161,15 +161,17 @@
     const S = root.SZSchema || { tables: [] };
     const tables = S.tables || [];
     const live = D.raw || {};
+    const prof = D.profile || {};
     const FQ = { q: "" };
 
     let totalFields = 0, requiredFields = 0, liveTables = 0, liveFields = 0;
     tables.forEach(function (t) {
       totalFields += (t.fields || []).length;
       requiredFields += (t.required || []).length;
-      if (live[t.name]) liveTables++;
+      if (prof[t.name] || live[t.name]) liveTables++;
     });
-    Object.keys(live).forEach(function (k) { liveFields += (live[k].cols || []).length; });
+    Object.keys(prof).forEach(function (k) { liveFields += (prof[k].fields || []).length; });
+    if (!liveFields) Object.keys(live).forEach(function (k) { liveFields += (live[k].cols || []).length; });
 
     const kpis = U.el("div", "grid kpis");
     kpis.appendChild(U.kpi({ label: "表总数", value: tables.length, sub: "来自 schema.js，导入器同源" }));
@@ -206,6 +208,7 @@
       const q = FQ.q.toLowerCase();
       let shown = 0;
       tables.forEach(function (t) {
+        const pr = prof[t.name];
         const raw = live[t.name];
         const rows = raw && Array.isArray(raw.rows) ? raw.rows : [];
         const cols = raw && Array.isArray(raw.cols) ? raw.cols : [];
@@ -214,10 +217,23 @@
           const hay = (t.name + " " + fd.name + " " + alias + " " + (t.required || []).join(" ")).toLowerCase();
           if (q && hay.indexOf(q) < 0) return;
           shown++;
-          const ci = cols.indexOf(fd.name);
-          let fill = "—", fillCls = "gray", liveTxt = "未接入";
-          if (raw) {
+          let fill = "—", fillCls = "gray", liveTxt = "未接入", srcTxt = "补表后才有填充率";
+          if (pr) {
+            const body = pr.rows || 0;
+            const pf = (pr.fields || []).filter(function (x) { return x.name === fd.name; })[0];
+            liveTxt = body + " 行";
+            srcTxt = "来源：当前快照·全表";
+            if (body && pf) {
+              const p = Math.round(pf.filled / body * 100);
+              fill = p + "%（" + pf.filled + "/" + body + "）";
+              fillCls = p >= 80 ? "green" : p >= 30 ? "amber" : "red";
+            } else if (body) {
+              fill = "列未匹配";
+            }
+          } else if (raw) {
+            const ci = cols.indexOf(fd.name);
             liveTxt = rows.length + " 行";
+            srcTxt = "来源：当前快照";
             if (ci >= 0 && rows.length) {
               let n = 0;
               rows.forEach(function (r) {
@@ -229,7 +245,6 @@
               fillCls = p >= 80 ? "green" : p >= 30 ? "amber" : "red";
             } else {
               fill = "列未匹配";
-              fillCls = "gray";
             }
           }
           const req = (t.required || []).indexOf(fd.name) >= 0;
@@ -239,7 +254,7 @@
             "<td>" + (req ? '<span class="tag red">必填</span>' : '<span class="tag gray">—</span>') + "</td>" +
             "<td class=\"mini\">" + U.esc(liveTxt) + "</td>" +
             '<td><span class="tag ' + fillCls + '">' + U.esc(fill) + "</span></td>" +
-            "<td class=\"mini gray\">" + (raw ? "来源：当前快照" : "补表后才有填充率") + "</td></tr>");
+            "<td class=\"mini gray\">" + U.esc(srcTxt) + "</td></tr>");
         });
       });
       tip.textContent = "显示 " + shown + " / " + totalFields + " 个字段 · " + tables.length + " 张表";
