@@ -637,12 +637,12 @@ function buildCred(p){
     list.sort(function(a,b){ return String(b.date).localeCompare(String(a.date)); });
     return list[0]||null;
   }
-  // 英语：主档到期日优先；资质表 ICAO4有效期作为回退；无等级视为不适用
+  // 英语：资质表 ICAO4有效期优先（补录模板回填后以它为准）；主档到期日作为回退
   const qEn = q ? toDate(q['ICAO4有效期']) : null;
-  const enExp = p.enExp || qEn;
+  const enExp = qEn || p.enExp;
   if(enExp){
     add({k:'EN', label:'ICAO 英语'+(p.enLevel?' '+p.enLevel+' 级':''), clause:'CCAR-61部·语言能力', months:36,
-      source:p.enExp?'人员基础信息·英语到期日期':'人员运行资质梳理表·ICAO4有效期'}, enExp, '', String(p.enLevel||''));
+      source:qEn?'人员运行资质梳理表·ICAO4有效期':'人员基础信息·英语到期日期'}, enExp, '', String(p.enLevel||''));
   } else if(p.enLevel){
     missing({k:'EN', label:'ICAO 英语 '+p.enLevel+' 级', clause:'CCAR-61部·语言能力', months:36,
       source:'人员基础信息·英语到期日期 / 资质表·ICAO4有效期'}, '有英语等级但到期日期为空');
