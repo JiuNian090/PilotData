@@ -14,6 +14,51 @@
     ["19:00", "完成审班（南航智飞提交，制度要求）", "三级"]
   ];
 
+  /* 关注类别色：只标识“哪一类关注”，不表示风险高低；风险仍由红/橙/黄承担。
+     依据 4.1：三新（新机长/新高阶/新改装）、技术、作风、综治、安全、三关（关注/关爱/关心）。 */
+  const CATS = {
+    sanxin: { key: "sanxin", label: "三新类", color: "#7F56D9", bg: "#F4F3FF", bd: "#D9D6FE" },
+    jishu: { key: "jishu", label: "技术类", color: "#0BA5EC", bg: "#F0F9FF", bd: "#B9E6FE" },
+    zuofeng: { key: "zuofeng", label: "作风类", color: "#0E9384", bg: "#F0FDF9", bd: "#99F6E0" },
+    zongzhi: { key: "zongzhi", label: "综治类", color: "#4D7C0F", bg: "#F7FEE7", bd: "#D9F99D" },
+    anquan: { key: "anquan", label: "安全类", color: "#3538CD", bg: "#EEF4FF", bd: "#C7D7FE" },
+    sanguan: { key: "sanguan", label: "三关类", color: "#DD2590", bg: "#FDF2FA", bd: "#FCCEEE" },
+    other: { key: "other", label: "未分类", color: "#667085", bg: "#F2F4F7", bd: "#E4E7EC" }
+  };
+  const CAT_ORDER = ["sanxin", "jishu", "zuofeng", "zongzhi", "anquan", "sanguan", "other"];
+  function catSub(kind, s) {
+    if (kind === "sanxin") {
+      if (s.indexOf("新高阶") >= 0) return "新高阶";
+      if (s.indexOf("新改装") >= 0) return "新改装";
+      if (s.indexOf("新机长") >= 0 || s.indexOf("首聘") >= 0) return "新机长";
+    }
+    if (kind === "sanguan") {
+      if (s.indexOf("关爱") >= 0) return "关爱";
+      if (s.indexOf("关心") >= 0) return "关心";
+      if (s.indexOf("关注") >= 0) return "关注";
+    }
+    return "";
+  }
+  function catOf(c) {
+    const raw = String((c && c.zk && c.zk.cat) || "");
+    const reason = String((c && c.zk && c.zk.reason) || "");
+    const all = raw + " " + reason;
+    let key = "other";
+    /* 4.1 的更具体类别优先：新机长/新高阶/新改装 → 三新；关爱/关心/三关 → 三关。 */
+    if (raw.indexOf("三新") >= 0 || /新机长|新高阶|新改装/.test(all)) key = "sanxin";
+    else if (raw.indexOf("三关") >= 0 || /关爱|关心|关注人员/.test(all)) key = "sanguan";
+    else if (raw.indexOf("作风") >= 0) key = "zuofeng";
+    else if (raw.indexOf("技术") >= 0) key = "jishu";
+    else if (raw.indexOf("综治") >= 0) key = "zongzhi";
+    else if (raw.indexOf("安全") >= 0) key = "anquan";
+    const d = CATS[key], sub = catSub(key, all);
+    return { key: key, label: sub ? d.label.replace(/类$/, "") + "·" + sub : d.label, color: d.color, bg: d.bg, bd: d.bd, raw: raw, reason: reason };
+  }
+  function catChip(c) {
+    const d = catOf(c);
+    return '<span class="au-cat c-' + d.key + '" title="关注类别：' + U.esc(d.raw || "未填写") + (d.reason ? "；具体原因：" + U.esc(d.reason) : "") + '"><i></i>' + d.label + "</span>";
+  }
+
   function pad2(n) { return (n < 10 ? "0" : "") + n; }
   function dateKey(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
   function toMin(t) { const p = String(t).split(":"); return (+p[0]) * 60 + (+p[1]); }
@@ -107,16 +152,19 @@
   }
 
   function crewCap(c) {
+    const isStar = !!(c.zk || c.star);
     const tech = (c.zk && c.zk.cat === "技术类") || (!c.zk && c.star);
+    const ck = isStar ? catOf(c).key : "";
     const mk = [];
     if (c.is3) mk.push('<span class="mk amber">③</span>');
     if (c.is55) mk.push('<span class="mk red">55</span>');
-    if (c.star) mk.push('<span class="mk ' + (tech ? "amber" : "red") + '">★</span>');
+    if (isStar) mk.push('<span class="mk star c-' + ck + '">★</span>');
     if (c.cat3) mk.push('<span class="mk gray">Ⅲ</span>');
     let cls = "";
     if (c.is55 || (c.zk && c.zk.cat !== "技术类")) cls = "hot";
     else if (tech) cls = "tech";
-    return '<span class="au-cap ' + cls + '" title="' + U.esc(rankName(c)) + '"><span class="r">' + U.esc(rankShort(c)) + "</span>" + U.esc(c.name) + mk.join("") + "</span>";
+    if (ck) cls += " cat-" + ck + " c-" + ck;
+    return '<span class="au-cap ' + cls + '" title="' + U.esc(rankName(c)) + (c.zk ? " · " + U.esc(c.zk.cat) : "") + '"><span class="r">' + U.esc(rankShort(c)) + "</span>" + U.esc(c.name) + mk.join("") + "</span>";
   }
 
   function riskHtml(f) {
@@ -219,14 +267,24 @@
     if (!list.length) return '<div class="au-empty" style="padding:18px">当前视角没有重点人员</div>';
     return '<div class="au-people">' + list.map((p) => {
       const cls = p.zk && p.zk.level === "重点关注" ? "p1" : "p2";
-      const f = p.flight || {};
-      return '<div class="au-pcard ' + cls + '" data-prow="' + f.row + '">' +
+      const d = catOf(p), f = p.flight || {};
+      return '<div class="au-pcard ' + cls + ' c-' + d.key + '" data-prow="' + f.row + '">' +
         '<div class="au-pav">' + U.esc(String(p.name || "").slice(-2)) + "</div>" +
-        '<div class="who"><b>' + U.esc(p.name) + '</b><span class="cat">' + U.esc(p.zk ? p.cat : "★未分类") + "</span>" +
+        '<div class="who"><b>' + U.esc(p.name) + '</b>' + catChip(p) +
         '<div class="meta">' + U.esc(rankName(p)) + " · " + U.esc(fnoShort(f)) + " " + U.esc(f.dep || "") + " · " + (f.crew || []).length + " 人</div>" +
-        '<div class="sug">' + U.esc(p.zk ? (p.zk.level || "未定级") + " · " + (p.zk.cat || "") : "排班表标★，级别待核") + "</div>" +
+        '<div class="sug">' + U.esc(p.zk ? (p.zk.level || "未定级") : "排班表标★，级别待核") + "</div>" +
         "</div></div>";
     }).join("") + "</div>";
+  }
+
+  function catLegend(A, scope) {
+    const list = stars(A, scope), cnt = {};
+    list.forEach((p) => { const k = catOf(p).key; cnt[k] = (cnt[k] || 0) + 1; });
+    return '<div class="au-catlegend"><span class="ttl">' + (scope === "unit" ? "本分部关注类别" : "基地关注类别") + '</span>' + CAT_ORDER.map((k) => {
+      const d = CATS[k], n = cnt[k] || 0;
+      return '<span class="ci c-' + k + (n ? "" : " zero") + '" title="' + d.label + (k === "sanxin" ? "：新机长 / 新高阶机长 / 新改装" : k === "sanguan" ? "：关注 / 关爱 / 关心" : "") + '"><i></i>' + d.label + "<b>" + n + "</b></span>";
+    }).join("") +
+      '<span class="note">三新类含新机长、新高阶机长、新改装；三关类含关注、关爱、关心。同一人多重身份时按更具体类别着色，标签注明子类。</span></div>';
   }
 
   function railHtml(A, scope) {
@@ -259,6 +317,7 @@
       '<button class="au-chip" data-f="star"><i class="dt"></i>重点人员 <b>' + stars(A, scope).length + "</b></button>" +
       '</div><label class="au-search"><input type="search" id="auQ" placeholder="航班号 / 姓名 / 航段"></label><span class="au-sort">排序 风险优先 · 同级按起飞时间</span></div>' +
       '<div id="auBanner">' + banner(A, scope) + "</div>" +
+      '<div id="auCatLegend"></div>' +
       '<div class="au-body"><div class="au-list" id="auList"></div>' + railHtml(A, scope) + "</div>";
   }
 
@@ -335,8 +394,8 @@
         '<div class="verdict ' + v[0] + '"><b>' + v[1] + "</b><span>" + U.esc(v[2]) + "</span></div>" +
         '<div class="sec">机组 · ' + f.crew.length + " 人</div>" +
         f.crew.map((c) => '<div class="pc"><div class="av">' + U.esc(c.name.slice(-2)) + '</div><div class="who"><b>' + U.esc(c.name) + '</b><span class="r">' + U.esc(rankName(c)) + "</span>" +
-          '<div class="tg">' + (c.is55 ? "<i>55岁</i>" : "") + (c.is3 ? "<i>③ C类三人制</i>" : "") + (c.star ? "<i>★ " + U.esc(c.zk ? c.zk.cat : "关注") + "</i>" : "") +
-          (c.cat3 ? "<i>Ⅲ类</i>" : "") + (c.zk ? "<i>" + U.esc(c.zk.cat) + "·" + U.esc(c.zk.level || "未定级") + "</i>" : (c.inLedger ? "<i>已建档</i>" : "<i>未建档</i>")) + "</div></div></div>").join("") +
+          '<div class="tg">' + (c.is55 ? "<i>55岁</i>" : "") + (c.is3 ? "<i>③ C类三人制</i>" : "") + ((c.zk || c.star) ? catChip(c) : "") +
+          (c.cat3 ? "<i>Ⅲ类</i>" : "") + (c.zk ? "<i>" + U.esc(c.zk.level || "未定级") + "</i>" : (c.inLedger ? "<i>已建档</i>" : "<i>未建档</i>")) + "</div></div></div>").join("") +
         (uniqRisks(f).length ? '<div class="sec">提示依据</div>' + uniqRisks(f).map((r) => '<div class="hit"><b>' + U.esc(r.text) + "</b>" +
           (r.rule ? '<span class="cl">规则 ' + U.esc(r.rule) + (r.clause ? " · 条款 " + U.esc(r.clause) : "") + "</span>" : "") + "</div>").join("") : "") +
         '<div class="sec">条款原文</div><div class="quote">' + U.esc(clauseFor(f)) + "</div>";
@@ -409,6 +468,8 @@
     else if (f === "red") arr = arr.filter((x) => x.level === "red");
     else if (f === "star") arr = arr.filter((x) => (x.crew || []).some((c) => c.zk || c.star));
     if (q) arr = arr.filter((x) => (String(x.fno) + " " + String(x.route) + " " + (x.crew || []).map((c) => c.name).join(" ") + " " + String(x.dep)).toLowerCase().indexOf(q) >= 0);
+    const lg = page.querySelector("#auCatLegend");
+    if (lg) lg.innerHTML = f === "star" ? catLegend(A, scope) : "";
     arr.sort((a, b) => {
       const w = { red: 0, amber: 1, yellow: 2, ok: 3 };
       return (w[a.level] - w[b.level]) || String(a.dep).localeCompare(String(b.dep));
@@ -480,7 +541,7 @@
     const db = b0 || (first && first.crew[1] && (first.crew[1].id || first.crew[1].name)) || (crew[1] && (crew[1].id || crew[1].name));
     const sa = page.querySelector("#auA"), sb = page.querySelector("#auB");
     if (!sa || !sb) return;
-    const opt = (c) => '<option value="' + U.esc(c.id || c.name) + '">' + U.esc(c.name) + "（" + U.esc(rankName(c)) + "）" + (c.zk ? " · " + U.esc(c.zk.cat) : "") + "</option>";
+    const opt = (c) => '<option value="' + U.esc(c.id || c.name) + '">' + U.esc(c.name) + "（" + U.esc(rankName(c)) + "）" + (c.zk ? " · " + U.esc(catOf(c).label) : "") + "</option>";
     sa.innerHTML = '<option value="">选择第一人</option>' + crew.map(opt).join("");
     sb.innerHTML = '<option value="">选择第二人</option>' + crew.map(opt).join("");
     if (da) sa.value = da; if (db) sb.value = db;
@@ -607,8 +668,8 @@
         '<div class="verdict ' + v[0] + '"><b>' + v[1] + "</b><span>" + U.esc(v[2]) + "</span></div>" +
         '<div class="sec">机组 · ' + f.crew.length + " 人</div>" +
         f.crew.map((c) => '<div class="pc"><div class="av">' + U.esc(c.name.slice(-2)) + '</div><div class="who"><b>' + U.esc(c.name) + '</b><span class="r">' + U.esc(rankName(c)) + "</span>" +
-          '<div class="tg">' + (c.is55 ? "<i>55岁</i>" : "") + (c.is3 ? "<i>③ C类三人制</i>" : "") + (c.star ? "<i>★ " + U.esc(c.zk ? c.zk.cat : "关注") + "</i>" : "") +
-          (c.cat3 ? "<i>Ⅲ类</i>" : "") + (c.zk ? "<i>" + U.esc(c.zk.cat) + "·" + U.esc(c.zk.level || "未定级") + "</i>" : (c.inLedger ? "<i>已建档</i>" : "<i>未建档</i>")) + "</div></div></div>").join("") +
+          '<div class="tg">' + (c.is55 ? "<i>55岁</i>" : "") + (c.is3 ? "<i>③ C类三人制</i>" : "") + ((c.zk || c.star) ? catChip(c) : "") +
+          (c.cat3 ? "<i>Ⅲ类</i>" : "") + (c.zk ? "<i>" + U.esc(c.zk.level || "未定级") + "</i>" : (c.inLedger ? "<i>已建档</i>" : "<i>未建档</i>")) + "</div></div></div>").join("") +
         (uniqRisks(f).length ? '<div class="sec">提示依据</div>' + uniqRisks(f).map((r) => '<div class="hit"><b>' + U.esc(r.text) + "</b>" +
           (r.rule ? '<span class="cl">规则 ' + U.esc(r.rule) + (r.clause ? " · 条款 " + U.esc(r.clause) : "") + "</span>" : "") + "</div>").join("") : "") +
         '<div class="sec">条款原文</div><div class="quote">' + U.esc(clauseFor(f)) + "</div>";

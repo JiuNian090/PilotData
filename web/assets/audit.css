@@ -135,6 +135,31 @@
 .au-pcard .who .cat{font-size:9.5px;color:#667085;margin-left:4px}
 .au-pcard .who .meta{font-size:10px;color:#667085;margin-top:2px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .au-pcard .who .sug{font-size:10px;color:#B54708;margin-top:2px}
+
+/* 关注类别：低饱和色只做“分类”，不抢风险红/橙 */
+.c-sanxin{--cc:#7F56D9;--cbg:#F4F3FF;--cbd:#D9D6FE}
+.c-jishu{--cc:#0BA5EC;--cbg:#F0F9FF;--cbd:#B9E6FE}
+.c-zuofeng{--cc:#0E9384;--cbg:#F0FDF9;--cbd:#99F6E0}
+.c-zongzhi{--cc:#4D7C0F;--cbg:#F7FEE7;--cbd:#D9F99D}
+.c-anquan{--cc:#3538CD;--cbg:#EEF4FF;--cbd:#C7D7FE}
+.c-sanguan{--cc:#DD2590;--cbg:#FDF2FA;--cbd:#FCCEEE}
+.c-other{--cc:#667085;--cbg:#F2F4F7;--cbd:#E4E7EC}
+.au-cat{display:inline-flex;align-items:center;gap:3px;margin-left:5px;padding:1px 5px;border:1px solid var(--cbd);border-radius:3px;background:var(--cbg);color:var(--cc);font-size:9.5px;font-weight:750;line-height:1.5;vertical-align:1px;white-space:nowrap}
+.au-cat i{width:4px;height:4px;border-radius:50%;background:currentColor;flex:0 0 auto}
+.au-pcard.c-sanxin .au-pav{background:var(--cbg);color:var(--cc)}
+.au-pcard.c-jishu .au-pav{background:var(--cbg);color:var(--cc)}
+.au-pcard.c-zuofeng .au-pav{background:var(--cbg);color:var(--cc)}
+.au-pcard.c-zongzhi .au-pav{background:var(--cbg);color:var(--cc)}
+.au-pcard.c-anquan .au-pav{background:var(--cbg);color:var(--cc)}
+.au-pcard.c-sanguan .au-pav{background:var(--cbg);color:var(--cc)}
+.au-pcard.c-other .au-pav{background:var(--cbg);color:var(--cc)}
+.au-catlegend{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.au-catlegend .ttl{font-size:10.5px;font-weight:750;color:#667085;margin-right:2px}
+.au-catlegend .ci{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border:1px solid #EAECF0;border-radius:999px;background:#F9FAFB;color:#344054;font-size:10.5px;white-space:nowrap}
+.au-catlegend .ci i{width:6px;height:6px;border-radius:50%;background:var(--cc);flex:0 0 auto}
+.au-catlegend .ci b{font-size:9px;font-weight:750;color:#475467}
+.au-catlegend .ci.zero{opacity:.4}
+.au-catlegend .note{flex-basis:100%;font-size:9.5px;line-height:1.5;color:#667085;margin-top:1px}
 .au-health{display:flex;flex-direction:column;gap:6px;font-size:11px}
 .au-health .row{display:flex;align-items:baseline;gap:8px}
 .au-health .row span{color:var(--muted);flex:0 0 auto}
@@ -186,6 +211,8 @@
 .au-cap .mk.amber{color:#B54708;background:#FEF0C7;border-color:#FEC84B}
 .au-cap .mk.blue{color:#175CD3;background:#EFF8FF;border-color:#B2DDFF}
 .au-cap .mk.gray{color:#475467;background:#F2F4F7;border-color:#E4E7EC}
+.au-cap[class*="cat-"]{box-shadow:inset 2px 0 0 var(--cc)}
+.au-cap .mk.star{color:var(--cc);background:var(--cbg);border-color:var(--cbd)}
 
 /* 两人核查 */
 .au-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
