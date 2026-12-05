@@ -89,7 +89,7 @@
       add(actions, { priority: priority, kind: kind, label: label, detail: detail || "", due: due || null, days: days === undefined ? null : days });
     }
 
-    /* 1. 资质到期：逾期/30 天是硬风险，31–90 天进入计划 */
+    /* 1. 资质监控：逾期/30 天是硬风险，31–90 天进入计划 */
     (p.cred || []).forEach(function (c) {
       if (c.state === "expired" || c.state === "red") {
         blockers.push({ kind: "cred", level: "red", label: c.label, detail: (c.expires ? "到期 " + c.expires : "已逾期"), days: c.days, action: "先换证/补训，再排航班" });

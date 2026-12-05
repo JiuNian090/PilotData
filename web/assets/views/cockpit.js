@@ -203,7 +203,7 @@
     credBox.appendChild(cb);
     credBox.appendChild(conclusion(expired.length ? ("已逾期 " + expired.length + " 条" + (topExpired ? "，最多是「" + topExpired + "」" : "") + "；30 天内还有 " + d30.length + " 条。") : "没有已逾期资质；30 天内 " + d30.length + " 条。"));
     gaps.appendChild(U.card({
-      title: "资质到期",
+      title: "资质监控",
       hint: "体检 / 复训 / 熟练检查 / 英语 · 点条目看人",
       body: credBox,
       actions: [(function () { const b = U.el("button", "btn", "资质台账"); b.onclick = function () { location.hash = "#/creds"; }; return b; })()]

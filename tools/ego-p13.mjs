@@ -34,7 +34,7 @@ ck("CAT_CHIPS", a.chips.length >= 6, a.chips);
 ck("CAT_SUMMARY", a.sum.length === 5 && a.sum.every((r) => r[0]), a.sum);
 ck("CAT_TABLE9", a.head.length === 9, a.head);
 // 类别筛选写 URL
-await page.evaluate(() => { const b = [...document.querySelectorAll(".catrow .fchip")].find((x) => /资质到期/.test(x.innerText)); b && b.click(); });
+await page.evaluate(() => { const b = [...document.querySelectorAll(".catrow .fchip")].find((x) => /资质监控/.test(x.innerText)); b && b.click(); });
 await page.waitForTimeout(450);
 const catHash = await page.evaluate(() => location.hash);
 ck("CAT_URL", /cat=cred/.test(catHash), catHash);

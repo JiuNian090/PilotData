@@ -1,4 +1,4 @@
-/* 资质到期台账：把 engine 的 p.cred 长表摊平成人 × 资质一张表。
+/* 资质监控台账：把 engine 的 p.cred 长表摊平成人 × 资质一张表。
    目的不是再画一个矩阵，而是回答三个问题：谁、哪一项、还剩多少天、证据在哪一列。 */
 (function (root) {
   "use strict";
@@ -100,7 +100,7 @@
     /* 明细表 */
     const card = U.el("section", "card");
     const hd = U.el("header");
-    hd.appendChild(U.el("h3", null, "到期资质明细"));
+    hd.appendChild(U.el("h3", null, "资质台账明细"));
     hd.appendChild(U.el("span", "hint", "按剩余天数升序 · 点行看人员档案"));
     card.appendChild(hd);
     const box = U.el("div", "tblwrap");

@@ -36,7 +36,7 @@ const home = await page.evaluate(() => ({
 ck("默认进入总览", home.hash === "#/overview", home.hash);
 ck("4 个宏观 KPI", home.kpis.length === 4, home.kpis);
 ck("KPI 不重复", ["在册", "需要关注", "30 天内到期", "缺关键数据"].every((k, i) => home.kpis[i].indexOf(k) === 0), home.kpis);
-ck("三块五卡", home.cards.join("|") === "风险长什么样|今天先找谁|人员结构|资质到期|经历与课程", home.cards);
+ck("三块五卡", home.cards.join("|") === "风险长什么样|今天先找谁|人员结构|资质监控|经历与课程", home.cards);
 ck("两张主图", home.stacks === 2, home.stacks);
 ck("每图一句结论", home.notes.length >= 3 && home.notes.every((x) => x.length > 8), home.notes);
 ck("总览无报错", home.errs.length === 0, home.errs);

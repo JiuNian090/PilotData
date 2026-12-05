@@ -39,7 +39,7 @@ await guard("NAV", async () => {
   });
   out("NAV", s);
   if (s.items.length !== 7) throw new Error("侧栏入口应为 7，实际 " + s.items.length + "：" + s.items.join("/"));
-  if (s.items.some((t) => /资质到期|生命周期|资质矩阵|健康与体检|副驾驶晋升/.test(t))) throw new Error("侧栏仍有重复入口");
+  if (s.items.some((t) => /资质监控|生命周期|资质矩阵|健康与体检|副驾驶晋升/.test(t))) throw new Error("侧栏仍有重复入口");
   if (!s.items.some((t) => /人员与资质/.test(t)) || !s.items.some((t) => /成长路径/.test(t)) || !s.items.some((t) => /规则与数据/.test(t))) throw new Error("缺少合并后的主入口");
 });
 

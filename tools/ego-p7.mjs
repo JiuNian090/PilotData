@@ -1,4 +1,4 @@
-// P7 验收：资质到期台账 / 数据质量 / 人员资质·事件 tab / 矩阵入口
+// P7 验收：资质监控台账 / 数据质量 / 人员资质·事件 tab / 矩阵入口
 const fs = await import("node:fs/promises");
 const { dirname, join } = await import("node:path");
 const { fileURLToPath } = await import("node:url");

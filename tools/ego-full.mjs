@@ -49,7 +49,7 @@ ck("总览无报错", ov.errs.length === 0, ov.errs);
 await open("#/alerts");
 const al = await snap();
 ck("预警有数据", al.rows > 100, al.rows);
-ck("预警类别总览", /资质到期/.test(JSON.stringify(await page.evaluate(() => document.body.innerText))), null);
+ck("预警类别总览", /资质监控/.test(JSON.stringify(await page.evaluate(() => document.body.innerText))), null);
 
 await open("#/creds");
 const cr = await snap();

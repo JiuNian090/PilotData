@@ -17,7 +17,7 @@
      这样“哪一类、哪些人、缺什么”一眼能看到，而不是红橙黄灰全混在一起。 */
   const CATS = [
     {
-      k: "cred", t: "资质到期", tone: "navy",
+      k: "cred", t: "资质监控", tone: "navy",
       desc: "体检、英语、复训、应急、危险品、安保、换季、CRM、PBN、护照、教员、机长年度",
       empty: "资质表为空或全部在有效期内；先导入资质梳理表",
       test: (a) => /^(MED|EN_|PROF|RECURRENT|EMERG|DG_|SEC_|SEASON|CRM_|PBN|PASS_|TRI_|CAP_YEAR)/.test(a.ruleId || "")

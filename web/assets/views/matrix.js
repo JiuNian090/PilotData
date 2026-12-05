@@ -57,7 +57,7 @@
     S.sort = SORTABLE.indexOf(su0.sort) >= 0 ? su0.sort : DEFAULTS.sort;
     S.dir = su0.dir === "asc" ? 1 : su0.dir === "desc" ? -1 : (su0.sort ? 1 : DEFAULTS.dir);
 
-    /* 资质到期入口：矩阵回答“有没有”，台账回答“还有多少天”。 */
+    /* 资质监控入口：矩阵回答“有没有”，台账回答“还有多少天”。 */
     const ur = [], missP = [];
     D.people.forEach(function (p) {
       (p.cred || []).forEach(function (c) {
@@ -66,7 +66,7 @@
       if ((p.credMissing || []).length) missP.push(p);
     });
     const credBar = U.el("div", "filters");
-    credBar.innerHTML = '<a class="btn pri" href="#/creds">资质到期台账' + (ur.length ? " · " + ur.length + " 项临期/逾期" : "") + "</a>" +
+    credBar.innerHTML = '<a class="btn pri" href="#/creds">资质监控台账' + (ur.length ? " · " + ur.length + " 项临期/逾期" : "") + "</a>" +
       '<span class="hint">资质矩阵只看“有没有”；到期日、证据列、缺失项在台账里。' +
       (missP.length ? "当前 <b>" + missP.length + "</b> 人至少缺 1 类到期证据。" : "") + "</span>";
     main.appendChild(credBar);
