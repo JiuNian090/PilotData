@@ -154,7 +154,9 @@
           "<td>" + U.esc(x.p.unit || "—") + "</td>" +
           '<td><span class="tag navy">' + U.esc(x.p.stageLabel) + "</span></td>" +
           "<td><b>" + U.esc(x.c.label) + "</b>" + (x.c.clause ? '<span class="mini gray">' + U.esc(x.c.clause) + "</span>" : "") + "</td>" +
-          "<td>" + U.esc(x.c.expires || x.c.evidence || "—") + "</td>" +
+          "<td>" + U.esc(x.c.expires || x.c.evidence || "—") +
+            (x.c.basis === "computed" ? ' <span class="tag green">自动算</span>' : x.c.basis === "stated" ? ' <span class="tag navy">证书值</span>' : "") +
+            (x.c.conflict ? ' <span class="tag red">日期冲突</span>' : "") + "</td>" +
           "<td>" + stateTag(x.c) + " " + U.esc(daysText(x.c)) + "</td>" +
           "<td>" + U.esc(x.c.source || "—") + "</td></tr>";
       }).join("");
