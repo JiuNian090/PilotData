@@ -386,6 +386,7 @@ body.drawer-open .drawer .body{overscroll-behavior:contain}
 .chip.green{color:#0F6B47;background:#E7F4EC;border-color:#BFE1CD}
 .chip.gray{color:#5B6B7C;background:#F1F4F8;border-color:#E0E7EF}
 .chip.navy{color:var(--navy-700);background:var(--navy-50);border-color:var(--navy-100)}
+.chip.purple{color:#5E3A91;background:#F4EEFB;border-color:#DDD0EF}
 .chip.line{color:var(--ink2);background:#fff;border-color:var(--line)}
 .focus-cats{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px;padding:9px 12px;background:var(--navy-50);border:1px solid var(--navy-100);border-radius:9px;font-size:12px;color:var(--ink2)}
 .focus-cats>b{font-weight:700;color:var(--ink)}

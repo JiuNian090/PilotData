@@ -120,6 +120,16 @@
       if (!catCol) return "未分类";
       return String(row[catCol.i] === null || row[catCol.i] === undefined ? "" : row[catCol.i]).trim() || "未分类";
     }
+    /* 关注类别用固定颜色胶囊区分，颜色只表达类别，不表达风险高低。 */
+    function catCls(cat) {
+      const c = String(cat || "");
+      if (c.indexOf("作风") >= 0) return "amber";
+      if (c.indexOf("技术") >= 0) return "navy";
+      if (c.indexOf("综治") >= 0) return "purple";
+      if (c.indexOf("安全") >= 0) return "red";
+      if (c.indexOf("三关") >= 0) return "green";
+      return "gray";
+    }
     function auditFor(row, cols) {
       const idCol = cols.filter(function (c) { return c.n === "员工号"; })[0];
       const nameCol = cols.filter(function (c) { return c.n === "姓名"; })[0];
@@ -191,7 +201,7 @@
         if (col.indexOf("关注类别") >= 0) {
           const cat = s || "未分类";
           const a = auditFor(row, cols);
-          let h = '<td><span class="chip navy">' + U.esc(cat) + "</span>" +
+          let h = '<td><span class="chip ' + catCls(cat) + '">' + U.esc(cat) + "</span>" +
             '<span class="chip line" title="来源：重点人员管控表（分部维护）">分部内</span>';
           if (a) {
             const mk = a.marks.length ? " " + U.esc(a.marks.join(" ")) : "";
@@ -223,7 +233,7 @@
         let html = '<div class="focus-cats"><b>重点关注类别</b>' +
           '<button class="chip ' + (S.cat === "all" ? "navy on" : "line") + '" data-cat="all">全部 <b>' + data.rows.length + "</b></button>";
         list.forEach(function (c) {
-          html += '<button class="chip ' + (S.cat === c ? "navy on" : "line") + '" data-cat="' + U.esc(c) + '">' +
+          html += '<button class="chip ' + catCls(c) + (S.cat === c ? " on" : "") + '" data-cat="' + U.esc(c) + '">' +
             U.esc(c) + " <b>" + counts[c] + "</b></button>";
         });
         html += '<span class="sep"></span><b>标记来源</b>' +
@@ -281,4 +291,3 @@
   root.SZTeam = { render: render };
   root.SZFocus = { render: renderFocus };
 })(typeof globalThis !== "undefined" ? globalThis : this);
-
