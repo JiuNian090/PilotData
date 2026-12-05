@@ -47,3 +47,8 @@ desktop.ini
 # 本地 AI 技能与 agent 配置：仅本机使用，不进仓库
 .dsh/
 .agents/
+/AGENTS.md
+
+# 临时产物：截图、脚本、中间数据，任务结束即删
+.tmp/
+

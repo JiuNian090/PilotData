@@ -24,7 +24,8 @@
     CAPTZ: "Z类机长", CAPTA: "A类机长", CAPTA1: "A1类机长",
     CAPTC: "C类机长", CAPTD: "D类机长", CAPTE: "E类机长", CAPTF: "F类机长",
     FOA1: "A1类副驾", FOA2: "A2类副驾", FOB: "B类副驾", FOC: "C类副驾",
-    FOD: "D类副驾", FOE: "E类副驾", FOS: "S类副驾"
+    FOD: "D类副驾", FOE: "E类副驾", FOS: "S类副驾",
+    CAPT: "机长（未标类）", CAP: "机长（未标类）", FOX: "副驾（未标类）"
   };
   const CREW_RE = /\[(\d{5,7})\]\s*([^\(\s]+)\s*\(([^\)]*)\)/g;
   const REQ3 = /三人制|55\s*岁|C 类机长|4 段|国际|19:00/;
@@ -46,6 +47,7 @@
     if (r === "FOA2") return "A2";
     if (/^FO[B-ES]$/.test(r)) return r.slice(-1);
     if (/^FO/.test(r)) return "副驾";
+    if (r === "CAPT" || r === "CAP") return "机长";
     return r || "?";
   }
   function weekdayCn(date) {
@@ -136,6 +138,10 @@
       m = /\b(CAPT[A-Z0-9]*|FO[A-Z0-9]*)\b/.exec(tag);
       if (m) out.rank = m[1];
     }
+    if (!out.rank) {
+      if (/F\s*\/\s*O|副驾/.test(tag)) out.rank = "FOX";
+      else if (/机长|教员/.test(tag)) out.rank = "CAPT";
+    }
     return out;
   }
 
@@ -194,6 +200,7 @@
       const bl = b.split(/\n+/).map(s).filter(Boolean);
       if (!al.length || !bl.length) continue;
       const fleet = al[0], tail = al[al.length - 1];
+      const model = al.length >= 3 ? al[1] : "";
       const fno = bl[0] || "";
       const backup = /备份/.test(fno) || /备份/.test(a);
       let dep = "", arr = "", route = "", times = "";
@@ -205,7 +212,7 @@
         times = bl[1] || "";
         const tm = times.match(/\d{1,2}:\d{2}/g) || [];
         dep = tm[0] || ""; arr = tm[tm.length - 1] || "";
-        route = bl[bl.length - 1] || "";
+        route = (bl[bl.length - 1] || "").replace(/-{2,}/g, "-");
       }
       const aps = route.match(/[A-Z]{3}/g) || [];
       const segs = backup ? 0 : (fno.indexOf("/") >= 0 ? fno.split("/").length : 1);
@@ -217,7 +224,7 @@
       const crew = parseCrew(c, ctx);
       if (!crew.length) continue;
       flights.push({
-        row: i + 1, backup: backup, fleet: fleet, tail: tail, fno: fno,
+        row: i + 1, backup: backup, fleet: fleet, model: model, tail: tail, fno: fno,
         dep: dep, arr: arr, route: route, segs: segs, intl: intl,
         special: special, watchAps: watchAps, crew: crew, risks: [], level: "ok"
       });

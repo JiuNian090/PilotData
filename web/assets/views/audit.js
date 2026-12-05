@@ -198,7 +198,13 @@
   }
   function rankName(c) { return S ? S.rankName(c.rank) : (c.rankCn || c.rank); }
   function rankShort(c) { return S ? S.rankShort(c.rank) : (c.rank || "?"); }
-  function fnoShort(f) { const a = String(f.fno || "").split("/"); return a[0] + (a.length > 1 ? "+" + (a.length - 1) : ""); }
+  function fnoShort(f) {
+    const nums = String(f.fno || "").split("/").filter(Boolean);
+    let head = nums[0] || "";
+    if (head && !/^[A-Z]{2}\d/.test(head)) head = "CZ" + head;
+    const rest = nums.length - 1;
+    return rest > 0 ? head + " +" + rest : head;
+  }
   function uniqRisks(f) {
     const seen = {}, out = [];
     (f.risks || []).forEach((r) => {
@@ -246,7 +252,7 @@
     return '<div class="au-strip ' + f.level + (acked ? " ack" : "") + (uniqRisks(f).length ? " has-risk" : "") + '" data-row="' + f.row + '" data-search="' +
       U.esc([f.fno, f.route, f.dep, (f.crew || []).map((c) => c.name).join(" ")].join(" ")) + '">' +
       '<div class="t">' + U.esc(f.dep || "--:--") + "<small>" + U.esc((f.arr || "").slice(0, 5)) + "</small></div>" +
-      '<div class="fn">' + U.esc(fnoShort(f)) + "<small>" + U.esc((f.fleet || "") + " · " + (f.tail || "")) + "</small></div>" +
+      '<div class="fn" title="' + U.esc(f.fno + (f.route ? " · " + f.route : "")) + '">' + U.esc(fnoShort(f)) + "<small>" + U.esc((f.model || f.fleet || "") + " · " + (f.tail || "")) + "</small></div>" +
       '<div class="rt"><span>' + U.esc(f.route || (f.backup ? "备份组" : "")) + "</span>" + tags.join("") + "</div>" +
       '<div class="crew">' + (f.crew || []).map(crewCap).join("") + "</div>" +
       riskHtml(f) +
@@ -375,6 +381,7 @@
       '<button class="au-chip" data-f="all">全部 <b>' + viewFlights(A, scope).length + "</b></button>" +
       '<button class="au-chip red" data-f="red"><i class="dt r"></i>红线 <b>' + effCount(A, scope, "red") + "</b></button>" +
       '<button class="au-chip" data-f="star"><i class="dt"></i>重点人员 <b>' + stars(A, scope).length + "</b></button>" +
+      (viewFlights(A, scope).filter(function (x) { return x.backup; }).length ? '<button class="au-chip" data-f="backup">备份 <b>' + viewFlights(A, scope).filter(function (x) { return x.backup; }).length + "</b></button>" : "") +
       '<button class="au-chip" data-f="ack">已阅 <b>' + ackCount(A, scope) + "</b></button>" +
       '</div><label class="au-search"><input type="search" id="auQ" placeholder="航班号 / 姓名 / 航段"></label><span class="au-sort">排序 风险优先 · 同级按起飞时间</span></div>' +
       '<div id="auBanner">' + banner(A, scope) + "</div>" +
@@ -599,6 +606,7 @@
     else if (f === "red") arr = arr.filter((x) => x.level === "red");
     else if (f === "ack") arr = arr.filter((x) => isAck(A, x));
     else if (f === "star") arr = arr.filter((x) => (x.crew || []).some((c) => c.zk || c.star));
+    else if (f === "backup") arr = arr.filter((x) => x.backup);
     if (f === "star" && page.__cat) {
       arr = arr.filter((x) => (x.crew || []).some((c) =>
         (c.zk || c.star) && (scope === "base" || c.inLedger) && catOf(c).key === page.__cat));
@@ -715,6 +723,41 @@
       quick.innerHTML = gaps.map((f) => '<button type="button" data-qa="' + U.esc(f.crew[0].id || f.crew[0].name) + '" data-qb="' + U.esc((f.crew[1] || f.crew[0]).id || (f.crew[1] || f.crew[0]).name) + '">' + U.esc(f.fno) + " · " + f.crew.map((c) => c.name).join(" / ") + "</button>").join("") || '<div class="au-pairnote">今日无缺员航班。</div>';
       quick.querySelectorAll("[data-qa]").forEach((btn) => {
         btn.onclick = function () { sa.value = btn.getAttribute("data-qa"); sb.value = btn.getAttribute("data-qb"); draw(); };
+      });
+    }
+    /* 今日搭组：按航班列出机长/副驾组合与判定，点行载入上方核查 */
+    let listBox = page.querySelector("#auPairList");
+    if (!listBox) {
+      const wrap = U.el("div", "au-card au-pairlist");
+      wrap.innerHTML = '<header><h4>今日搭组</h4><span class="hint">点击一行载入上方核查</span></header><div class="body"><div id="auPairList"></div></div>';
+      const pair = page.querySelector(".au-pair");
+      if (pair) pair.parentNode.insertBefore(wrap, pair.nextSibling);
+      listBox = wrap.querySelector("#auPairList");
+    }
+    if (listBox && root.SZAuditData) {
+      const rowsP = viewFlights(A, scope).map(function (f) {
+        const capt = (f.crew || []).filter(function (c) { return /^(CAP|CAT)/.test(c.rank || ""); })[0];
+        const fo = (f.crew || []).filter(function (c) { return /^FO/.test(c.rank || ""); })[0];
+        const v = capt && fo ? S.evaluatePair(capt, fo) : { level: "unknown", tag: "数据不足" };
+        return { f: f, capt: capt, fo: fo, v: v };
+      }).filter(function (r) { return r.capt || r.fo; });
+      const lv = function (x) { return x === "red" ? "red" : x === "amber" ? "amber" : x === "yellow" ? "yellow" : x === "unknown" ? "ack" : "ok"; };
+      listBox.innerHTML = '<table class="au-rules au-pairs"><thead><tr><th>时间</th><th>航班</th><th>机长</th><th>副驾</th><th>判定</th></tr></thead><tbody>' +
+        rowsP.map(function (r) {
+          return '<tr data-qa="' + U.esc((r.capt || r.fo).id || (r.capt || r.fo).name) + '" data-qb="' + U.esc((r.fo || r.capt).id || (r.fo || r.capt).name) + '">' +
+            '<td class="c">' + U.esc(r.f.dep || "") + "</td>" +
+            "<td>" + U.esc(fnoShort(r.f)) + "</td>" +
+            "<td>" + (r.capt ? U.esc(r.capt.name) : '<span class="mini gray">—</span>') + "</td>" +
+            "<td>" + (r.fo ? U.esc(r.fo.name) : '<span class="mini gray">—</span>') + "</td>" +
+            '<td><span class="au-badge ' + lv(r.v.level) + '">' + U.esc(r.v.tag || "") + "</span></td></tr>";
+        }).join("") + "</tbody></table>";
+      listBox.querySelectorAll("tr[data-qa]").forEach(function (tr) {
+        tr.onclick = function () {
+          sa.value = tr.getAttribute("data-qa"); sb.value = tr.getAttribute("data-qb");
+          draw();
+          const top = page.querySelector(".au-pair");
+          if (top) top.scrollIntoView({ behavior: "smooth", block: "start" });
+        };
       });
     }
     if (!sa.value && crew[0]) sa.value = crew[0].id || crew[0].name;

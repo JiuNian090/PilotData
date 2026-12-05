@@ -940,6 +940,72 @@ html{ scroll-padding-top:calc(var(--top-h, 64px) + 12px); }
 .tbl td.c .lvball{ vertical-align:middle; }
 
 
+
+/* 审班航班条：时间/航班号占左，航线 → 机组 → 风险三行，右侧判定与操作 */
+.au-strip{
+  grid-template-columns:56px 116px minmax(0,1fr) 76px;
+  grid-template-areas:
+    "t fn rt   bd"
+    "t fn crew bd"
+    "t fn risk bd";
+  gap:4px 12px;
+  align-items:start;
+  padding:10px 12px;
+}
+.au-strip .t{ grid-area:t; }
+.au-strip .fn{ grid-area:fn; }
+.au-strip .rt{ grid-area:rt; }
+.au-strip .crew{ grid-area:crew; }
+.au-strip .risk{ grid-area:risk; }
+.au-strip .bd{
+  grid-area:bd; justify-self:end;
+  display:flex; flex-direction:column; align-items:flex-end; gap:6px;
+}
+.au-strip .t small, .au-strip .fn small{ display:block; margin-top:2px; }
+
+.au-strip .fn small{ white-space:nowrap; }
+.au-strip .t small::before{ content:"–"; margin-right:3px; color:var(--ink-3); }
+
+.au-strip .crew .cc{ margin:0 6px 4px 0; }
+.au-strip .risk .txt{ margin-top:2px; }
+
+
+/* 审班提示页：窄屏重排 */
+@media (max-width:900px){
+  .topbar:has(.au-topscope){ flex-wrap:wrap; height:auto; min-height:var(--head-h); padding:8px 12px; row-gap:6px; }
+  .topbar:has(.au-topscope) .sp{ display:none; }
+  .topbar:has(.au-topscope) .au-topscope{ order:9; flex:1 1 100%; margin:0; }
+  .au-band{ flex-direction:column; gap:10px; padding:13px 14px; }
+  .au-band .d{ font-size:22px; }
+  .au-band .right{ margin-left:0; text-align:left; }
+  .au-kpi .vv{ font-size:24px; }
+}
+@media (max-width:700px){
+  .au-kpis{ grid-template-columns:1fr; gap:8px; }
+  .au-strip{
+    grid-template-columns:minmax(0,1fr) auto;
+    grid-template-areas:
+      "t bd"
+      "fn bd"
+      "rt rt"
+      "crew crew"
+      "risk risk";
+    gap:5px 10px;
+  }
+  .au-strip .t{ display:flex; align-items:baseline; gap:6px; font-size:14px; }
+  .au-strip .crew{ display:flex; flex-wrap:wrap; gap:6px; }
+}
+
+
+/* 搭组核查：今日搭组表 */
+.au-pairlist{ margin-top:12px; }
+.au-pairlist > .body{ padding:0; }
+.au-pairlist table.au-pairs{ font-size:12px; }
+.au-pairlist table.au-pairs th{ position:static; }
+.au-pairlist table.au-pairs tbody tr{ cursor:pointer; }
+.au-pairlist table.au-pairs tbody tr:hover{ background:#F7F9FC; }
+.au-pairlist .au-pairnote{ padding:10px 14px; }
+
 /* ========== 审班提示页：与台账主题统一 ========== */
 .audit-page{ gap:12px; }
 
@@ -959,20 +1025,20 @@ html{ scroll-padding-top:calc(var(--top-h, 64px) + 12px); }
 .au-kpi.amber .lb::before{ background:var(--amber); }
 .au-kpi.info .lb::before{ background:var(--pri); }
 
-/* 顶部简报：白底细线，信息层级靠字号与字重，不靠深色大色块 */
+/* 顶部简报：与侧栏同色的深底，白字 */
 .au-band{
-  background:#F7F9FC; border:1px solid var(--line); border-radius:10px;
-  padding:15px 18px; color:var(--ink); box-shadow:none; gap:18px;
+  background:#2F3E53; border:1px solid #2F3E53; border-radius:10px;
+  padding:15px 18px; color:#fff; box-shadow:none; gap:18px;
 }
-.au-band .d{ font-size:22px; font-weight:650; letter-spacing:0; color:var(--ink); }
-.au-band .d small{ font-size:12.5px; font-weight:500; color:var(--ink-3); opacity:1; }
-.au-band .sub{ color:var(--ink-3); font-size:12px; gap:7px; }
-.au-band .sub b{ color:var(--ink-2); font-weight:600; }
-.au-band .sub > span{ color:#C3CAD6; }
-.au-band .ro{ border:1px solid var(--line); color:var(--ink-3); background:#fff; border-radius:4px; }
-.au-band .right .t{ color:var(--ink-3); font-size:11px; }
-.au-band .right .v{ font-size:17px; font-weight:650; color:var(--ink); }
-.au-band .right .n{ color:var(--ink-3); font-size:11px; }
+.au-band .d{ font-size:22px; font-weight:650; letter-spacing:0; color:#fff; }
+.au-band .d small{ font-size:12.5px; font-weight:500; color:rgba(255,255,255,.58); opacity:1; }
+.au-band .sub{ color:rgba(255,255,255,.64); font-size:12px; gap:7px; }
+.au-band .sub b{ color:#fff; font-weight:600; }
+.au-band .sub > span{ color:rgba(255,255,255,.4); }
+.au-band .ro{ border:1px solid rgba(255,255,255,.24); color:rgba(255,255,255,.78); background:rgba(255,255,255,.06); border-radius:4px; }
+.au-band .right .t{ color:rgba(255,255,255,.56); font-size:11px; }
+.au-band .right .v{ font-size:17px; font-weight:650; color:#fff; }
+.au-band .right .n{ color:rgba(255,255,255,.64); font-size:11px; }
 
 /* 三张提示卡 */
 .au-kpis{ gap:12px; }
