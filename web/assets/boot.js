@@ -290,6 +290,7 @@
       const res = root.SZIngest.run(sheets.list);
       if (!res.ok) throw new Error("「" + REQUIRED + "」里没有解析出人员，确认表头在第一行、姓名列有值");
       const data = root.SZEngine.computeEngine(res.tables);
+      if (root.SZRaw) data.raw = root.SZRaw.pick(res.tables);
       if (!data.people || !data.people.length) throw new Error("没有解析出人员");
       writeCache(data, { kind: "xlsx", local: true, name: f.name, at: minuteStamp() });
       try { localStorage.setItem(REPORT_KEY, JSON.stringify(root.SZIngest.report(res, { file: f.name }))); } catch (e) {}
@@ -305,6 +306,7 @@
     const res = root.SZIngest.run(payload.sheets);
     if (!res.ok) throw new Error("快照没解析出人员");
     const data = root.SZEngine.computeEngine(res.tables);
+    if (root.SZRaw) data.raw = root.SZRaw.pick(res.tables);
     if (!data.people || !data.people.length) throw new Error("快照里没有人员");
     return data;
   }
