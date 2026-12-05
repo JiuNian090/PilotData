@@ -189,7 +189,7 @@
       if (s.quote) {
         const q = el("div", "quote");
         q.appendChild(document.createTextNode(s.quote));
-        if (s.page) q.appendChild(el("span", "pg", "《飞行技术管理手册》R08-28 · 第 " + esc(s.page) + " 页"));
+        if (s.page) q.appendChild(el("span", "pg", (s.src || "《飞行技术管理手册》R08-28") + " · 第 " + esc(s.page) + " 页"));
         n.appendChild(q);
       } else if (s.html) {
         n.appendChild(el("div", "secbody", s.html));
@@ -240,6 +240,8 @@
   function alertDrawer(a) {
     const CU = root.SZClauseUtil || {};
     const m = CU.manualOf ? CU.manualOf(a.clause, a.topic || a.name) : { kind: "none" };
+    const TU = root.SZTrainingUtil || {};
+    const tr = a.train && TU.trainingOf ? TU.trainingOf(a.train) : { kind: "none" };
     let cite;
     if (m.kind === "text") cite = { h: "手册依据（" + m.clause + "）", quote: m.text, page: m.page };
     else cite = { h: "手册依据", text: "本手册未规定该条依据。" };
@@ -247,9 +249,14 @@
       { h: "事实", text: a.evidence || "—" },
       { h: "为什么算这一条", html: "规则 <code>" + esc(a.ruleId) + "</code> · " + esc(KIND[a.kind] || a.kind) +
         (a.confidence === "doubt" ? ' · <span class="tag doubt">口径待确认</span>' : "") },
-      cite,
-      { h: "下一步", text: a.action || "—" }
+      cite
     ];
+    /* 训练大纲只作“参考”，不能冒充《飞行技术管理手册》的依据。 */
+    if (tr.kind === "text") {
+      secs.push({ h: "训练大纲参考（" + tr.key + "）", quote: tr.text, page: tr.page,
+        src: "《A320 系列机型飞行人员训练大纲》CSN-FLT-01-02" });
+    }
+    secs.push({ h: "下一步", text: a.action || "—" });
     if (a.needs) secs.push({ h: "这条规则用到的字段", text: "涉及：" + a.needs + "。字段缺失时这一条会沉默，不会误报。" });
     openDrawer({
       title: a.who + " · " + (a.topic || a.name),

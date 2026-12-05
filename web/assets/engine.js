@@ -577,13 +577,18 @@ function buildCred(p){
   function add(def, date, note, evidence, opt){
     const d = date || null, days = d ? daysTo(d) : null;
     put({ k:def.k, label:def.label, clause:def.clause||'', months:def.months||null,
-      from:d, expires:d, days, state:credState(days), source:(opt&&opt.source)||def.source||'',
+      from:d, expires:d, days, state:credState(days), applicable:true, source:(opt&&opt.source)||def.source||'',
       evidence:evidence||'', note:note||'', confidence:(opt&&opt.confidence)||'high' });
   }
   function missing(def, why, source){
     put({ k:def.k, label:def.label, clause:def.clause||'', months:def.months||null,
-      from:null, expires:null, days:null, state:'missing', source:source||def.source||'',
+      from:null, expires:null, days:null, state:'missing', applicable:true, source:source||def.source||'',
       evidence:why||'', note:'', confidence:'none' });
+  }
+  function notApplicable(def, why, source){
+    put({ k:def.k, label:def.label, clause:def.clause||'', months:def.months||null,
+      from:null, expires:null, days:null, state:'na', applicable:false, source:source||def.source||'',
+      evidence:why||'', note:'未登记该资质，不产生到期预警', confidence:'none' });
   }
   function unverified(def, ev){
     put({ k:def.k, label:def.label, clause:def.clause||'', months:def.months||null,
@@ -601,13 +606,16 @@ function buildCred(p){
     list.sort(function(a,b){ return String(b.date).localeCompare(String(a.date)); });
     return list[0]||null;
   }
-  // 英语：主档的“英语到期日期”是当前唯一真实可用的到期日
+  // 英语：只有“有等级 + 有到期日”才进入到期预警；无等级视为不适用，不生成过期/缺数据警
   if(p.enExp){
     add({k:'EN', label:'ICAO 英语'+(p.enLevel?' '+p.enLevel+' 级':''), clause:'CCAR-61部·语言能力', months:36,
       source:'人员基础信息·英语到期日期'}, p.enExp, '', String(p.enLevel||''));
+  } else if(p.enLevel){
+    missing({k:'EN', label:'ICAO 英语 '+p.enLevel+' 级', clause:'CCAR-61部·语言能力', months:36,
+      source:'人员基础信息·英语到期日期'}, '有英语等级但到期日期为空');
   } else {
-    missing({k:'EN', label:'ICAO 英语'+(p.enLevel?' '+p.enLevel+' 级':''), clause:'CCAR-61部·语言能力', months:36,
-      source:'人员基础信息·英语到期日期'}, '英语等级有/无，但到期日期为空');
+    notApplicable({k:'EN', label:'ICAO 英语', clause:'CCAR-61部·语言能力', months:36,
+      source:'人员基础信息·英语等级/英语到期日期'}, '未登记 ICAO 英语等级');
   }
   CRED_DEFS.forEach(function(def){
     if(def.k==='TRI' && !p.isTeacher) return; // 非教员不建 TRI 记录，避免把“不涉及”误报成缺数据

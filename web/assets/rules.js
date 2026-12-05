@@ -211,6 +211,7 @@
     kind: "qual", action: "安排英语等级复测；未持有效 4 级不得进入升级训练，国际/地区航线资格随之失效",
     check: function (env) {
       const p = env.p;
+      if (!p.enLevel) return null; // 没有等级就没有“过期”一说；等级为空不预警
       if (p.enLeft === null || p.enLeft === undefined) return null;
       if (p.enLeft > 90) return null;
       const d = p.enLeft;
@@ -387,25 +388,25 @@
     ["PROF_CHECK", "3.4.13.2", "熟练检查（前 6 个月完成）", "PROF", "熟练检查到期日（资质梳理表）"],
     ["MED", "5.2.2.2", "I 级体检合格证", "MED", "体检合格证有效期（资质梳理表）"],
     ["LDG_90D", "5.2.5.1", "90 个连续日历日 3 起落", "LDG90", "近期经历是否满足（资质梳理表）"],
-    ["RECURRENT", "3.4.13.1", "定期复训（12 个月）", "REC", "复训（资质梳理表）"],
-    ["EMERG", "3.4.10", "应急生存训练（24 个月）", "EMERG", "应急训练（资质梳理表）"],
-    ["PBN", "训练大纲·PBN", "PBN / RNP 训练（12 个月）", "PBN", "PBN 训练到期日（资质梳理表）"],
-    ["DG_EXP", "训练大纲·危险品", "危险品训练（24 个月）", "DG", "危险品（资质梳理表）"],
-    ["SEC_EXP", "训练大纲·安保", "安保培训（24 个月）", "SEC", "安保培训（资质梳理表）"],
-    ["SEASON_EXP", "公司换季要求", "换季学习（每半年）", "SEASON", "换季学习（资质梳理表）"],
-    ["CRM_EXP", "训练大纲·CRM", "CRM 训练（24 个月）", "CRM", "CRM 完成日期（资质梳理表）"],
+    ["RECURRENT", "3.4.13.1", "定期复训（12 个月）", "REC", "复训（资质梳理表）", "TO-13.6.1"],
+    ["EMERG", "3.4.10", "应急生存训练（24 个月）", "EMERG", "应急训练（资质梳理表）", "TO-15.6.4"],
+    ["PBN", "训练大纲·PBN", "PBN / RNP 训练（12 个月）", "PBN", "PBN 训练到期日（资质梳理表）", "TO-43.8"],
+    ["DG_EXP", "训练大纲·危险品", "危险品训练（24 个月）", "DG", "危险品（资质梳理表）", "TO-2.6.2.1"],
+    ["SEC_EXP", "训练大纲·安保", "安保培训（24 个月）", "SEC", "安保培训（资质梳理表）", "TO-40.7"],
+    ["SEASON_EXP", "公司换季要求", "换季学习（每半年）", "SEASON", "换季学习（资质梳理表）", null],
+    ["CRM_EXP", "训练大纲·CRM", "CRM 训练（24 个月）", "CRM", "CRM 完成日期（资质梳理表）", "TO-24.7.1.1"],
     ["CAP_YEAR", "5.4.3.1", "机长年度航线检查（12 个月）", "CAPYEAR", "机长年度（资质梳理表）"],
     ["TRI_EXP", "3.4.6.1", "TRI 教员资格（36 个月）", "TRI", "TRI（仅教员填写）"],
     ["PASS_EXP", "证件管理", "护照有效期", "PASS", "护照有效期（资质梳理表）"]
   ];
   QUAL_RULES.forEach(function (row) {
     rule({
-      id: row[0], clause: row[1], topic: row[2], kind: "qual", needs: row[4], cred: row[3],
+      id: row[0], clause: row[1], topic: row[2], kind: "qual", needs: row[4], cred: row[3], train: row[5] || null,
       action: "按手册周期安排复训/检查；到期未完成即失去相应运行资格",
       check: function (env) {
         const p = env.p;
         const c = credOf(p, row[3]);
-        if (!c || c.state === "missing" || !c.expires) return null;
+        if (!c || c.state === "missing" || c.state === "na" || !c.expires) return null;
         if (row[3] === "LDG90") {
           if (c.state === "valid") return null;
           return { level: "red", evidence: "近期经历不满足 90 天 3 起落（表中标记“" + (c.evidence || "否") + "”）" };

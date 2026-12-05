@@ -17,7 +17,7 @@
     return {
       people: 0, credentials: 0, credentialPeople: 0, events: 0, eventPeople: 0,
       flights: 0, flightKnown: 0, risks: 0, plans: 0,
-      cred: { valid: 0, unverified: 0, missing: 0, expired: 0, d30: 0, d60: 0, d90: 0 },
+      cred: { valid: 0, unverified: 0, missing: 0, na: 0, expired: 0, d30: 0, d60: 0, d90: 0 },
       exp: { ldgMissing: 0, route180: 0, routeUnknown: 0, tenH: 0 }
     };
   }
@@ -54,6 +54,7 @@
         byType[k].push(row);
         stats.credentials++;
         if (row.state === "missing") stats.cred.missing++;
+        else if (row.state === "na") stats.cred.na++;
         else {
           if (row.state === "unverified") stats.cred.unverified++;
           else stats.cred.valid++;
@@ -103,7 +104,7 @@
     events.forEach(function (e) { eventPeople[e.personId] = 1; });
     stats.eventPeople = Object.keys(eventPeople).length;
     stats.credentialPeople = Object.keys(byPerson).filter(function (id) {
-      return byPerson[id].credentials.some(function (c) { return c.state !== "missing"; });
+      return byPerson[id].credentials.some(function (c) { return c.state !== "missing" && c.state !== "na"; });
     }).length;
 
     function person(id) { return byId[sid(id)] || null; }
@@ -146,7 +147,7 @@
       return {
         expired: stats.cred.expired, d30: stats.cred.d30,
         d60: stats.cred.d60, d90: stats.cred.d90,
-        unverified: stats.cred.unverified, missing: stats.cred.missing,
+        unverified: stats.cred.unverified, missing: stats.cred.missing, na: stats.cred.na,
         ldgMissing: stats.exp.ldgMissing, route180: stats.exp.route180,
         routeUnknown: stats.exp.routeUnknown, tenH: stats.exp.tenH
       };

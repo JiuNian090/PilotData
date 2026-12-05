@@ -136,6 +136,25 @@
     const ctb = ctbl.querySelector("tbody");
     cbox.appendChild(ctbl); ccard.appendChild(cbox); wrap.appendChild(ccard);
 
+    /* A320 训练大纲索引：训练节点参考，不冒充《飞行技术管理手册》依据 */
+    const TU = root.SZTrainingUtil;
+    if (TU && TU.list) {
+      const tcard = U.el("section", "card");
+      const th = U.el("header");
+      th.appendChild(U.el("h3", null, "A320 训练大纲索引"));
+      th.appendChild(U.el("span", "hint", "CSN-FLT-01-02 版本11-05 · 训练节点参考，不替代手册依据"));
+      tcard.appendChild(th);
+      const tw = U.el("div", "tblwrap");
+      const tt = U.el("table", "tbl");
+      tt.innerHTML = '<thead><tr><th>章节</th><th>训练节点</th><th>页码</th><th>原文节选</th></tr></thead><tbody></tbody>';
+      const ttb = tt.querySelector("tbody");
+      ttb.innerHTML = TU.list().map(function (x) {
+        return "<tr><td class=\"c\">" + esc(x.key) + "</td><td><b>" + esc(x.title) + "</b></td>" +
+          "<td class=\"mini\">p." + esc(x.page) + "</td><td class=\"mini\">" + esc(x.text) + "</td></tr>";
+      }).join("");
+      tw.appendChild(tt); tcard.appendChild(tw); wrap.appendChild(tcard);
+    }
+
     /* 规则说明：手册规则目录（原在“数据源与刷新”页，现并入本页） */
     const cat = root.SZRuleCatalog;
     const rcard = U.el("section", "card");
@@ -221,9 +240,12 @@
       tb.innerHTML = rows.map(function (r) {
         const cv = coverOf(r, people);
         const mm = (root.SZClauseUtil && root.SZClauseUtil.manualOf) ? root.SZClauseUtil.manualOf(r.clause, r.label) : { kind: "none" };
-        const basis = mm.kind === "text"
+        const tr = r.train && root.SZTrainingUtil && root.SZTrainingUtil.trainingOf
+          ? root.SZTrainingUtil.trainingOf(r.train) : { kind: "none" };
+        const basis = (mm.kind === "text"
           ? '<span class="tag code">' + esc(mm.clause) + "</span>"
-          : '<span class="mini gray">本手册未规定</span>';
+          : '<span class="mini gray">本手册未规定</span>') +
+          (tr.kind === "text" ? '<div class="mini">训练大纲 ' + esc(tr.key) + "</div>" : "");
         return "<tr>" +
           "<td>" + esc(stageLabel(r.stage)) + "</td>" +
           "<td><span class=\"tag navy\">" + esc(r.cat) + "</span></td>" +

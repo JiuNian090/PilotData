@@ -133,9 +133,10 @@
 
   /* 资质长表：一条资质一行，带证据日期、剩余天数与来源列。 */
   function cred(p) {
-    const list = (p.cred || []).filter(function (c) { return c.state !== "missing"; });
+    const list = (p.cred || []).filter(function (c) { return c.state !== "missing" && c.state !== "na"; });
     const miss = (p.cred || []).filter(function (c) { return c.state === "missing"; });
-    if (!list.length && !miss.length) {
+    const na = (p.cred || []).filter(function (c) { return c.state === "na"; });
+    if (!list.length && !miss.length && !na.length) {
       return '<div class="dempty">当前快照还没有资质长表。重新从 WPS 拉取全表后，这里会按“人 × 资质”列出到期日。</div>';
     }
     const rows = list.map(function (c) {
@@ -148,7 +149,9 @@
     }).join("");
     return (rows ? '<table class="dtable"><thead><tr><th>资质</th><th>到期 / 证据日</th><th>剩余</th><th>来源</th></tr></thead><tbody>' + rows + "</tbody></table>" : '<div class="dempty">没有带日期的资质记录。</div>') +
       (miss.length ? '<div class="note" style="margin-top:12px"><b>缺数据（' + miss.length + " 类）：</b>" +
-        miss.map(function (c) { return esc(c.label); }).join("、") + "。这些项没有证据列，规则会沉默，不能当作“已满足”。</div>" : "");
+        miss.map(function (c) { return esc(c.label); }).join("、") + "。这些项没有证据列，规则会沉默，不能当作“已满足”。</div>" : "") +
+      (na.length ? '<div class="note" style="margin-top:8px"><b>未登记（' + na.length + " 类）：</b>" +
+        na.map(function (c) { return esc(c.label); }).join("、") + "。未登记资质不产生到期预警，只提示补录。</div>" : "");
   }
 
   /* 事件时间轴：检查 / 谈心 / 学习 / 事件复盘 / 考核 / FNPT / 重点 / 拜师。 */

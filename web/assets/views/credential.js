@@ -12,10 +12,11 @@
     if (c.state === "amber") return '<span class="tag amber">31–60 天</span>';
     if (c.state === "yellow") return '<span class="tag yellow">61–90 天</span>';
     if (c.state === "missing") return '<span class="tag gray">缺数据</span>';
+    if (c.state === "na") return '<span class="tag gray">未登记</span>';
     return '<span class="tag green">正常</span>';
   }
   function daysText(c) {
-    if (c.days === null || c.days === undefined) return c.state === "missing" ? "—" : "无到期日";
+    if (c.days === null || c.days === undefined) return c.state === "missing" || c.state === "na" ? "—" : "无到期日";
     return c.days < 0 ? "逾期 " + (-c.days) + " 天" : "剩 " + c.days + " 天";
   }
   function typeLabel(k, map) { return (map[k] || k); }
@@ -46,14 +47,15 @@
     const d60 = dated.filter(function (x) { return x.c.days > 30 && x.c.days <= 60; });
     const d90 = dated.filter(function (x) { return x.c.days > 60 && x.c.days <= 90; });
     const missPeople = people.filter(function (p) { return (p.credMissing || []).length; }).length;
+    const naPeople = people.filter(function (p) { return (p.cred || []).some(function (c) { return c.state === "na"; }); }).length;
 
     const kpis = U.el("div", "grid kpis");
-    const coveredPeople = people.filter(function (p) { return (p.cred || []).some(function (c) { return c.state !== "missing"; }); }).length;
+    const coveredPeople = people.filter(function (p) { return (p.cred || []).some(function (c) { return c.state !== "missing" && c.state !== "na"; }); }).length;
     kpis.appendChild(U.kpi({ label: "已录资质条目", value: dated.length, sub: coveredPeople + " 人 / " + all.length + " 条（含缺失）" }));
     kpis.appendChild(U.kpi({ label: "已逾期", value: expired.length, level: expired.length ? "red" : "", sub: expired.length ? "先处理逾期项" : "无逾期" }));
     kpis.appendChild(U.kpi({ label: "30 天内", value: d30.length, level: d30.length ? "red" : "", sub: "含 30 天内到期" }));
     kpis.appendChild(U.kpi({ label: "31–90 天", value: d60.length + d90.length, level: (d60.length + d90.length) ? "amber" : "", sub: "60 天内 " + d60.length + " · 90 天内 " + d90.length }));
-    kpis.appendChild(U.kpi({ label: "资质缺数据人数", value: missPeople, level: missPeople ? "gray" : "", sub: "至少缺 1 类到期证据" }));
+    kpis.appendChild(U.kpi({ label: "资质缺数据人数", value: missPeople, level: missPeople ? "gray" : "", sub: "至少缺 1 类到期证据" + (naPeople ? " · " + naPeople + " 人未登记（不预警）" : "") }));
     wrap.appendChild(kpis);
 
     /* 筛选 */
@@ -125,7 +127,7 @@
 
     function rowsNow() {
       return all.filter(function (x) {
-        if (x.c.state === "missing") return false;
+        if (x.c.state === "missing" || x.c.state === "na") return false;
         if (S.person && String(x.p.id) !== String(S.person)) return false;
         if (S.type !== "all" && x.c.k !== S.type) return false;
         if (S.unit !== "all" && x.p.unit !== S.unit) return false;
@@ -156,15 +158,16 @@
           "<td>" + stateTag(x.c) + " " + U.esc(daysText(x.c)) + "</td>" +
           "<td>" + U.esc(x.c.source || "—") + "</td></tr>";
       }).join("");
-      if (!rows.length) tb.innerHTML = '<tr><td colspan="7"><div class="empty">没有匹配的到期记录。若整页为空，说明当前快照还没有资质长表。</div></td></tr>';
+      if (!rows.length) tb.innerHTML = '<tr><td colspan="7"><div class="empty">没有匹配的到期记录。未登记资质（如没有 ICAO 英语等级）不产生到期预警，只作为补录提示。</div></td></tr>';
 
       ctb.innerHTML = ORDER.map(function (k) {
-        const list = all.filter(function (x) { return x.c.k === k && x.c.state !== "missing"; });
+        const list = all.filter(function (x) { return x.c.k === k && x.c.state !== "missing" && x.c.state !== "na"; });
         const urgent = list.filter(function (x) { return x.c.days !== null && x.c.days <= 90; }).length;
         const miss = all.filter(function (x) { return x.c.k === k && x.c.state === "missing"; }).length;
+        const na = all.filter(function (x) { return x.c.k === k && x.c.state === "na"; }).length;
         const cov = people.length ? Math.round(list.length / people.length * 100) : 0;
         const cls = cov === 0 ? "gray" : cov < 50 ? "amber" : "green";
-        return "<tr><td>" + U.esc(labelMap[k]) + "</td><td>" + list.length + "</td><td>" + urgent + "</td><td>" + miss + "</td>" +
+        return "<tr><td>" + U.esc(labelMap[k]) + "</td><td>" + list.length + "</td><td>" + urgent + "</td><td>" + miss + (na ? '<span class="mini gray"> / ' + na + " 未登记</span>" : "") + "</td>" +
           '<td><span class="tag ' + cls + '">' + cov + "%</span></td></tr>";
       }).join("");
       if (U.adaptTables) U.adaptTables(card);
