@@ -1,4 +1,4 @@
-/* 全生命周期规划页：把“阶段 + 下一站 + 硬性项 + 资质 + 风险 + 事件”合成一张可排序的行动清单。
+/* 晋升规划页：把“阶段 + 下一站 + 硬性项 + 资质 + 风险 + 事件”合成一张可排序的晋升清单。
    这一页不重算事实，只读 engine 的 p.plan；旧快照没有 plan 时用 SZLifecycle.plan 现算（会缺 cred/risk）。 */
 (function (root) {
   "use strict";
@@ -92,7 +92,7 @@
 
     const card = U.el("section", "card");
     const hd = U.el("header");
-    hd.appendChild(U.el("h3", null, "生命周期行动清单"));
+    hd.appendChild(U.el("h3", null, "晋升清单"));
     hd.appendChild(U.el("span", "hint", "按风险、未达标项、缺数据、可报检排序"));
     card.appendChild(hd);
     const box = U.el("div", "tblwrap");
