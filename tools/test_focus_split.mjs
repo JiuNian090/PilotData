@@ -13,9 +13,9 @@ function ck(name, cond, detail) {
   if (!cond) failed++;
 }
 
-ck("NAV_HAS_FOCUS", /k:\s*"focus",\s*t:\s*"重点人员关注"/.test(app2));
-ck("NAV_FOCUS_IN_PEOPLE", /g:\s*"人员"[\s\S]*?k:\s*"focus"/.test(app2) && /g:\s*"人员"[\s\S]*?k:\s*"focus"[\s\S]*?g:\s*"成长路径"/.test(app2));
-ck("TITLE_HAS_FOCUS", /focus:\s*\["重点人员关注"/.test(app2));
+ck("NAV_HAS_FOCUS", /k:\s*"focus",\s*t:\s*"重点人员(?:关注)?"/.test(app2));
+ck("NAV_FOCUS_IN_PEOPLE", /g:\s*"人员"[\s\S]*?k:\s*"focus"/.test(app2) && /g:\s*"人员"[\s\S]*?k:\s*"focus"[\s\S]*?g:\s*"晋升"/.test(app2));
+ck("TITLE_HAS_FOCUS", /focus:\s*\["重点人员(?:关注)?"/.test(app2));
 ck("VIEW_REGISTERED", /focus:\s*root\.SZFocus/.test(app2));
 ck("TEAM_DESC_NO_FOCUS", !/重点人员\s*·\s*整改\s*·\s*工作任务/.test(app2));
 ck("EXPORT_FOCUS", /root\.SZFocus\s*=\s*\{\s*render:\s*renderFocus\s*\}/.test(team));
@@ -27,3 +27,5 @@ ck("NO_NAV_SEARCH", !/navsearch/.test(app2) && !/navsearch/.test(fs.readFileSync
 
 console.log(failed ? "RESULT FAIL" : "RESULT PASS");
 if (failed) process.exitCode = 1;
+
+

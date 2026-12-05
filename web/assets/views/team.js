@@ -181,13 +181,69 @@
 
       const card = U.el("div", "card");
       const box = U.el("div", "tblwrap");
-      const tbl = U.el("table", "tbl sticky team");
-      tbl.innerHTML = "<thead><tr>" + cols.map(function (c) { return "<th>" + U.esc(c.n) + "</th>"; }).join("") + "</tr></thead>";
+      const tbl = U.el("table", focusOnly ? "tbl sticky focus" : "tbl sticky team");
       const tb = U.el("tbody");
-      tbl.appendChild(tb);
       box.appendChild(tbl);
       card.appendChild(box);
       wrap.appendChild(card);
+
+      /* 重点人员用“人员 / 类别 / 级别 / 时间 / 原因 / 措施”六列，
+         长文本限行并保留 title，避免十列等宽把日期和正文挤成碎片。 */
+      const colOf = function (kw) { return cols.filter(function (c) { return c.n.indexOf(kw) >= 0; })[0]; };
+      const FC = {
+        name: colOf("姓名"), emp: colOf("员工号"), grade: colOf("技术等级"),
+        cat: catCol, lv: colOf("关注级别"), from: colOf("进入时间"), exit: colOf("最早退出时间"),
+        fit: colOf("符合情形"), why: colOf("具体原因"), act: colOf("管控措施")
+      };
+      function fv(c, r) { return c ? fmtCell(c.n, r[c.i]) : ""; }
+      function fdate(c, r) { const s = fv(c, r); return s ? '<span class="fdate">' + U.esc(s) + "</span>" : '<span class="mini gray">—</span>'; }
+      function steps(s) {
+        const t = String(s === null || s === undefined ? "" : s).trim();
+        if (!t) return '<span class="mini gray">—</span>';
+        const parts = t.split(/\s*(?=\d+[.、]\s*)/).filter(Boolean);
+        if (parts.length > 1) return parts.map(function (p) { return '<span class="fstep">' + U.esc(p) + "</span>"; }).join("");
+        return U.esc(t);
+      }
+      function fRow(r) {
+        const cat = catVal(r, catCol);
+        const a = auditFor(r, cols);
+        let catHtml = '<div class="fcat"><span class="chip ' + catCls(cat) + '">' + U.esc(cat) + "</span>" +
+          '<span class="chip line" title="来源：重点人员管控表（分部维护）">分部内</span>';
+        if (a) {
+          const mk = a.marks.length ? " " + U.esc(a.marks.join(" ")) : "";
+          catHtml += '<span class="chip amber" title="来源：基地审班飞行任务表' + (a.marks.length ? " · " + U.esc(a.marks.join(" ")) : "") + '">基地审班' + mk + "</span>";
+          if (a.cats.length && a.cats.indexOf(cat) < 0) {
+            catHtml += '<span class="chip red" title="基地审班关注类别与分部台账不同">审班：' + U.esc(a.cats.join("/")) + "</span>";
+          }
+        }
+        catHtml += "</div>";
+
+        const lv = fv(FC.lv, r);
+        const fit = fv(FC.fit, r);
+        const why = fv(FC.why, r);
+        const whyOk = why && why !== "—" && why !== "-" && why !== "0";
+        const reason = fit || whyOk
+          ? '<div class="fclamp" title="' + U.esc([fit, whyOk ? "具体原因：" + why : ""].filter(Boolean).join("\n")) + '">' +
+            (fit ? '<b>' + U.esc(fit) + "</b>" : "") + (whyOk ? '<span class="fwhy">' + U.esc(why) + "</span>" : "") + "</div>"
+          : '<span class="mini gray">—</span>';
+
+        return '<tr data-id="' + U.esc(fv(FC.emp, r)) + '">' +
+          '<td><div class="fp"><b>' + U.esc(fv(FC.name, r) || "—") + "</b><span>" +
+          U.esc([fv(FC.grade, r), fv(FC.emp, r)].filter(Boolean).join(" · ")) + "</span></div></td>" +
+          "<td>" + catHtml + "</td>" +
+          '<td><span class="chip ' + levelCls(lv) + '">' + U.esc(lv || "未定级") + "</span></td>" +
+          '<td><div class="ftime"><span><i>进入</i>' + fdate(FC.from, r) + "</span>" +
+          "<span><i>退出</i>" + fdate(FC.exit, r) + "</span></div></td>" +
+          "<td>" + reason + "</td>" +
+          '<td><div class="fclamp acts">' + steps(fv(FC.act, r)) + "</div></td>" +
+          "</tr>";
+      }
+      if (focusOnly) {
+        tbl.innerHTML = "<thead><tr><th>人员</th><th>关注类别</th><th>级别</th><th>时间</th><th>关注原因</th><th>管控措施</th></tr></thead>";
+      } else {
+        tbl.innerHTML = "<thead><tr>" + cols.map(function (c) { return "<th>" + U.esc(c.n) + "</th>"; }).join("") + "</tr></thead>";
+      }
+      tbl.appendChild(tb);
       paint();
 
       function cell(col, v, row) {
@@ -274,6 +330,10 @@
 
         cnt.textContent = rows.length + " / " + data.rows.length + " 条";
         tb.innerHTML = "";
+        if (focusOnly) {
+          tb.innerHTML = rows.map(fRow).join("") || '<tr><td colspan="6"><div class="empty">无匹配记录</div></td></tr>';
+          return;
+        }
         rows.forEach(function (r) {
           const tr = U.el("tr");
           tr.innerHTML = cols.map(function (c, i) {

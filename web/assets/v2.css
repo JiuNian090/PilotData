@@ -1092,6 +1092,38 @@ body.drawer-open .drawer .body{overscroll-behavior:contain}
 
 .tbl.team td:nth-child(4){min-width:230px}
 
+/* 重点人员：六列固定布局，长文本限行，日期不折行 */
+.tbl.focus{min-width:1124px;table-layout:fixed}
+.tbl.focus th:nth-child(1){width:150px}
+.tbl.focus th:nth-child(2){width:172px}
+.tbl.focus th:nth-child(3){width:88px}
+.tbl.focus th:nth-child(4){width:146px}
+.tbl.focus th:nth-child(5){width:286px}
+.tbl.focus th:nth-child(6){width:282px}
+.tbl.focus td{vertical-align:top}
+.fp b{display:block;line-height:1.45}
+.fp span{display:block;margin-top:2px;color:var(--muted);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fcat{display:flex;flex-wrap:wrap;gap:4px;align-items:flex-start}
+.fcat .chip{font-size:11px;padding:2px 7px}
+.ftime{display:flex;flex-direction:column;gap:4px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ftime i{font-style:normal;color:var(--muted);font-size:11px;margin-right:4px}
+.fdate{font-size:12px}
+.fclamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.55;font-size:12px}
+.fclamp b{font-weight:600;color:var(--ink)}
+.fclamp.acts{-webkit-line-clamp:3}
+.fwhy{display:block;margin-top:2px;color:var(--muted);font-size:11.5px}
+.fstep{display:block;margin-top:2px}
+.fstep:first-child{margin-top:0}
+
+@media (max-width:560px){
+  .mcards .mcard .mcb{grid-template-columns:minmax(0,1fr)}
+  .mcards .mcard .ftime{white-space:normal}
+  .mcards .mcard .ftime span{display:flex;gap:4px;flex-wrap:wrap}
+  .mcards .mcard .fcat{gap:3px}
+  .mcards .mcard .fcat .chip{font-size:10.5px;padding:1px 6px}
+  .mcards .mcard .fclamp{-webkit-line-clamp:3}
+}
+
 /* ---------- 总览 P17：三块一图一结论 ---------- */
 .ov .kpi{cursor:pointer;transition:transform .12s,box-shadow .12s}
 .ov .kpi:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(15,35,70,.08)}
