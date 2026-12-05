@@ -103,6 +103,23 @@
     return { p, z };
   }
 
+  /* 云端/旧缓存里的 DATA 可能没带 raw 工作表；导入前按需从 /api/ledger 补齐。 */
+  async function ensureRaw(D) {
+    if (!D || (D.raw && D.raw["重点人员管控"])) return D;
+    try {
+      if (typeof fetch !== "function" || !root.SZIngest || !root.SZRaw) return D;
+      const res = await fetch("/api/ledger", { cache: "no-store", credentials: "same-origin" });
+      if (!res.ok) return D;
+      const snap = await res.json();
+      const parsed = root.SZIngest.run((snap && snap.sheets) || []);
+      if (parsed && parsed.ok) {
+        D.raw = D.raw || {};
+        Object.assign(D.raw, root.SZRaw.pick(parsed.tables));
+      }
+    } catch (e) { /* 离线/未登录时保持原样，由调用方提示 */ }
+    return D;
+  }
+
   /* ---------- 解析 ---------- */
   function parseTags(tag) {
     const out = {
@@ -420,6 +437,7 @@
 
   async function parseFile(file, D) {
     if (!root.SZXlsx) throw new Error("页面缺少 xlsx 解析脚本，请刷新后再试");
+    await ensureRaw(D);
     const sheets = await root.SZXlsx.readSheets(file, { maxRows: 300 });
     return parseSheets(sheets, D, file.name);
   }

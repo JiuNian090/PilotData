@@ -740,6 +740,13 @@
       const upload = box.querySelector('[data-a="upload"]');
       if (upload) upload.onclick = function () {
         if (!A) return;
+        const crew = (A.flights || []).reduce(function (n, f) { return n.concat(f.crew || []); }, []);
+        const hasStar = crew.some(function (c) { return c.star; });
+        const hasZk = crew.some(function (c) { return c.zk; });
+        if (hasStar && !hasZk) {
+          if (opts.toast) opts.toast("本机这份数据缺少关注类别，不能覆盖云端。请先刷新页面让它从云端同步，或重新导入最新任务表。", true);
+          return;
+        }
         const isShared = !!A.sharedAt;
         U.ask({
           title: isShared ? "重新上传云端？" : "上传到云端？",
