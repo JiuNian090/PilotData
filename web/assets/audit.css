@@ -144,7 +144,7 @@
 .c-anquan{--cc:#3538CD;--cbg:#EEF4FF;--cbd:#C7D7FE}
 .c-sanguan{--cc:#DD2590;--cbg:#FDF2FA;--cbd:#FCCEEE}
 .c-other{--cc:#667085;--cbg:#F2F4F7;--cbd:#E4E7EC}
-.au-cat{display:inline-flex;align-items:center;gap:3px;margin-left:5px;padding:1px 5px;border:1px solid var(--cbd);border-radius:3px;background:var(--cbg);color:var(--cc);font-size:9.5px;font-weight:750;line-height:1.5;vertical-align:1px;white-space:nowrap}
+.au-cat{display:inline-flex;align-items:center;gap:3px;margin-left:5px;padding:1px 6px;border:1px solid var(--cc);border-radius:3px;background:var(--cc);color:#fff;font-size:9.5px;font-weight:750;line-height:1.55;vertical-align:1px;white-space:nowrap}
 .au-cat i{width:4px;height:4px;border-radius:50%;background:currentColor;flex:0 0 auto}
 .au-pcard.c-sanxin .au-pav{background:var(--cbg);color:var(--cc)}
 .au-pcard.c-jishu .au-pav{background:var(--cbg);color:var(--cc)}
@@ -155,10 +155,13 @@
 .au-pcard.c-other .au-pav{background:var(--cbg);color:var(--cc)}
 .au-catlegend{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
 .au-catlegend .ttl{font-size:10.5px;font-weight:750;color:#667085;margin-right:2px}
-.au-catlegend .ci{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border:1px solid #EAECF0;border-radius:999px;background:#F9FAFB;color:#344054;font-size:10.5px;white-space:nowrap}
-.au-catlegend .ci i{width:6px;height:6px;border-radius:50%;background:var(--cc);flex:0 0 auto}
-.au-catlegend .ci b{font-size:9px;font-weight:750;color:#475467}
-.au-catlegend .ci.zero{opacity:.4}
+.au-catlegend .ci{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border:1px solid var(--cc);border-radius:999px;background:var(--cc);color:#fff;font-size:10.5px;white-space:nowrap}
+.au-catlegend .ci i{width:6px;height:6px;border-radius:50%;background:#fff;flex:0 0 auto;opacity:.85}
+.au-catlegend .ci b{font-size:9px;font-weight:750;color:#fff}
+.au-catlegend .ci.zero{opacity:.28}
+.au-catlegend .ci[data-cat]{cursor:pointer;transition:border-color .15s ease,background .15s ease,color .15s ease}
+.au-catlegend .ci[data-cat]:hover{border-color:var(--cbd);background:var(--cbg);color:var(--cc)}
+.au-catlegend .ci.on{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--cc);font-weight:750}
 .au-catlegend .note{flex-basis:100%;font-size:9.5px;line-height:1.5;color:#667085;margin-top:1px}
 .au-health{display:flex;flex-direction:column;gap:6px;font-size:11px}
 .au-health .row{display:flex;align-items:baseline;gap:8px}
@@ -205,14 +208,14 @@
 .au-cap{display:inline-flex;align-items:center;gap:3px;border:1px solid #E4E7EC;background:#fff;border-radius:5px;padding:2px 5px;font-size:10.5px;color:#344054;white-space:nowrap}
 .au-cap .r{font-size:9px;color:#667085;font-weight:700;margin-right:1px}
 .au-cap.hot{border-color:#FDA29B;background:#FFF8F7;color:#B42318}
-.au-cap.tech{border-color:#FEC84B;background:#FFFCF5;color:#B54708}
+.au-cap.tech{border-color:var(--cbd);background:var(--cbg);color:var(--cc)}
 .au-cap .mk{font-style:normal;font-size:8.5px;font-weight:800;border-radius:3px;padding:0 2px;line-height:1.5;margin-left:1px;border:1px solid transparent}
 .au-cap .mk.red{color:#B42318;background:#FEE4E2;border-color:#FDA29B}
 .au-cap .mk.amber{color:#B54708;background:#FEF0C7;border-color:#FEC84B}
 .au-cap .mk.blue{color:#175CD3;background:#EFF8FF;border-color:#B2DDFF}
 .au-cap .mk.gray{color:#475467;background:#F2F4F7;border-color:#E4E7EC}
-.au-cap[class*="cat-"]{box-shadow:inset 2px 0 0 var(--cc)}
-.au-cap .mk.star{color:var(--cc);background:var(--cbg);border-color:var(--cbd)}
+.au-cap[class*="cat-"]{background:#fff}
+.au-cap .mk.star{color:#fff;background:var(--cc);border-color:var(--cc)}
 
 /* 两人核查 */
 .au-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}

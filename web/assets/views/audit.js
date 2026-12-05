@@ -26,6 +26,13 @@
     other: { key: "other", label: "未分类", color: "#667085", bg: "#F2F4F7", bd: "#E4E7EC" }
   };
   const CAT_ORDER = ["sanxin", "jishu", "zuofeng", "zongzhi", "anquan", "sanguan", "other"];
+  const FILTER_KEY = "sz_audit_filter_v1";
+  function readFilter() {
+    try { return JSON.parse(localStorage.getItem(FILTER_KEY) || "{}") || {}; } catch (e) { return {}; }
+  }
+  function saveFilter(page) {
+    try { localStorage.setItem(FILTER_KEY, JSON.stringify({ f: page.__filter || "focus", cat: page.__cat || "" })); } catch (e) {}
+  }
   function catSub(kind, s) {
     if (kind === "sanxin") {
       if (s.indexOf("新高阶") >= 0) return "新高阶";
@@ -277,12 +284,12 @@
     }).join("") + "</div>";
   }
 
-  function catLegend(A, scope) {
+  function catLegend(A, scope, cat) {
     const list = stars(A, scope), cnt = {};
     list.forEach((p) => { const k = catOf(p).key; cnt[k] = (cnt[k] || 0) + 1; });
     return '<div class="au-catlegend"><span class="ttl">' + (scope === "unit" ? "本分部关注类别" : "基地关注类别") + '</span>' + CAT_ORDER.map((k) => {
       const d = CATS[k], n = cnt[k] || 0;
-      return '<span class="ci c-' + k + (n ? "" : " zero") + '" title="' + d.label + (k === "sanxin" ? "：新机长 / 新高阶机长 / 新改装" : k === "sanguan" ? "：关注 / 关爱 / 关心" : "") + '"><i></i>' + d.label + "<b>" + n + "</b></span>";
+      return '<span class="ci c-' + k + (n ? "" : " zero") + (cat === k ? " on" : "") + '" data-cat="' + k + '" title="点击筛选：' + d.label + (k === "sanxin" ? "（新机长 / 新高阶机长 / 新改装）" : k === "sanguan" ? "（关注 / 关爱 / 关心）" : "") + '"><i></i>' + d.label + "<b>" + n + "</b></span>";
     }).join("") +
       '<span class="note">三新类含新机长、新高阶机长、新改装；三关类含关注、关爱、关心。同一人多重身份时按更具体类别着色，标签注明子类。</span></div>';
   }
@@ -432,15 +439,21 @@
   function bindList(A, scope, page) {
     const q = page.querySelector("#auQ");
     if (q) q.oninput = function () { paintList(A, scope, page); };
+    const saved = readFilter();
+    page.__filter = saved.f || "focus";
+    page.__cat = saved.cat || "";
+    if (page.__cat) page.__filter = "star";
+    page.querySelectorAll("[data-f]").forEach((x) => x.classList.toggle("on", x.getAttribute("data-f") === page.__filter));
     page.querySelectorAll("[data-f]").forEach((b) => {
       b.onclick = function () {
         page.querySelectorAll("[data-f]").forEach((x) => x.classList.remove("on"));
         b.classList.add("on");
         page.__filter = b.getAttribute("data-f");
+        page.__cat = "";
+        saveFilter(page);
         paintList(A, scope, page);
       };
     });
-    page.__filter = "focus";
     paintList(A, scope, page);
     page.querySelectorAll("[data-tab]").forEach((b) => {
       b.onclick = function () {
@@ -467,9 +480,26 @@
     if (f === "focus") arr = arr.filter((x) => x.level === "red" || x.level === "amber");
     else if (f === "red") arr = arr.filter((x) => x.level === "red");
     else if (f === "star") arr = arr.filter((x) => (x.crew || []).some((c) => c.zk || c.star));
+    if (f === "star" && page.__cat) {
+      arr = arr.filter((x) => (x.crew || []).some((c) =>
+        (c.zk || c.star) && (scope === "base" || c.inLedger) && catOf(c).key === page.__cat));
+    }
     if (q) arr = arr.filter((x) => (String(x.fno) + " " + String(x.route) + " " + (x.crew || []).map((c) => c.name).join(" ") + " " + String(x.dep)).toLowerCase().indexOf(q) >= 0);
     const lg = page.querySelector("#auCatLegend");
-    if (lg) lg.innerHTML = f === "star" ? catLegend(A, scope) : "";
+    if (lg) {
+      lg.innerHTML = f === "star" ? catLegend(A, scope, page.__cat) : "";
+      lg.querySelectorAll("[data-cat]").forEach(function (el) {
+        el.onclick = function () {
+          if (el.classList.contains("zero")) return;
+          const k = el.getAttribute("data-cat");
+          page.__cat = page.__cat === k ? "" : k;
+          page.__filter = "star";
+          page.querySelectorAll("[data-f]").forEach((x) => x.classList.toggle("on", x.getAttribute("data-f") === "star"));
+          saveFilter(page);
+          paintList(A, scope, page);
+        };
+      });
+    }
     arr.sort((a, b) => {
       const w = { red: 0, amber: 1, yellow: 2, ok: 3 };
       return (w[a.level] - w[b.level]) || String(a.dep).localeCompare(String(b.dep));
