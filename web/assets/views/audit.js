@@ -14,6 +14,48 @@
     ["19:00", "完成审班（南航智飞提交，制度要求）", "三级"]
   ];
 
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function dateKey(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+  function toMin(t) { const p = String(t).split(":"); return (+p[0]) * 60 + (+p[1]); }
+
+  /* 只按本机当前时间推定“是否过点”，不读取、不记录任何实际完成状态。 */
+  function timeBody(A) {
+    A = A || {};
+    const now = new Date();
+    const nowM = now.getHours() * 60 + now.getMinutes();
+    const nowText = pad2(now.getHours()) + ":" + pad2(now.getMinutes());
+    const today = dateKey(now);
+    const tomorrow = dateKey(new Date(now.getTime() + 86400000));
+    const live = !A.date || A.date === today || A.date === tomorrow;
+    let nextIdx = -1;
+    if (live) {
+      for (let i = 0; i < TIME_ROWS.length; i++) {
+        if (toMin(TIME_ROWS[i][0]) > nowM) { nextIdx = i; break; }
+      }
+    }
+    let html = live ? "" : '<div class="au-stale">任务表日期 ' + U.esc(A.date) + "，非当前审班日；仅展示制度时限，不推定完成状态。</div>";
+    TIME_ROWS.forEach(function (r, i) {
+      if (live && i === nextIdx) {
+        html += '<div class="au-now"><b>现在 ' + nowText + '</b><span>下一步 ' + r[0] + " · " + U.esc(r[1]) + "</span></div>";
+      }
+      const done = live && nowM >= toMin(r[0]);
+      const next = live && i === nextIdx;
+      html += '<div class="tr' + (done ? " done" : "") + (next ? " next" : "") + '">' +
+        '<i class="dot">' + (done ? "✓" : "") + "</i>" +
+        '<div class="k">' + r[0] + "</div>" +
+        '<div class="m"><b>' + U.esc(r[1]) + "</b><small>" + U.esc(r[2]) + "</small></div>" +
+        (done ? '<span class="st">推定完成</span>' : next ? '<span class="st next">下一步</span>' : "") +
+        "</div>";
+    });
+    if (live && nextIdx === -1) {
+      html += '<div class="au-now end"><b>现在 ' + nowText + '</b><span>今日时限已过；如有调整按当日流程处理。</span></div>';
+    }
+    html += '<div class="foot">' + (live
+      ? "绿点为按当前时间推定已完成，不代表实际完成；系统不记录、不跟踪实际状态。"
+      : "任务表日期与当前审班日不一致，仅展示制度时限。") + "</div>";
+    return html;
+  }
+
   function load() { return S ? S.load() : null; }
   function scopeNow() {
     const q = U.qs ? U.qs() : {};
@@ -181,9 +223,8 @@
     const unitN = unitFlights(A).length, unitCrew = unitCrewCount(A);
     const matched = st.matched || 0, allCrew = st.uniqueCrew || 0;
     return '<aside class="au-rail">' +
-      '<section class="au-card"><header><h4>审班时限参考</h4><span class="hint">制度</span></header><div class="body"><div class="au-time">' +
-      TIME_ROWS.map((r) => '<div class="tr"><div class="k">' + r[0] + '</div><div class="m"><b>' + U.esc(r[1]) + "</b><small>" + U.esc(r[2]) + "</small></div></div>").join("") +
-      '<div class="foot">以上仅为规定时限，本系统不跟踪实际完成状态。</div></div></div></section>' +
+      '<section class="au-card"><header><h4>审班时限参考</h4><span class="hint">按时间推定</span></header><div class="body"><div class="au-time" id="auTimeBody">' +
+      timeBody(A) + "</div></div></section>" +
       '<section class="au-card"><header><h4>' + (scope === "unit" ? "五分部重点人员" : "今日重点人员") + '</h4><span class="hint">' + stars(A, scope).length + " 人</span></header><div class=\"body\">" + peopleHtml(A, scope) + "</div></section>" +
       '<section class="au-card"><header><h4>数据体检</h4><span class="hint">已校验</span></header><div class="body"><div class="au-health">' +
       '<div class="row"><span>任务表日期</span><b>' + U.esc(A.date || "—") + "</b></div>" +
@@ -229,6 +270,7 @@
   }
 
   function render(host) {
+    stopClock();
     clearDrawers();
     const A = load();
     host.innerHTML = "";
@@ -467,6 +509,7 @@
   }
 
   function renderTab(host) {
+    stopClock();
     clearDrawers();
     const A = load();
     if (!A) return render(host);
@@ -477,9 +520,23 @@
     const page = U.el("div", "audit-page");
     page.innerHTML = tab === "pair" ? pairHtml(A, scope) : tab === "kb" ? kbHtml(A, scope) : todayHtml(A, scope);
     host.appendChild(page);
-    if (tab === "today") { bindList(A, scope, page); bindDrawer(A, scope, page); }
+    if (tab === "today") { bindList(A, scope, page); bindDrawer(A, scope, page); startClock(page, A); }
     else if (tab === "pair") { paintPair(A, scope, page); page.querySelectorAll("[data-tab]").forEach((b) => { b.onclick = () => go(tabToHash(b.getAttribute("data-tab"), scope)); }); }
     else { paintKB(A, page); page.querySelectorAll("[data-tab]").forEach((b) => { b.onclick = () => go(tabToHash(b.getAttribute("data-tab"), scope)); }); }
+  }
+
+  let clockTimer = null;
+  function stopClock() {
+    if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
+  }
+  function startClock(page, A) {
+    const el = page.querySelector("#auTimeBody");
+    if (!el) return;
+    const tick = function () {
+      if (!document.body.contains(el)) { stopClock(); return; }
+      el.innerHTML = timeBody(A);
+    };
+    clockTimer = setInterval(tick, 30000);
   }
 
   function tabToHash(tab, scope) {
