@@ -39,7 +39,7 @@
     wrap.appendChild(kpis);
 
     const bar = U.el("div", "filters");
-    [["rules", "规则覆盖"], ["reqs", "要求审计"], ["joins", "事件可归属"], ["cred", "资质覆盖"]].forEach(function (x) {
+    [["rules", "规则覆盖"], ["reqs", "要求审计"], ["fields", "字段字典"], ["joins", "事件可归属"], ["cred", "资质覆盖"]].forEach(function (x) {
       const b = U.el("button", "btn" + (tab === x[0] ? " pri" : " ghost"), x[1]);
       b.onclick = function () { tab = x[0]; render(wrap, ctx); };
       bar.appendChild(b);
@@ -48,6 +48,7 @@
 
     if (tab === "rules") rulesCard(wrap, cov, D, alerts);
     else if (tab === "reqs") reqsCard(wrap);
+    else if (tab === "fields") fieldsCard(wrap, D);
     else if (tab === "joins") joinsCard(wrap, joins);
     else credCard(wrap, people);
   }
@@ -152,6 +153,101 @@
     if (!cov.length) {
       card.querySelector(".hint").textContent = "当前快照是旧版 DATA（没有 coverage），重拉一次或运行 tools/test 后再看。";
     }
+  }
+
+  /* 字段字典：48 张表的字段、类型、必填；当前快照已接入的表给出真实填充率。
+     目的不是“再列一次表”，而是让补数据的人知道：缺哪张表、哪一列、现在多少行有值。 */
+  function fieldsCard(wrap, D) {
+    const S = root.SZSchema || { tables: [] };
+    const tables = S.tables || [];
+    const live = D.raw || {};
+    const FQ = { q: "" };
+
+    let totalFields = 0, requiredFields = 0, liveTables = 0, liveFields = 0;
+    tables.forEach(function (t) {
+      totalFields += (t.fields || []).length;
+      requiredFields += (t.required || []).length;
+      if (live[t.name]) liveTables++;
+    });
+    Object.keys(live).forEach(function (k) { liveFields += (live[k].cols || []).length; });
+
+    const kpis = U.el("div", "grid kpis");
+    kpis.appendChild(U.kpi({ label: "表总数", value: tables.length, sub: "来自 schema.js，导入器同源" }));
+    kpis.appendChild(U.kpi({ label: "字段总数", value: totalFields, sub: "含系统字段与表单字段" }));
+    kpis.appendChild(U.kpi({ label: "必填字段", value: requiredFields, level: requiredFields ? "" : "gray", sub: "导入时校验；事件表多数未设必填" }));
+    kpis.appendChild(U.kpi({ label: "当前快照接入", value: liveTables, level: liveTables ? "green" : "gray", sub: liveFields + " 列可算真实填充率" }));
+    wrap.appendChild(kpis);
+
+    const card = U.el("section", "card");
+    const hd = U.el("header");
+    hd.appendChild(U.el("h3", null, "字段字典与填充率"));
+    hd.appendChild(U.el("span", "hint", "“未接入”= 当前快照没有这张表；填充率只统计非空单元格，0% 不等于字段不存在"));
+    card.appendChild(hd);
+
+    const f = U.el("div", "filters");
+    const inp = U.el("input");
+    inp.type = "search";
+    inp.placeholder = "搜表名 / 字段名 / 别名，例如：体检 / 资质 / 英语";
+    inp.style.minWidth = "280px";
+    inp.oninput = function () { FQ.q = inp.value.trim(); paint(); };
+    f.appendChild(inp);
+    const tip = U.el("span", "hint", "共 " + tables.length + " 张表 · " + totalFields + " 个字段");
+    f.appendChild(tip);
+    card.appendChild(f);
+
+    const tbl = U.el("table", "tbl");
+    tbl.innerHTML = '<thead><tr><th>表</th><th>字段</th><th>类型</th><th>必填</th><th>当前快照</th><th>填充率</th><th>说明</th></tr></thead><tbody></tbody>';
+    const tb = tbl.querySelector("tbody");
+    card.appendChild(tbl);
+
+    const TYPE = { text: "文本", num: "数字", date: "日期", datetime: "日期时间", file: "附件" };
+    function paint() {
+      tb.innerHTML = "";
+      const q = FQ.q.toLowerCase();
+      let shown = 0;
+      tables.forEach(function (t) {
+        const raw = live[t.name];
+        const rows = raw && Array.isArray(raw.rows) ? raw.rows : [];
+        const cols = raw && Array.isArray(raw.cols) ? raw.cols : [];
+        (t.fields || []).forEach(function (fd) {
+          const alias = (t.aliases || []).join(" / ");
+          const hay = (t.name + " " + fd.name + " " + alias + " " + (t.required || []).join(" ")).toLowerCase();
+          if (q && hay.indexOf(q) < 0) return;
+          shown++;
+          const ci = cols.indexOf(fd.name);
+          let fill = "—", fillCls = "gray", liveTxt = "未接入";
+          if (raw) {
+            liveTxt = rows.length + " 行";
+            if (ci >= 0 && rows.length) {
+              let n = 0;
+              rows.forEach(function (r) {
+                const v = r[ci];
+                if (v !== undefined && v !== null && String(v).trim() !== "") n++;
+              });
+              const p = Math.round(n / rows.length * 100);
+              fill = p + "%（" + n + "/" + rows.length + "）";
+              fillCls = p >= 80 ? "green" : p >= 30 ? "amber" : "red";
+            } else {
+              fill = "列未匹配";
+              fillCls = "gray";
+            }
+          }
+          const req = (t.required || []).indexOf(fd.name) >= 0;
+          tb.insertAdjacentHTML("beforeend",
+            "<tr><td><b>" + U.esc(t.name) + "</b>" + (t.aliases && t.aliases.length ? '<div class="mini gray">别名：' + U.esc(t.aliases.join(" / ")) + "</div>" : "") + "</td>" +
+            "<td>" + U.esc(fd.name) + "</td><td class=\"mini\">" + U.esc(TYPE[fd.type] || fd.type || "") + "</td>" +
+            "<td>" + (req ? '<span class="tag red">必填</span>' : '<span class="tag gray">—</span>') + "</td>" +
+            "<td class=\"mini\">" + U.esc(liveTxt) + "</td>" +
+            '<td><span class="tag ' + fillCls + '">' + U.esc(fill) + "</span></td>" +
+            "<td class=\"mini gray\">" + (raw ? "来源：当前快照" : "补表后才有填充率") + "</td></tr>");
+        });
+      });
+      tip.textContent = "显示 " + shown + " / " + totalFields + " 个字段 · " + tables.length + " 张表";
+      if (!shown) tb.innerHTML = '<tr><td colspan="7" class="empty">没有匹配的字段</td></tr>';
+      if (U.adaptTables) U.adaptTables(card);
+    }
+    paint();
+    wrap.appendChild(card);
   }
 
   function joinsCard(wrap, joins) {
