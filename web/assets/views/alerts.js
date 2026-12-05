@@ -1,4 +1,4 @@
-/* 预警中心：按级别分板块；横屏表格、竖屏卡片；顶部两级快筛；筛选写入 URL。 */
+/* 预警中心：按业务类别分板块、类别内按级别；类别总览 + 明细；横屏表格、竖屏卡片；筛选写入 URL。 */
 (function (root) {
   "use strict";
   const U = root.SZUI;
@@ -13,6 +13,48 @@
   const LV_TABS = [{ k: "all", t: "全部" }].concat(SECTIONS.map((s) => ({ k: s.lv, t: U.LEVEL[s.lv].t })));
   const KIND_TABS = [{ k: "all", t: "全部" }].concat(Object.keys(U.KIND).map((k) => ({ k: k, t: U.KIND[k] })));
 
+  /* 先按“业务类别”归堆，再在类别内按剩余天数排。
+     这样“哪一类、哪些人、缺什么”一眼能看到，而不是红橙黄灰全混在一起。 */
+  const CATS = [
+    {
+      k: "cred", t: "资质到期", tone: "navy",
+      desc: "体检、英语、复训、应急、危险品、安保、换季、CRM、PBN、护照、教员、机长年度",
+      empty: "资质表为空或全部在有效期内；先导入资质梳理表",
+      test: (a) => /^(MED|EN_|PROF|RECURRENT|EMERG|DG_|SEC_|SEASON|CRM_|PBN|PASS_|TRI_|CAP_YEAR)/.test(a.ruleId || "")
+    },
+    {
+      k: "exp", t: "飞行经历", tone: "amber",
+      desc: "90 天 3 起落、A1 每月 10 小时、机长 180 天未执行航线",
+      empty: "缺少最近飞行日期或近 90 天起落数；补齐飞行经历后才判定",
+      test: (a) => /^(LDG_90D|FLT_)/.test(a.ruleId || "")
+    },
+    {
+      k: "prog", t: "检查与晋升", tone: "yellow",
+      desc: "阶段硬性项、分控线、升级次数、教员更新、二检转 C",
+      empty: "当前没有未达标项，或相关阶段表为空",
+      test: (a) => /^(ITEM_|CP_|CAP_|UPG_|TEACHER_)/.test(a.ruleId || "")
+    },
+    {
+      k: "risk", t: "风险与管控", tone: "red",
+      desc: "整改逾期、重点人员退出、检查计划到期",
+      empty: "整改/重点人员/检查计划当前无到期事项，或对应表为空",
+      test: (a) => /^(RECTIFY|FOCUS|CHECKPLAN)/.test(a.ruleId || "")
+    },
+    {
+      k: "data", t: "数据缺口", tone: "gray",
+      desc: "缺出生日期、英语到期、阶段起始、状态等，补齐后才能判定",
+      empty: "当前没有缺字段记录；若刚导入数据，请先看“数据质量”页",
+      test: (a) => a.level === "gray" || /^(MISS_|STALE_|STATUS_|AGE_BROKEN)/.test(a.ruleId || "")
+    }
+  ];
+  const CAT_TABS = [{ k: "all", t: "全部类别" }].concat(CATS.map((c) => ({ k: c.k, t: c.t })));
+  function catOf(a) {
+    if (a.level === "gray") return "data";
+    for (let i = 0; i < CATS.length; i++) if (CATS[i].test(a)) return CATS[i].k;
+    return "data";
+  }
+  function catDef(k) { return CATS.filter((c) => c.k === k)[0] || CATS[CATS.length - 1]; }
+
   /* 横竖屏监听只保留一份，避免路由重绘时重复注册。 */
   let boundMq = null;
   let boundHandler = null;
@@ -24,13 +66,15 @@
     if (level !== "all" && LV_KEYS.indexOf(level) < 0) level = "all";
     let kind = q.kind || "all";
     if (kind !== "all" && !U.KIND[kind]) kind = "all";
+    let cat = q.cat || "all";
+    if (cat !== "all" && CAT_TABS.every((c) => c.k !== cat)) cat = "all";
     let unit = q.unit || "all";
     if (unit !== "all" && units.indexOf(unit) < 0) unit = "all";
-    return { level: level, kind: kind, unit: unit, text: q.q || "", units: units };
+    return { level: level, kind: kind, cat: cat, unit: unit, text: q.q || "", pid: q.pid || "", units: units };
   }
 
   function hashFor(st) {
-    return U.hashFor("alerts", { level: st.level, kind: st.kind, unit: st.unit, q: st.text });
+    return U.hashFor("alerts", { level: st.level, kind: st.kind, cat: st.cat, unit: st.unit, q: st.text, pid: st.pid });
   }
 
   function syncHash(st) {
@@ -46,8 +90,10 @@
   function matches(a, st, skip) {
     if (skip !== "level" && st.level !== "all" && a.level !== st.level) return false;
     if (skip !== "kind" && st.kind !== "all" && a.kind !== st.kind) return false;
+    if (skip !== "cat" && st.cat !== "all" && catOf(a) !== st.cat) return false;
     if (skip !== "unit" && st.unit !== "all" && a.unit !== st.unit) return false;
     if (skip !== "text" && st.text && hay(a).indexOf(st.text.toLowerCase()) < 0) return false;
+    if (skip !== "pid" && st.pid && String(a.pid) !== String(st.pid)) return false;
     return true;
   }
 
@@ -56,6 +102,13 @@
     const bv = b.days === null || b.days === undefined ? 99999 : b.days;
     if (av !== bv) return av - bv;
     return String(a.who || "").localeCompare(String(b.who || ""), "zh");
+  }
+  const LV_ORDER = { red: 0, amber: 1, yellow: 2, gray: 3 };
+  function bySeverity(a, b) {
+    const la = LV_ORDER[a.level] === undefined ? 9 : LV_ORDER[a.level];
+    const lb = LV_ORDER[b.level] === undefined ? 9 : LV_ORDER[b.level];
+    if (la !== lb) return la - lb;
+    return byDays(a, b);
   }
 
   function dayClass(a) {
@@ -118,7 +171,7 @@
     const tbl = U.el("table", "tbl");
     tbl.style.tableLayout = "fixed";
     tbl.innerHTML = "<thead><tr>" +
-      '<th style="width:64px">姓名</th><th style="width:64px">班组</th><th style="width:104px">阶段</th>' +
+      '<th style="width:58px">级别</th><th style="width:64px">姓名</th><th style="width:64px">班组</th><th style="width:104px">阶段</th>' +
       "<th>事项</th>" +
       '<th style="width:86px">条款</th><th style="width:96px">到期</th><th style="width:104px">剩余天数</th>' +
       "<th>动作摘要</th></tr></thead>";
@@ -128,6 +181,7 @@
       tr.style.cursor = "pointer";
       tr.title = "点击查看依据与下一步";
       tr.innerHTML =
+        '<td><span class="adot ' + U.esc(a.level) + '"></span> ' + U.esc((U.LEVEL[a.level] && U.LEVEL[a.level].t) || a.level) + "</td>" +
         "<td><b>" + U.esc(a.who) + "</b></td>" +
         "<td>" + U.esc(a.unit || "—") + "</td>" +
         "<td>" + U.esc(a.grade || "—") + "</td>" +
@@ -137,7 +191,7 @@
         "<td>" + U.esc(a.due || "—") + "</td>" +
         "<td>" + daysHtml(a) + "</td>" +
         '<td title="' + U.esc(a.action || "") + '">' + U.esc(clip(a.action, 56)) + "</td>";
-      [0, 1, 2, 3, 4, 5, 6, 7].forEach((i) => {
+      [0, 1, 2, 3, 4, 5, 6, 7, 8].forEach((i) => {
         const td = tr.children[i];
         if (!td) return;
         td.style.whiteSpace = "nowrap";
@@ -159,25 +213,73 @@
     return box;
   }
 
-  function section(def, list, portrait) {
+  function levelCounts(list) {
+    const c = { red: 0, amber: 0, yellow: 0, gray: 0 };
+    list.forEach((a) => { if (c[a.level] !== undefined) c[a.level]++; });
+    return c;
+  }
+
+  function summaryCard(list, onPick) {
+    const c = U.el("div", "card");
+    const h = U.el("header");
+    h.innerHTML = "<div><h3>类别总览</h3><div class=\"hint\">先看哪一类、涉及多少人；点一行只看该类</div></div>" +
+      '<span class="sp"></span><span class="mini">' + list.length + " 条</span>";
+    c.appendChild(h);
+    const body = U.el("div", "body");
+    const box = U.el("div", "tblwrap");
+    const tbl = U.el("table", "tbl");
+    tbl.innerHTML = "<thead><tr><th>类别</th><th>条数</th><th>涉及人数</th><th>红</th><th>橙</th><th>黄</th><th>灰</th><th>主要事项</th></tr></thead>";
+    const tb = U.el("tbody");
+    CATS.forEach((def) => {
+      const rows = list.filter((a) => catOf(a) === def.k);
+      const lc = levelCounts(rows);
+      const people = new Set(rows.map((a) => a.pid || a.who)).size;
+      const topics = {};
+      rows.forEach((a) => { topics[a.topic] = (topics[a.topic] || 0) + 1; });
+      const top = Object.keys(topics).sort((a, b) => topics[b] - topics[a]).slice(0, 3)
+        .map((t) => t + " " + topics[t]).join(" · ");
+      const tr = U.el("tr");
+      tr.style.cursor = "pointer";
+      tr.innerHTML = "<td><b>" + U.esc(def.t) + "</b></td>" +
+        "<td><b>" + rows.length + "</b></td><td>" + (rows.length ? people : "—") + "</td>" +
+        '<td class="c">' + (lc.red || "—") + "</td>" +
+        '<td class="c">' + (lc.amber || "—") + "</td>" +
+        '<td class="c">' + (lc.yellow || "—") + "</td>" +
+        '<td class="c">' + (lc.gray || "—") + "</td>" +
+        '<td title="' + U.esc(def.desc) + '">' + U.esc(clip(top || def.empty || def.desc, 72)) + "</td>";
+      tr.onclick = () => onPick(def.k);
+      tb.appendChild(tr);
+    });
+    tbl.appendChild(tb);
+    box.appendChild(tbl);
+    body.appendChild(box);
+    c.appendChild(body);
+    return c;
+  }
+
+  function sectionCat(def, list, portrait) {
     const sec = U.el("div", "card");
     const h = U.el("header");
     h.style.flexWrap = "wrap";
-    h.innerHTML = '<span class="adot ' + def.lv + '"></span>' +
-      "<h3>" + U.esc(def.title) + "</h3>" +
-      '<span class="mini">' + list.length + " 条</span>" +
+    const lc = levelCounts(list);
+    const people = new Set(list.map((a) => a.pid || a.who)).size;
+    h.innerHTML = '<span class="adot ' + (def.tone || "navy") + '"></span>' +
+      "<h3>" + U.esc(def.t) + "</h3>" +
+      '<span class="mini">' + list.length + " 条 · " + people + " 人</span>" +
+      (lc.red ? '<span class="tag red">红 ' + lc.red + "</span>" : "") +
+      (lc.amber ? '<span class="tag amber">橙 ' + lc.amber + "</span>" : "") +
+      (lc.gray ? '<span class="tag gray">灰 ' + lc.gray + "</span>" : "") +
       '<span class="hint">' + U.esc(def.desc) + "</span>";
     sec.appendChild(h);
 
     if (!list.length) {
-      sec.appendChild(U.el("div", "empty", def.empty));
+      sec.appendChild(U.el("div", "empty", def.empty || "这一类当前没有预警"));
       return sec;
     }
 
     const body = U.el("div", "body");
     if (portrait) {
       const grid = U.el("div", "sbg");
-      /* v2.css 的 .sbg 固定 minmax(300px)，320px 窄屏会横向溢出；这里用 min() 兜底。 */
       grid.style.gridTemplateColumns = "repeat(auto-fill, minmax(min(100%, 300px), 1fr))";
       list.forEach((a) => grid.appendChild(alertCard(a)));
       body.appendChild(grid);
@@ -223,19 +325,32 @@
     const portrait = media ? media.matches : (root.innerHeight >= root.innerWidth);
     const lvBtns = {};
     const kindBtns = {};
+    const catBtns = {};
     let current = [];
 
     host.innerHTML = "";
 
-    /* ---------- 顶部快筛：第一行级别，第二行类别，第三行检索/班组/计数/导出 ---------- */
+    /* ---------- 顶部快筛：类别 → 级别 → 业务类型 → 检索/班组/导出 ---------- */
     const bar = U.el("div", "filters");
     bar.style.flexDirection = "column";
     bar.style.alignItems = "stretch";
+
+    const catRow = U.el("div", "catrow");
+    catRow.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center";
+    catRow.appendChild(U.el("span", "flabel", "类别"));
+    CAT_TABS.forEach((d) => {
+      const b = U.el("button", "fchip" + (st.cat === d.k ? " on" : ""), U.esc(d.t) + " <b>0</b>");
+      b.onclick = () => { if (!host.isConnected) return; st.cat = d.k; apply(); };
+      catBtns[d.k] = b;
+      catRow.appendChild(b);
+    });
+    bar.appendChild(catRow);
 
     const lvRow = U.el("div", "stabs");
     lvRow.style.marginLeft = "0";
     lvRow.style.maxWidth = "none";
     lvRow.style.justifyContent = "flex-start";
+    lvRow.appendChild(U.el("span", "flabel", "级别"));
     LV_TABS.forEach((d) => {
       const b = U.el("button", "stab" + (st.level === d.k ? " on" : ""), U.esc(d.t) + " <b>0</b>");
       b.onclick = () => { if (!host.isConnected) return; st.level = d.k; apply(); };
@@ -244,8 +359,9 @@
     });
     bar.appendChild(lvRow);
 
-    const kindRow = U.el("div");
+    const kindRow = U.el("div", "kindrow");
     kindRow.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center";
+    kindRow.appendChild(U.el("span", "flabel", "类型"));
     KIND_TABS.forEach((d) => {
       const b = U.el("button", "fchip" + (st.kind === d.k ? " on" : ""), U.esc(d.t));
       b.onclick = () => { if (!host.isConnected) return; st.kind = d.k; apply(); };
@@ -272,6 +388,14 @@
     };
     ctlRow.appendChild(search);
 
+    if (st.pid) {
+      const one = all.find((a) => String(a.pid) === String(st.pid));
+      const chip = U.el("button", "fchip on", "只看 " + U.esc((one && one.who) || st.pid) + " ×");
+      chip.title = "清除人员筛选";
+      chip.onclick = () => { if (!host.isConnected) return; st.pid = ""; apply(); };
+      ctlRow.appendChild(chip);
+    }
+
     const usel = U.el("select");
     usel.innerHTML = '<option value="all">全部班组</option>' + st.units.map((u) =>
       '<option value="' + U.esc(u) + '">' + U.esc(u) + "组</option>").join("");
@@ -286,7 +410,7 @@
     const reset = U.el("button", "btn ghost", "清除筛选");
     reset.onclick = () => {
       if (!host.isConnected) return;
-      st.level = "all"; st.kind = "all"; st.unit = "all"; st.text = "";
+      st.level = "all"; st.kind = "all"; st.cat = "all"; st.unit = "all"; st.text = ""; st.pid = "";
       search.value = ""; usel.value = "all";
       apply();
     };
@@ -304,6 +428,11 @@
     host.appendChild(body);
 
     function refreshCounts() {
+      const baseCat = all.filter((a) => matches(a, st, "cat"));
+      CAT_TABS.forEach((d) => {
+        const n = d.k === "all" ? baseCat.length : baseCat.filter((a) => catOf(a) === d.k).length;
+        catBtns[d.k].innerHTML = U.esc(d.t) + " <b>" + n + "</b>";
+      });
       const base = all.filter((a) => matches(a, st, "level"));
       LV_TABS.forEach((d) => {
         const n = d.k === "all" ? base.length : base.filter((a) => a.level === d.k).length;
@@ -316,29 +445,35 @@
       refreshCounts();
       LV_TABS.forEach((d) => { lvBtns[d.k].classList.toggle("on", st.level === d.k); });
       KIND_TABS.forEach((d) => { kindBtns[d.k].classList.toggle("on", st.kind === d.k); });
+      CAT_TABS.forEach((d) => { catBtns[d.k].classList.toggle("on", st.cat === d.k); });
       cnt.textContent = "命中 " + current.length + " 条 / 共 " + all.length + " 条";
-      const filtered = st.level !== "all" || st.kind !== "all" || st.unit !== "all" || !!st.text;
+      const filtered = st.level !== "all" || st.kind !== "all" || st.cat !== "all" || st.unit !== "all" || !!st.text || !!st.pid;
       reset.style.display = filtered ? "" : "none";
       syncHash(st);
 
       body.innerHTML = "";
       if (!current.length && filtered) {
-        /* 全被筛空：给一个能一键回到全量的空态，而不是四个空分栏 */
+        /* 全被筛空：给一个能一键回到全量的空态 */
         const c = U.el("div", "card");
         const e = U.el("div", "empty", "没有符合条件的预警");
         e.style.padding = "34px 16px";
         const b = U.el("button", "btn", "清除筛选，看全部");
         b.style.marginTop = "12px";
-        b.onclick = () => { if (!host.isConnected) return; st.level = "all"; st.kind = "all"; st.unit = "all"; st.text = ""; search.value = ""; usel.value = "all"; apply(); };
+        b.onclick = () => { if (!host.isConnected) return; st.level = "all"; st.kind = "all"; st.cat = "all"; st.unit = "all"; st.text = ""; st.pid = ""; search.value = ""; usel.value = "all"; apply(); };
         e.appendChild(b);
         c.appendChild(e);
         body.appendChild(c);
         return;
       }
-      const shown = SECTIONS.filter((s) => st.level === "all" || s.lv === st.level);
+
+      const pick = (k) => { if (!host.isConnected) return; st.cat = k; apply(); };
+      const shown = st.cat === "all"
+        ? CATS.filter((def) => current.some((a) => catOf(a) === def.k))
+        : [catDef(st.cat)];
+      body.appendChild(summaryCard(all.filter((a) => matches(a, st, "cat")), pick));
       shown.forEach((def) => {
-        const list = current.filter((a) => a.level === def.lv).sort(byDays);
-        body.appendChild(section(def, list, portrait));
+        const list = current.filter((a) => catOf(a) === def.k).sort(bySeverity);
+        body.appendChild(sectionCat(def, list, portrait));
       });
     }
 
@@ -347,10 +482,10 @@
   }
 
   function csv(alerts) {
-    const head = ["级别", "姓名", "员工号", "技术等级", "班组", "事项", "到期日", "剩余天数", "条款", "规则", "依据摘要", "建议动作"];
+    const head = ["类别", "级别", "姓名", "员工号", "技术等级", "班组", "事项", "到期日", "剩余天数", "条款", "规则", "依据摘要", "建议动作"];
     const lines = [head.join(",")];
     alerts.forEach((a) => {
-      const r = [U.LEVEL[a.level] ? U.LEVEL[a.level].t : a.level, a.who, a.empNo || "", a.grade || "", a.unit || "",
+      const r = [catDef(catOf(a)).t, U.LEVEL[a.level] ? U.LEVEL[a.level].t : a.level, a.who, a.empNo || "", a.grade || "", a.unit || "",
         a.topic, a.due || "", a.days === null || a.days === undefined ? "" : a.days, a.clause, a.ruleId,
         (a.evidence || "").replace(/\s+/g, " "), (a.action || "").replace(/\s+/g, " ")];
       lines.push(r.map((x) => {
@@ -373,6 +508,3 @@
 
   root.SZAlerts = { render };
 })(typeof globalThis !== "undefined" ? globalThis : this);
-
-
-

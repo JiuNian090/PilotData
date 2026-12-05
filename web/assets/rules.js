@@ -55,6 +55,7 @@
     return rule({
       id: o.id, clause: o.clause, topic: o.topic, kind: o.kind || "training",
       action: o.action, doubt: !!o.doubt, needs: o.needs,
+      requires: o.requires || "stageSince",
       check: function (env) {
         const p = env.p;
         if (o.stages && o.stages.indexOf(p.stage) < 0) return null;
@@ -77,6 +78,12 @@
     needs: "A1 本场训练检查合格日"
   });
   deadline({
+    id: "CAP_Z_100H", clause: "3.4.4.3", topic: "机长本场后 120 天内建立 100 小时航线经历",
+    stages: ["CAP_Z"], days: 120, window: 120,
+    action: "安排航线带飞补足 100 小时；未建立前不得单独执行航线任务",
+    needs: "机长本场训练检查合格日"
+  });
+  deadline({
     id: "CP_A2_450D", clause: "3.4.4.3", topic: "A2→B 分部分控线（15 个月 / 450 天）",
     stages: ["CP_A2"], days: 450, window: 120,
     action: "进入重点带飞、确保按期报检；超过 450 天要写原因，超过 24 个月退出副驾驶岗位",
@@ -97,8 +104,9 @@
   deadline({
     id: "CP_B_210D", clause: "3.4.4.8", topic: "二检通过后 210 个日历日内转 C",
     stages: ["CP_B"], days: 210, window: 90,
-    from: function (p) { return pd(p.toC && (p.toC.since || p.toC.secondCheck)); },
+    from: function (p) { return pd(p.toC && p.toC.second); },
     fromName: "二检通过日",
+    requires: "toC.second",
     action: "限期完成 C 类机长检查；逾期降为 D 类副驾驶，视为被终止一次升级训练",
     needs: "二检通过日期（机长A转C 表）"
   });
@@ -156,6 +164,7 @@
   rule({
     id: "AGE_45_UPG", clause: "3.4.4.5", topic: "满 45 周岁不再安排升级训练",
     kind: "training", action: "45 周岁为升级训练的年龄上限；此人之后不再安排 A2→B / B→C 等升级训练",
+    requires: "birth",
     check: function (env) {
       const p = env.p;
       if (p.kind !== "FO") return null;
@@ -178,6 +187,7 @@
   rule({
     id: "RETIRE_63", clause: "6.16.1", topic: "达 63 周岁：返聘资格与机型限制",
     kind: "qual", action: "63 周岁后只能按返聘程序执行，且不得转机型、不得新增特殊资质",
+    requires: "birth",
     check: function (env) {
       const p = env.p;
       if (p.age === null || p.age === undefined || p.age < 63) return null;
@@ -187,6 +197,7 @@
   rule({
     id: "RETIRE_65", clause: "6.16.1", topic: "达 65 周岁：不得聘任",
     kind: "qual", action: "65 周岁为聘任上限，须提前办理退出机组资格",
+    requires: "birth",
     check: function (env) {
       const p = env.p;
       if (p.age === null || p.age === undefined || p.age < 65) return null;
@@ -252,8 +263,8 @@
     kind: "quality", action: "不要手改年龄列，应按出生日期重算",
     check: function (env) {
       const p = env.p;
-      if (!p.ageBroken || !p.birth) return null;
-      return { level: "gray", evidence: "年龄列显示 " + p.age + "，按出生日期推算与实际不符" };
+      if (!p.ageBroken || !p.birth) return null; // 无出生日期由 MISS_BIRTH 单独报，避免同一人两条灰警
+      return { level: "gray", evidence: "年龄列显示 " + (p.ageRaw || "空") + "，出生日期 " + p.birth + "，两者不一致，以出生日期为准" };
     }
   });
   rule({
@@ -278,7 +289,7 @@
   ];
   ITEM_RULES.forEach(function (row) {
     rule({
-      id: "ITEM_" + row[0], clause: row[1], topic: row[2], kind: "training",
+      id: "ITEM_" + row[0], clause: row[1], topic: row[2], kind: "training", stages: [row[0]],
       action: "按缺失项补齐经历/检查后再报检；硬性项不齐报检也不会通过",
       check: function (env) {
         const p = env.p;
@@ -298,6 +309,7 @@
     id: "TEACHER_36M", clause: "3.4.6.2", topic: "教员等级 36 个月有效期",
     kind: "qual", action: "期满前 90 天内完成相应教员等级更新检查，否则等级失效",
     needs: "教员聘任 / 等级生效日",
+    requires: "teacher.validFrom",
     check: function (env) {
       const p = env.p;
       const t = p.teacher;
@@ -314,6 +326,7 @@
     id: "TEACHER_REFRESH", clause: "3.4.6.2", topic: "本场教员每半年复训",
     kind: "qual", action: "每半年安排一次本场教员复训，否则取消本场教员资格",
     needs: "上次本场教员复训日期",
+    requires: "teacher.refreshAt",
     check: function (env) {
       const p = env.p;
       const t = p.teacher;
@@ -336,48 +349,100 @@
     }
   });
 
-  /* --- 七、其他资质有效期（多半因缺字段沉默） --- */
+  /* --- 七、其他资质有效期（读 engine 的资质长表，不再读不存在的布尔） --- */
+  function credOf(p, k) {
+    return (p && p.credIndex && p.credIndex[k]) || null;
+  }
+  /* --- 七之二、飞行经历（审班/近期经历） --- */
+  rule({
+    id: "FLT_180", clause: "2.3.1", topic: "机长 180 天未执行航线任务",
+    kind: "exp", action: "审班前核对近期经历，必要时安排带飞或本场恢复；不能直接作为机组必需成员",
+    requires: "exp.daysSinceFlight",
+    check: function (env) {
+      const p = env.p;
+      if (p.kind !== "CAP") return null;
+      const d = p.exp && p.exp.daysSinceFlight;
+      if (d === null || d === undefined) return null;
+      if (d < 180) return null;
+      return {
+        level: "amber", days: d,
+        evidence: "最近一次飞行 " + (p.exp.lastFlight || "—") + "，已 " + d + " 天未执行航线（审班规则 A17）"
+      };
+    }
+  });
+  rule({
+    id: "FLT_A1_MONTH", clause: "5.2.5.2", topic: "A1 每月 10 小时飞行经历",
+    kind: "exp", action: "补足本月飞行小时，否则视为不满足 90 天 3 起落",
+    requires: "exp.monthly10h",
+    check: function (env) {
+      const p = env.p;
+      if (p.stage !== "CP_A1") return null;
+      if (!p.exp || p.exp.monthly10h === null || p.exp.monthly10h === undefined) return null;
+      if (p.exp.monthly10h >= 10) return null;
+      return { level: "amber", evidence: "本月飞行 " + p.exp.monthly10h + " h（<10 h）" };
+    }
+  });
+
   const QUAL_RULES = [
-    ["PROF_CHECK", "3.4.13.2", "熟练检查（前 6 个月完成）", "熟练检查到期日"],
-    ["MED", "3.1.13.1", "I 级体检合格证", "体检合格证到期日"],
-    ["LDG_90D", "5.2.5.1", "90 个连续日历日 3 起落", "最近一次起落日期"],
-    ["RECURRENT", "6.14.1", "定期复训（12 个月）", "复训到期日"],
-    ["EMERG", "6.14.1", "应急生存训练（24 个月）", "应急生存训练到期日"],
-    ["PBN", "6.14.1", "PBN / RNP 训练（12 个月）", "PBN 训练到期日"]
+    ["PROF_CHECK", "3.4.13.2", "熟练检查（前 6 个月完成）", "PROF", "熟练检查到期日（资质梳理表）"],
+    ["MED", "3.1.13.1", "I 级体检合格证", "MED", "体检合格证有效期（资质梳理表）"],
+    ["LDG_90D", "5.2.5.1", "90 个连续日历日 3 起落", "LDG90", "近期经历是否满足（资质梳理表）"],
+    ["RECURRENT", "3.4.13.1", "定期复训（12 个月）", "REC", "复训（资质梳理表）"],
+    ["EMERG", "3.4.10", "应急生存训练（24 个月）", "EMERG", "应急训练（资质梳理表）"],
+    ["PBN", "3.4.12", "PBN / RNP 训练（12 个月）", "PBN", "PBN 训练到期日（资质梳理表）"],
+    ["DG_EXP", "5.1.3.9", "危险品训练（24 个月）", "DG", "危险品（资质梳理表）"],
+    ["SEC_EXP", "9.5.1", "安保培训（24 个月）", "SEC", "安保培训（资质梳理表）"],
+    ["SEASON_EXP", "公司换季要求", "换季学习（每半年）", "SEASON", "换季学习（资质梳理表）"],
+    ["CRM_EXP", "3.4.11", "CRM 训练（24 个月）", "CRM", "CRM 完成日期（资质梳理表）"],
+    ["CAP_YEAR", "5.4.3.1", "机长年度航线检查（12 个月）", "CAPYEAR", "机长年度（资质梳理表）"],
+    ["TRI_EXP", "3.4.6", "TRI 教员资格（36 个月）", "TRI", "TRI（仅教员填写）"],
+    ["PASS_EXP", "证件管理", "护照有效期", "PASS", "护照有效期（资质梳理表）"]
   ];
   QUAL_RULES.forEach(function (row) {
     rule({
-      id: row[0], clause: row[1], topic: row[2], kind: "qual", needs: row[3],
+      id: row[0], clause: row[1], topic: row[2], kind: "qual", needs: row[4], cred: row[3],
       action: "按手册周期安排复训/检查；到期未完成即失去相应运行资格",
       check: function (env) {
         const p = env.p;
-        const q = (p.quals || {})[row[0].toLowerCase()];
-        const ms = pd(q);
+        const c = credOf(p, row[3]);
+        if (!c || c.state === "missing" || !c.expires) return null;
+        if (row[3] === "LDG90") {
+          if (c.state === "valid") return null;
+          return { level: "red", evidence: "近期经历不满足 90 天 3 起落（表中标记“" + (c.evidence || "否") + "”）" };
+        }
+        const ms = pd(c.expires);
         if (!ms) return null;
         const d = days(ms, env.T);
         if (d > 90) return null;
-        return dueHit(ms, env.T, row[2]);
+        return dueHit(ms, env.T, c.label + "（" + (c.source || "资质梳理表") + "）");
       }
     });
   });
 
-  /* --- 八、风险与事务 --- */
+  /* --- 八、风险与事务（读 engine 挂到人身上的 risk） --- */
   const RISK_RULES = [
-    ["RECTIFY_OVERDUE", "6.14.1", "整改超期未关闭", "整改期限"],
-    ["FOCUS_EXIT", "6.14.1", "重点人员管控到期", "最早退出时间"],
-    ["CHECKPLAN", "5.4.3.2", "检查计划超期", "计划检查日期"]
+    ["RECTIFY_OVERDUE", "6.14.1", "整改超期未关闭", "rectifyDue", "rectifyOpen", "整改期限", "risk.rectifyDue"],
+    ["FOCUS_EXIT", "6.14.1", "重点人员管控到期", "focusExit", null, "最早退出时间", "risk.focusExit"],
+    ["CHECKPLAN", "5.4.3.2", "检查计划超期", "checkPlanDue", "checkPlanOpen", "计划检查日期", "risk.checkPlanDue"]
   ];
   RISK_RULES.forEach(function (row) {
     rule({
-      id: row[0], clause: row[1], topic: row[2], kind: "risk", needs: row[3],
+      id: row[0], clause: row[1], topic: row[2], kind: "risk", needs: row[5], requires: row[6], risk: row[3],
       action: "核实后关闭或重排；超期项要在分部任务里留痕",
       check: function (env) {
         const p = env.p;
-        const ms = pd((p.quals || {})[row[0].toLowerCase()]);
+        const r = p.risk || {};
+        if (row[4] && !r[row[4]]) return null;
+        const ms = pd(r[row[3]]);
         if (!ms) return null;
         const d = days(ms, env.T);
-        if (d >= 0) return null;
-        return { level: "red", due: fmt(ms), days: d, evidence: row[2] + " · 期限 " + fmt(ms) + "（逾期 " + (-d) + " 天）" };
+        const window = row[0] === "CHECKPLAN" ? 30 : 90;
+        if (d > window) return null;
+        return {
+          level: d < 0 ? "red" : d <= 30 ? "amber" : "yellow",
+          due: fmt(ms), days: d,
+          evidence: row[2] + " · 期限 " + fmt(ms) + "（" + (d < 0 ? "逾期 " + (-d) + " 天" : "剩 " + d + " 天") + "）"
+        };
       }
     });
   });
@@ -436,9 +501,52 @@
     };
   }
 
+  /* 规则覆盖度：解释“为什么这条没报”——命中 / 缺数据 / 无适用人员 / 已判定无触发。
+     这是把“40 条里 20 条沉默”从黑箱变成可核对清单的关键。 */
+  function hasPath(p, path) {
+    let o = p;
+    const parts = String(path || "").split(".");
+    for (let i = 0; i < parts.length; i++) {
+      if (o === null || o === undefined) return false;
+      o = o[parts[i]];
+    }
+    return o !== null && o !== undefined && o !== "";
+  }
+  function coverage(engine, alerts) {
+    const fired = {};
+    (alerts || []).forEach(function (a) { fired[a.ruleId] = (fired[a.ruleId] || 0) + 1; });
+    const people = (engine && engine.people) || [];
+    return R.map(function (r) {
+      const hits = fired[r.id] || 0;
+      let status = "clear", reason = "已判定，当前无触发";
+      if (hits) {
+        status = "fired"; reason = "命中 " + hits + " 条";
+      } else if (r.cred) {
+        const n = people.filter(function (p) {
+          const c = credOf(p, r.cred);
+          return c && c.state !== "missing";
+        }).length;
+        if (!n) { status = "blocked"; reason = "缺数据：" + (r.needs || r.cred); }
+        else { reason = "已判定，当前无到期（已有 " + n + " 人数据）"; }
+      } else if (r.requires) {
+        const n = people.filter(function (p) { return hasPath(p, r.requires); }).length;
+        if (!n) { status = "blocked"; reason = "缺数据：" + (r.needs || r.requires); }
+        else { reason = "已判定，当前无触发（" + n + " 人有该字段）"; }
+      } else if (r.stages) {
+        const n = people.filter(function (p) { return r.stages.indexOf(p.stage) >= 0; }).length;
+        if (!n) { status = "na"; reason = "当前无该阶段人员"; }
+        else { reason = "已判定，当前无触发（" + n + " 人）"; }
+      }
+      return {
+        id: r.id, clause: r.clause, topic: r.topic, kind: r.kind,
+        needs: r.needs || "", status: status, hits: hits, reason: reason
+      };
+    });
+  }
+
   const API = {
     RULES: R, RULES_BY_ID: RULES_BY_ID, RULE_COUNT: R.length,
-    evaluate: evaluate, catalog: catalog, summarize: summarize,
+    evaluate: evaluate, catalog: catalog, summarize: summarize, coverage: coverage,
     levelOf: levelOf, fmt: fmt, pd: pd,
     meta: { manual: "CSN-FLT-02 R08-28", effective: "2026-10-31" }
   };

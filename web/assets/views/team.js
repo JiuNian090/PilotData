@@ -5,20 +5,18 @@
   "use strict";
   const U = root.SZUI;
 
+  /* 检查 / 谈心 / 学习 / 事件复盘 已合并到“事件追踪”，这里只留队伍事务，
+     避免同一批记录在两个人页面各显示一遍。 */
   const TABS = [
-    ["重点人员管控", "关注级别 · 管控措施"],
-    ["检查计划", "检查组 · 形式 · 发现问题"],
-    ["谈心谈话记录", "对象 · 时间 · 内容"],
-    ["学习记录", "主题 · 时间 · 学时"],
+    ["重点人员管控", "关注级别 · 关注类别 · 来源标记 · 管控措施"],
     ["分部整改帮扶记录", "整改期限 · 是否关闭"],
-    ["事件复盘", "经过 · 原因 · 措施"],
     ["分部工作任务", "责任人 · 截止 · 状态"]
   ];
 
   // 表单/系统字段：对业务没有意义，直接不显示
   const HIDE = /^(提交时间|填写时间|答题时间.*|提交人|填写人|答题人|填写ID|填写人ID|序号|数据源|来源链接|创建时间|更新时间|最后更新|修改时间|记录ID|表单.*|ID)$/;
 
-  const S = { tab: "重点人员管控", q: "" };
+  const S = { tab: "重点人员管控", q: "", cat: "all" };
 
   function fmtCell(col, v) {
     const s = String(v === null || v === undefined ? "" : v).trim();
@@ -50,20 +48,69 @@
     return isNaN(t) ? 0 : t;
   }
 
+  /* 基地审班标记：来自导入的飞行任务表（★/③/55/Ⅲ）。
+     只做“来源区分”，不改变分部台账本身的关注类别。 */
+  function auditIndex() {
+    const idx = { id: new Map(), name: new Map() };
+    let A = null;
+    try { A = root.SZAuditData && root.SZAuditData.load && root.SZAuditData.load(); } catch (e) { A = null; }
+    if (!A || !A.flights) return idx;
+    function put(map, key, marks, cat) {
+      if (!key) return;
+      let e = map.get(key);
+      if (!e) { e = { marks: [], cats: [] }; map.set(key, e); }
+      marks.forEach(function (m) { if (e.marks.indexOf(m) < 0) e.marks.push(m); });
+      if (cat && e.cats.indexOf(cat) < 0) e.cats.push(cat);
+    }
+    A.flights.forEach(function (f) {
+      (f.crew || []).forEach(function (c) {
+        const marks = [];
+        if (c.star) marks.push("★");
+        if (c.is3) marks.push("③");
+        if (c.is55) marks.push("55");
+        if (c.cat3) marks.push("Ⅲ");
+        if (c.i4) marks.push("I4");
+        const cat = c.zk && c.zk.cat ? c.zk.cat : "";
+        if (!marks.length && !cat) return;
+        put(idx.id, c.id, marks, cat);
+        put(idx.name, c.name, marks, cat);
+      });
+    });
+    return idx;
+  }
+
   function render(main, ctx) {
     const D = ctx.D;
     const raw = D.raw || {};
+    const AUD = auditIndex();
     const have = TABS.filter(function (t) { return raw[t[0]] && raw[t[0]].rows.length; });
 
     if (!have.length) {
       const c = U.el("div", "card");
       const b = U.el("div", "body");
-      b.innerHTML = '<div class="empty">队伍与事务的数据随整份工作簿一起导入。<br>当前数据里没有这些记录，请在「数据与规则 → 整份工作簿导入」重新导入一次。<br>健康与体检已单独放到「人员管理 → 健康与体检」。</div>';
+      b.innerHTML = '<div class="empty">队伍与事务的数据随整份工作簿一起导入。<br>当前数据里没有这些记录，请在「数据与规则 → 整份工作簿导入」重新导入一次。<br>健康与体检已单独放到「人员与资质 → 健康与体检」。</div>';
       c.appendChild(b);
       main.appendChild(c);
       return;
     }
+    const tip = U.el("div", "note");
+    tip.style.cssText = "margin:0 0 12px;padding:9px 12px;background:var(--navy-50);border:1px solid var(--navy-100);border-radius:9px;color:var(--ink2)";
+    tip.innerHTML = "检查计划、谈心谈话、学习记录、事件复盘已合并到 <a href=\"#/events\">事件追踪</a>：按人汇总、同一天同一件事只出现一次，不再在这里重复一份。" +
+      '<span class="mini gray"> 本页只保留重点人员、整改帮扶、工作任务三类队伍事务。</span>';
+    main.appendChild(tip);
     if (!raw[S.tab]) S.tab = have[0][0];
+
+    function catVal(row, catCol) {
+      if (!catCol) return "未分类";
+      return String(row[catCol.i] === null || row[catCol.i] === undefined ? "" : row[catCol.i]).trim() || "未分类";
+    }
+    function auditFor(row, cols) {
+      const idCol = cols.filter(function (c) { return c.n === "员工号"; })[0];
+      const nameCol = cols.filter(function (c) { return c.n === "姓名"; })[0];
+      const id = idCol ? String(row[idCol.i] || "").trim() : "";
+      const name = nameCol ? String(row[nameCol.i] || "").trim() : "";
+      return (id && AUD.id.get(id)) || (name && AUD.name.get(name)) || null;
+    }
 
     const kpis = U.el("div", "grid kpis");
     have.forEach(function (t) {
@@ -71,7 +118,7 @@
       kpis.appendChild(U.kpi({
         label: t0, value: n, sub: t[1],
         level: S.tab === t0 ? "" : "",
-        onClick: function () { S.tab = t0; S.q = ""; redraw(); }
+        onClick: function () { S.tab = t0; S.q = ""; S.cat = "all"; redraw(); }
       }));
     });
     main.appendChild(kpis);
@@ -87,6 +134,7 @@
       // 列：过滤表单元数据
       const cols = data.cols.map(function (c, i) { return { n: String(c || "").trim(), i: i }; })
         .filter(function (c) { return c.n && !HIDE.test(c.n); });
+      const catCol = cols.filter(function (c) { return c.n.indexOf("关注类别") >= 0; })[0];
 
       const bar = U.el("div", "filters");
       const q = U.el("input");
@@ -100,6 +148,11 @@
       bar.appendChild(cnt);
       wrap.appendChild(bar);
 
+      if (S.tab === "重点人员管控") {
+        const fs = focusSummary();
+        if (fs) wrap.appendChild(fs);
+      }
+
       const card = U.el("div", "card");
       const box = U.el("div", "tblwrap");
       const tbl = U.el("table", "tbl sticky team");
@@ -111,7 +164,7 @@
       wrap.appendChild(card);
       paint();
 
-      function cell(col, v) {
+      function cell(col, v, row) {
         const s = fmtCell(col, v);
         if (col.indexOf("关注级别") >= 0) return '<td><span class="chip ' + levelCls(s) + '">' + U.esc(s || "未定级") + "</span></td>";
         if (!s) return "<td>—</td>";
@@ -119,13 +172,64 @@
           const done = /是|已|true|关闭/.test(s);
           return '<td><span class="chip ' + (done ? "green" : "red") + '">' + U.esc(s) + "</span></td>";
         }
-        if (col.indexOf("关注类别") >= 0) return '<td><span class="chip navy">' + U.esc(s) + "</span></td>";
+        if (col.indexOf("关注类别") >= 0) {
+          const cat = s || "未分类";
+          const a = auditFor(row, cols);
+          let h = '<td><span class="chip navy">' + U.esc(cat) + "</span>" +
+            '<span class="chip line" title="来源：重点人员管控表（分部维护）">分部内</span>';
+          if (a) {
+            const mk = a.marks.length ? " " + U.esc(a.marks.join(" ")) : "";
+            h += '<span class="chip amber" title="来源：基地审班飞行任务表' + (a.marks.length ? " · " + U.esc(a.marks.join(" ")) : "") + '">基地审班' + mk + "</span>";
+            if (a.cats.length && a.cats.indexOf(cat) < 0) {
+              h += '<span class="chip red" title="基地审班关注类别与分部台账不同">审班：' + U.esc(a.cats.join("/")) + "</span>";
+            }
+          }
+          return h + "</td>";
+        }
         if (col === "状态") return '<td><span class="chip gray">' + U.esc(s) + "</span></td>";
         return "<td>" + U.esc(s) + "</td>";
       }
 
+      function focusSummary() {
+        if (!catCol) return null;
+        const counts = {};
+        let auditN = 0, diffN = 0;
+        data.rows.forEach(function (r) {
+          const c = catVal(r, catCol);
+          counts[c] = (counts[c] || 0) + 1;
+          const a = auditFor(r, cols);
+          if (a) {
+            auditN++;
+            if (a.cats.length && a.cats.indexOf(c) < 0) diffN++;
+          }
+        });
+        const list = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; });
+        let html = '<div class="focus-cats"><b>重点关注类别</b>' +
+          '<button class="chip ' + (S.cat === "all" ? "navy on" : "line") + '" data-cat="all">全部 <b>' + data.rows.length + "</b></button>";
+        list.forEach(function (c) {
+          html += '<button class="chip ' + (S.cat === c ? "navy on" : "line") + '" data-cat="' + U.esc(c) + '">' +
+            U.esc(c) + " <b>" + counts[c] + "</b></button>";
+        });
+        html += '<span class="sep"></span><b>标记来源</b>' +
+          '<span class="chip line" title="来源：重点人员管控表（分部维护）">分部内标记 ' + data.rows.length + "</span>";
+        if (auditN) {
+          html += '<span class="chip amber" title="来源：导入的基地审班飞行任务表（★/③/55/Ⅲ）">基地审班标记 ' + auditN + "</span>";
+        } else {
+          html += '<span class="chip gray" title="尚未导入基地审班飞行任务表">基地审班标记 0 · 未导入</span>';
+        }
+        if (diffN) html += '<span class="chip red" title="基地审班关注类别与分部台账不同">类别不一致 ' + diffN + "</span>";
+        html += '<span class="mini gray">分部内=重点人员管控表；基地审班=飞行任务表</span></div>';
+        const box = U.el("div");
+        box.innerHTML = html;
+        box.querySelectorAll("[data-cat]").forEach(function (b) {
+          b.onclick = function () { S.cat = b.getAttribute("data-cat"); redraw(); };
+        });
+        return box;
+      }
+
       function paint() {
         let rows = data.rows.filter(function (r) {
+          if (S.cat !== "all" && catVal(r, catCol) !== S.cat) return false;
           if (!S.q) return true;
           return r.join(" ").toLowerCase().indexOf(S.q.toLowerCase()) >= 0;
         });
@@ -147,7 +251,7 @@
         rows.forEach(function (r) {
           const tr = U.el("tr");
           tr.innerHTML = cols.map(function (c, i) {
-            const html = cell(c.n, r[c.i]);
+            const html = cell(c.n, r[c.i], r);
             return i === 0 ? html.replace("<td>", "<td><b>").replace("</td>", "</b></td>") : html;
           }).join("");
           tb.appendChild(tr);

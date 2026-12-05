@@ -37,6 +37,7 @@
 
   function render(main, ctx) {
     const D = ctx.D;
+    const HUB = !!(ctx.params && ctx.params.tab);
     const alerts = ctx.alerts || [];
     const byPid = {};
     alerts.forEach(function (a) { (byPid[a.pid] = byPid[a.pid] || []).push(a); });
@@ -216,6 +217,7 @@
       cnt.textContent = "命中 " + rows.length + " / " + D.people.length + " 人";
       reset.style.display = hasFilter() ? "" : "none";
       U.syncHash(U.hashFor("people", {
+        tab: HUB ? "roster" : "",
         q: S.q,
         stage: S.stage,
         unit: S.unit,

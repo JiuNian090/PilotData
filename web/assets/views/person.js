@@ -131,6 +131,81 @@
       '<div class="note" style="margin-top:12px">空格 / 未录入 = 数据源缺字段，需要在台账补录，否则相关规则无法判定。</div>';
   }
 
+  /* 资质长表：一条资质一行，带证据日期、剩余天数与来源列。 */
+  function cred(p) {
+    const list = (p.cred || []).filter(function (c) { return c.state !== "missing"; });
+    const miss = (p.cred || []).filter(function (c) { return c.state === "missing"; });
+    if (!list.length && !miss.length) {
+      return '<div class="dempty">当前快照还没有资质长表。重新从 WPS 拉取全表后，这里会按“人 × 资质”列出到期日。</div>';
+    }
+    const rows = list.map(function (c) {
+      const cls = c.state === "expired" ? "red" : c.state === "red" ? "red" : c.state === "amber" ? "amber" : c.state === "yellow" ? "yellow" : "green";
+      const day = c.days === null || c.days === undefined ? "—" : c.days < 0 ? "逾期 " + Math.abs(c.days) + " 天" : "剩 " + c.days + " 天";
+      return '<tr><td><b>' + esc(c.label) + "</b>" + (c.clause ? '<span class="mini gray">' + esc(c.clause) + "</span>" : "") + "</td>" +
+        "<td>" + esc(c.expires || "—") + "</td>" +
+        '<td><span class="tag ' + cls + '">' + day + "</span></td>" +
+        "<td>" + esc(c.source || "—") + (c.evidence ? '<span class="mini gray">' + esc(c.evidence) + "</span>" : "") + "</td></tr>";
+    }).join("");
+    return (rows ? '<table class="dtable"><thead><tr><th>资质</th><th>到期 / 证据日</th><th>剩余</th><th>来源</th></tr></thead><tbody>' + rows + "</tbody></table>" : '<div class="dempty">没有带日期的资质记录。</div>') +
+      (miss.length ? '<div class="note" style="margin-top:12px"><b>缺数据（' + miss.length + " 类）：</b>" +
+        miss.map(function (c) { return esc(c.label); }).join("、") + "。这些项没有证据列，规则会沉默，不能当作“已满足”。</div>" : "");
+  }
+
+  /* 事件时间轴：检查 / 谈心 / 学习 / 事件复盘 / 考核 / FNPT / 重点 / 拜师。 */
+  function events(p) {
+    const list = p.events || [];
+    if (!list.length) {
+      return '<div class="dempty">当前快照没有可归属到本人的事件。检查计划、学习记录等表需要先用“姓名+工号 / 多姓名串”解析，重拉全表后这里会出现时间轴。</div>';
+    }
+    return '<div class="alist">' + list.map(function (e) {
+      return '<div class="ali"><span class="dot" style="background:var(--navy-500)"></span><div class="am">' +
+        '<div class="at"><span class="tag navy">' + esc(e.label) + "</span> " + esc(e.title || "") + "</div>" +
+        '<div class="ae">' + esc(e.detail || "") + "</div>" +
+        '<div class="mini gray">' + esc(e.date || "无日期") + " · 来源 " + esc(e.source || "") + "</div></div></div>";
+    }).join("") + "</div>" +
+      '<div class="note"><a href="#/events?person=' + encodeURIComponent(p.id) + '">在“事件追踪”里看完整时间轴 →</a>' +
+      '<span class="mini gray"> 同一件事只出现一次；涉及多人的检查会合并。</span></div>';
+  }
+
+  /* 规划：阶段 → 下一站 → 卡点 → 下一动作 → 时间轴；旧快照没有 p.plan 时现算。 */
+  function planTab(p) {
+    const x = p.plan || (root.SZLifecycle ? root.SZLifecycle.plan(p) : null);
+    if (!x) return '<div class="dempty">规划模型未加载：需要先加载 lifecycle.js 并由 engine 生成 p.plan。</div>';
+    const SM = { risk: ["风险", "red"], blocked: ["硬卡点", "amber"], data: ["缺数据", "gray"], ready: ["可报检", "green"], running: ["积累中", "navy"], terminal: ["已到顶", "navy"], unknown: ["待定", "gray"] };
+    const sm = SM[x.status] || SM.unknown;
+    const bl = (x.blockers || []).length
+      ? (x.blockers || []).map(function (b) {
+        return '<div class="ali"><span class="dot" style="background:' + (b.level === "red" ? "var(--red)" : b.level === "amber" ? "var(--amber)" : "var(--gray)") + '"></span><div class="am">' +
+          '<div class="at"><span class="tag ' + (b.level === "red" ? "red" : b.level === "amber" ? "amber" : "gray") + '">' + esc(b.kind) + "</span> " + esc(b.label) + "</div>" +
+          '<div class="ae">' + esc(b.detail || "") + (b.days !== null && b.days !== undefined ? " · " + (b.days < 0 ? "逾期 " + (-b.days) + " 天" : "剩 " + b.days + " 天") : "") + "</div></div></div>";
+      }).join("")
+      : '<div class="dempty">当前没有硬卡点；如果同时缺数据，先补齐证据再判断。</div>';
+    const acts = (x.actions || []).length
+      ? '<table class="tbl"><thead><tr><th>优先级</th><th>动作</th><th>说明</th><th>期限</th></tr></thead><tbody>' +
+        (x.actions || []).map(function (a) {
+          return "<tr><td>" + a.priority + "</td><td><b>" + esc(a.label) + "</b></td><td>" + esc(a.detail || "") + "</td><td>" + esc(a.due || "—") + "</td></tr>";
+        }).join("") + "</tbody></table>"
+      : '<div class="dempty">没有需要立即执行的动作。</div>';
+    const tl = (x.timeline || []).length
+      ? '<div class="alist">' + (x.timeline || []).slice(0, 20).map(function (t) {
+        return '<div class="ali"><span class="dot" style="background:var(--navy-500)"></span><div class="am">' +
+          '<div class="at"><span class="tag navy">' + esc(t.label) + "</span> " + esc(t.title || "") + "</div>" +
+          '<div class="mini gray">' + esc(t.date || "无日期") + (t.source ? " · " + esc(t.source) : "") + "</div></div></div>";
+      }).join("") + "</div>"
+      : '<div class="dempty">没有可排的时间点。</div>';
+
+    return '<h5 class="dsub">当前位置</h5><div class="dform">' +
+      frow("当前阶段", dash(x.stageLabel)) +
+      frow("下一站", esc(x.nextLabel || "—")) +
+      frow("就绪度", x.score === null || x.score === undefined ? "—" : "<b>" + x.score + "%</b> <span class=\"mini gray\">" + x.met + "/" + (x.known || 0) + " 项可判定</span>") +
+      frow("状态", '<span class="tag ' + sm[1] + '">' + sm[0] + "</span>") +
+      frow("预计达标", esc(x.eta || "—")) +
+      "</div>" +
+      '<h5 class="dsub">卡点（' + (x.blockers || []).length + "）</h5>" + bl +
+      '<h5 class="dsub">下一动作</h5>' + acts +
+      '<h5 class="dsub">时间轴</h5>' + tl;
+  }
+
   function rules(p) {
     return root.SZChannel && root.SZChannel.rulesOf
       ? root.SZChannel.rulesOf(p)
@@ -147,13 +222,16 @@
     const bad = (p.items || []).filter(function (i) { return i.met !== true; }).length;
     const tabs = [
       { k: "overview", t: "概览" },
+      { k: "plan", t: "规划" },
       { k: "items", t: "硬性项", n: bad },
       { k: "alerts", t: "预警", n: al.length },
       { k: "quals", t: "运行资质" },
+      { k: "cred", t: "到期资质", n: (p.credUrgent || 0) },
+      { k: "events", t: "事件", n: (p.events || []).length },
       { k: "rules", t: "晋升规则" }
     ];
     tab = tabs.some(function (x) { return x.k === tab; }) ? tab : "overview";
-    const content = { overview: overview, items: items, alerts: alerts, quals: quals, rules: rules }[tab](p);
+    const content = { overview: overview, plan: planTab, items: items, alerts: alerts, quals: quals, cred: cred, events: events, rules: rules }[tab](p);
 
     const tabBar = tabs.map(function (x) {
       return '<button class="dtab' + (x.k === tab ? " on" : "") + '" data-tab="' + x.k + '">' + x.t +
@@ -163,9 +241,10 @@
     const pipe = p.pipe || {};
     const rail = '<aside class="drail">' +
       '<div class="dcard"><h5 class="dsub">状态</h5><div class="dform one">' +
-      frow("阶段", dash(p.stageLabel)) +
+      frow("阶段", '<a class="plink" href="#/lifecycle?q=' + encodeURIComponent(p.name) + '">' + esc(p.stageLabel) + " · 看下一站 →</a>") +
       frow("硬性项", bad ? '<span class="tag red">' + bad + " 项未满足</span>" : '<span class="tag green">全部满足</span>') +
-      frow("预警", al.length ? '<span class="tag red">' + al.length + " 条</span>" : '<span class="tag gray">无</span>') +
+      frow("预警", al.length ? '<a class="plink" href="#/alerts?pid=' + encodeURIComponent(p.id) + '">' + al.length + " 条 →</a>" : '<span class="tag gray">无</span>') +
+      frow("到期资质", p.credUrgent ? '<a class="plink" href="#/creds?person=' + encodeURIComponent(p.id) + '">' + p.credUrgent + " 项已逾期/30 天内 →</a>" : '<span class="tag green">无临期</span>') +
       (pipe.ctlLeft !== null && pipe.ctlLeft !== undefined ? frow("分控线剩余", pipe.ctlLeft < 0 ? '<span class="tag red">超期 ' + Math.abs(pipe.ctlLeft) + " 天</span>" : pipe.ctlLeft + " 天") : "") +
       "</div></div>" +
       '<div class="dcard"><h5 class="dsub">数据</h5><div class="dform one">' +

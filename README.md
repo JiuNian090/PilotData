@@ -2,7 +2,7 @@
 
 一个**纯静态、无构建**的网页工具：把金山多维表格导出的整份 Excel 拖进浏览器，就地算出每个人的**技术阶段、训练缺口、资质到期与预警**，并给出规章依据。默认数据不上传、不联网、只存在本机浏览器里；也支持**可选的云端数据源**——WPS AirScript 把整份快照推到自己的 Cloudflare KV，网页自动读取（见 `docs/云数据源-AirScript.md`）。
 
-> 现在处于 P6：导入（P2）、规则层（P3）、外壳与驾驶舱/预警中心（P4）、四屏（P5）已完成；**打印/另存 PDF、筛选写进 URL、手机卡片流**已上线。名册、矩阵、预警中心的筛选可以直接收藏或转发链接。投屏（`?tv=1`）按用户要求取消，代码已移除。
+> 现在处于 P14：导入（P2）、规则层（P3）、外壳与驾驶舱/预警中心（P4）、四屏（P5）、打印/URL 筛选/手机卡片（P6）、资质长表与事件（P7）、全生命周期规划（P8）、大纲导航与跨页联动（P9）、跨表资质回退与全生命周期要求（P10）、页面合并与总览重构（P11）已完成；**导航拆回 18 个独立入口、标准化数据层、规则覆盖审计、预警按类别汇总（P12/P13）、重点人员来源标记（P14）**已上线。侧栏 5 组，按“今日工作 → 人员 → 成长路径 → 事件与队伍 → 规则与数据”组织；页面按人、按生命周期、按事件查同一份标准化库，不再各扫一张工作表。
 
 ---
 
@@ -41,24 +41,34 @@ powershell -ExecutionPolicy Bypass -File .\tools\更新台账.ps1
 
 ```
 web/              发布物（可直接静态托管）
-  index.html      外壳：脚本顺序（xlsx→schema→ingest→engine→rules→boot→ui→views→app2）
+  index.html      外壳：脚本顺序（xlsx→schema→ingest→identity→lifecycle→cycle→db→engine→rules→boot→ui→views→app2）
   assets/
-    app2.js       应用外壳：导航、路由、数据与规则页（数据源面板/规则说明）、打印页眉、无数据时的加载与本地导入遮罩
+    app2.js       应用外壳：5 组 18 个独立入口、路由与旧 hub 地址跳转、面包屑、数据与规则页、打印页眉
     raw.js        原始记录表抽取（队伍与事务用的 8 张表，随 DATA 一起存）
+    identity.js   身份解析：姓名/工号/姓名+工号/多姓名串/自由文本（Node 与浏览器共用）
+    lifecycle.js  全生命周期模型：14 阶段、下一站、就绪度、卡点、动作、时间轴（纯函数）
+    cycle.js      全生命周期要求知识库：14 阶段、54 项资质/经历/起落/课程/年龄要求、法规条款
+    db.js         标准化数据层：人员/资质/事件/飞行经历/风险/规划摊平成实体，页面按问题查询
     views/
-      cockpit.js  驾驶舱：四级 KPI、阶段态势、班组对比、今日必办、数据缺口
+      directory.js 功能目录：按任务找、5 组大纲、每页什么时候用
+      events.js   事件追踪：8 类事件按人合并去重，同一件事只出现一次
+      cockpit.js  驾驶舱：四级 KPI、阶段态势、人员结构、资质与经历缺口、今日必办
+      lifecycle.js 生命周期行动清单：风险→卡点→缺数据→可报检，点行进人员规划
+      cycle.js    全生命周期要求：14 阶段流程图、54 项要求、法规依据与当前覆盖
       alerts.js   预警中心：四级看板、筛选（进 URL）、抽屉、CSV 导出
       roster.js   人员名册：筛选、全量表格、个人档案抽屉、CSV 导出
       health.js   健康与体检：BMI/血压/锻炼/抽烟标签、BMI 分布、历史抽屉
       channel.js  晋升通道：副驾驶/机长/教员三页，阶段漏斗 + 看板 + 卡点
       promotion.js 拟升级监控 / 左座监控：两道过渡关口的独立页
-      matrix.js   资质矩阵：九类运行资质 × 人、英语到期着色、覆盖度
-      team.js     队伍与事务：八类记录分页表、页内搜索、日期归一
+      matrix.js   资质矩阵：九类运行资质 × 人、英语到期着色、覆盖度、资质台账入口
+      credential.js 资质到期台账：人 × 资质、30/60/90 天、证据列、覆盖度
+      quality.js  数据质量：规则覆盖、要求审计（要求→规则/手工/缺规则）、事件可归属率、资质覆盖率
+      team.js     队伍与事务：重点人员/整改/工作任务 3 类；重点人员显示关注类别与分部/基地来源标记
     ui.js         共享小件：元素工厂、级别语义、抽屉、标签
     v2.css        设计系统 v2：机身深蓝 + 状态语义色（状态色只表示状态）
     print.css     打印/另存 PDF 版式：A4 横向、页眉与签字栏、表头重复
-    engine.js     ★ 事实计算：阶段、剩余天数、缺口（Node 与浏览器共用）
-    rules.js      ★ 规则判定：40 条可执行规则 + 条款/证据/动作（P3）
+    engine.js     ★ 事实计算：阶段、剩余天数、缺口、资质长表、风险/事件旁挂（Node 与浏览器共用）
+    rules.js      ★ 规则判定：50 条可执行规则 + 条款/证据/动作 + 覆盖度（P3/P7/P12）
     rules-catalog.js  规则说明页目录（267 条，生成物）
     clauses-lite.js   规则引用的条款原文（生成物，抽屉里展示）
     ingest.js     48 表导入、清洗、校验
@@ -73,6 +83,18 @@ tools/            本机脚本（不进网页，全部可提交）
   kb.py           条款查询：python tools\kb.py 3.4.4.8
   kb/             手册 → 知识库抽取管线 + 规则库生成 + 条款/同步回查
   test_ingest.mjs / test_rules.mjs   导入与规则回归（末行 PASS 才算过；没有私有工作簿时 test_ingest 打印 SKIP）
+  test_p7.mjs                         P7 回归：身份解析、资质长表、事件归属、规则覆盖度
+  test_lifecycle.mjs                  P8 回归：阶段映射、规划状态优先级、动作排序、engine 接入
+  test_cycle.mjs                      P10 回归：跨表资质回退、飞行经历、54 项要求完整性
+  test_p12.mjs                        P12 回归：标准化数据层实体/查询/统计
+  test_rule_coverage.mjs              P12 规则覆盖审计：54 项要求 → 规则/手工，禁止缺规则
+  ego-p8.mjs                         浏览器验收：生命周期页 / 人员规划 tab（需 Full Access）
+  ego-p9.mjs                         浏览器验收：大纲导航 / 功能目录 / 事件去重 / 跨页 URL 联动（需 Full Access）
+  ego-p10.mjs                        浏览器验收：全生命周期要求页 / 阶段筛选 / 54 项要求
+  ego-p11.mjs                        浏览器验收：P11 页面合并（历史，P12 已拆回独立入口）
+  ego-p12.mjs                        浏览器验收：18 个独立入口 / 旧 hub 跳转 / DB 层 / 要求审计
+  ego-p13.mjs                        浏览器验收：预警类别汇总与筛选 / 成长路径五页 / 全部功能单行
+  ego-p14.mjs                        浏览器验收：重点人员关注类别汇总 / 分部内与基地审班来源标签 / 类别筛选
   test_boot_cloud.mjs   云端刷新 / 5 分钟自动同步 / 本地模式不轮询（vm 造环境，不启浏览器）
   test_ledger_api.mjs  云端台账接口自测（内存 KV，不联网）
   gate_test.mjs  密码门与数据接口路由自测
@@ -120,13 +142,15 @@ python tools\kb\build_kb4.py
     python tools\kb\gen_catalog_js.py
 ```
 
-> Windows 提示：不要用管道接 `node`/`git` 的输出（本机沙箱会报 named pipe 拒绝）；中文乱码时先 `$env:PYTHONIOENCODING='utf-8'`。
+> Windows 提示：不要用管道接
+ode`/`git` 的输出（本机沙箱会报 named pipe 拒绝）；中文乱码时先 `$env:PYTHONIOENCODING='utf-8'`。
 
 ---
 
 ## 设计约束（不要破）
 
-1. **无后端、无框架、无构建**：双击可用、断网可看。改代码不需要 `npm`。
+1. **无后端、无框架、无构建**：双击可用、断网可看。改代码不需要
+pm`。
 2. **默认数据不出本机**：解析与计算都在浏览器；仓库里 `data/**` 整目录忽略，`*.xlsx/*.csv/*.pdf` 全局忽略，另有 pre-commit 与 CI 双闸。启用云端数据源时，快照只进使用者自己的 Cloudflare KV（需显式配置 `LEDGER` + `INGEST_TOKEN`），不经过任何第三方服务。
 3. **规则只有一份**：事实与阈值写在 `web/assets/engine.js`（算）与 `web/assets/rules.js`（判），页面里出现 `120`/`210`/`45` 这类数字就是 bug。
 4. **每条预警可解释**：必须带条款号、算式、建议动作（见 `docs/架构-v2-确认.md` §7）。
@@ -159,7 +183,8 @@ npx wrangler deploy
 
 行为：未登录时所有路径（包括 `/assets/clauses-lite.js`）返回 401 登录页（深蓝夜空 + 航迹云动画，纯 CSS/SVG，无外部图片），连条款原文都取不到；登录页提供两种进入方式——**密码进入**（只认云端快照，7 天 `HttpOnly; Secure; SameSite=Lax` cookie，时间戳 + HMAC，不含明文密码，自动续期）与**选择 Excel 进入**（免密码，本地模式，读不到云端接口）；改密码后旧 cookie 全部失效；访问 `/?logout=1` 可主动退出；被 401 过之后 Service Worker 会清缓存，避免断网时翻出旧外壳。本地 Excel 模式能看静态页面与规则，但拿不到人员数据。
 
-`sync_check.js` 会检查 `run_worker_first: true`、`ASSETS` 绑定、以及代码里有没有写死密码；`node tools\gate_test.mjs` 覆盖密码门、两种进入方式与 `/api` 路由。细节见 `docs/部署-密码门.md`。
+`sync_check.js` 会检查 `run_worker_first: true`、`ASSETS` 绑定、以及代码里有没有写死密码；
+ode tools\gate_test.mjs` 覆盖密码门、两种进入方式与 `/api` 路由。细节见 `docs/部署-密码门.md`。
 
 > 说明：这是门锁不是堡垒（密码共享即谁都能进）。要按内部资料级别保护，用 Cloudflare Access 或内网托管；`worker/gate.js` 与 Access 可以并存，也可以只要 Access。
 
@@ -182,17 +207,19 @@ npx wrangler deploy
 | 在哪 | 是什么 | 会不会上线 |
 |---|---|---|
 | `docs/kb/*.json`、`*.md` | 知识库的**结构化源文件**（740 条款、267 条规则、条款索引） | 不会。只发布 `web/`，`docs/` 不参与 |`
-| `web/assets/rules.js` | 40 条可执行规则的**代码**（手写） | 会 |
+| `web/assets/rules.js` | 50 条可执行规则的**代码**（手写） | 会 |
 | `web/assets/rules-catalog.js` | 267 条规则表的**发布副本**（`tools/kb/gen_catalog_js.py` 生成） | 会 |
 | `web/assets/clauses-lite.js` | 规则会用到的条款原文子集（当前 138 条，`tools/kb/gen_clauses_lite.js` 生成） | 会 |
 | `docs/.../手册 R08-28 正文.pdf` | 手册原件 | **从不入库**（`.gitignore` 里的 `*.pdf`） |
 | `docs/kb/manual*.txt` | 手册正文的纯文本副本 | **不入库**（`.gitignore` 已忽略），本地生成 |
 
-所以：浏览器**不读** `docs/kb`，条款原文与规则表都在上面三个 js 里；`docs/kb` 的结构化产物（`clauses.json`、`rules*.json/md`）应提交，手册正文副本与 PDF 不提交；改了源文件后必须重新生成发布副本，否则线上还是旧条款——这正是 `node tools\kb\sync_check.js` 要拦的事（比对条数、条款覆盖、`docs/` 引用、体积预算）。
+所以：浏览器**不读** `docs/kb`，条款原文与规则表都在上面三个 js 里；`docs/kb` 的结构化产物（`clauses.json`、`rules*.json/md`）应提交，手册正文副本与 PDF 不提交；改了源文件后必须重新生成发布副本，否则线上还是旧条款——这正是
+ode tools\kb\sync_check.js` 要拦的事（比对条数、条款覆盖、`docs/` 引用、体积预算）。
 
 手册换版时，PDF 只存在于本地：把新 PDF 放到 `docs/`，按"四条命令"第 3 步重跑，再重生成两个 js，最后跑一遍 `sync_check.js` 与三套回归。
 
-发布前确认：仓库里没有 `data/`，`sw.js` 的缓存版本号已随资源更新，`sync_check.js` 末行 PASS，`node tools\test_ledger_api.mjs` 末行“全部通过”；要开密码门就先 `wrangler secret put SITE_PASSWORD` 再部署。
+发布前确认：仓库里没有 `data/`，`sw.js` 的缓存版本号已随资源更新，`sync_check.js` 末行 PASS，
+ode tools\test_ledger_api.mjs` 末行“全部通过”；要开密码门就先 `wrangler secret put SITE_PASSWORD` 再部署。
 
 > 公开站提示：`web/` 里的 267 条规则与 138 条条款原文会随站点公开（人员数据始终不进站点）。要么开上面那个密码门，要么用 Cloudflare Access，要么内网托管。
 
@@ -208,15 +235,17 @@ npx wrangler deploy
 | `docs/P3-规则层-实现说明.md` | 规则对象、40 条规则分布、实测计数、沉默原因、回归命令 |
 | `docs/P4-骨架与驾驶舱-实现说明.md` | 六屏外壳、驾驶舱/预警中心、数据流、视觉规范、实测与已知问题 |
 | `docs/P5-四屏-实现说明.md` | 人员名册/晋升通道/资质矩阵/队伍与事务：数据流、每屏实现、实测、限制 |
+| `docs/P7-资质与事件-实现说明.md` | 资质长表、身份解析、9 条死规则修复、规则覆盖度、验收与下一步 |
+| `docs/P8-生命周期-实现说明.md` | 14 阶段模型、状态判定、动作优先级、生命周期页、规划 tab、验收与限制 |
+| `docs/P9-导航与联动-实现说明.md` | 5 组大纲导航、功能目录、事件去重、跨页 URL 联动、验收与限制 |
+| `docs/P10-全生命周期要求-实现说明.md` | 跨表资质回退、飞行经历、54 项要求、条款核对、验收与限制 |
+| `docs/P11-导航合并与总览-实现说明.md` | 7 项任务入口、二级分栏、旧地址重定向、总览缺口卡（P12 已拆回独立入口，保留作历史） |
+| `docs/P12-标准化数据层与导航-实现说明.md` | 18 个独立入口、标准化库实体/查询、50 条规则、54 项要求审计、验收与限制 |
+| `docs/P13-预警分类与导航修复-实现说明.md` | 预警按 5 类汇总、成长路径白屏修复、全部功能单行、验收 |
+| `docs/P14-重点人员来源标记-实现说明.md` | 关注类别汇总、分部内/基地审班标签、审班数据匹配、验收 |
 | `docs/数据源管理与退出登录.md` | 配置页切换/清除数据源、退出登录（保留或清空）、无数据遮罩 |
 | `docs/部署-密码门.md` | 环境变量 `SITE_PASSWORD` 密码门：原理、配置、行为、自测、局限 |
 | `docs/云数据源-AirScript.md` | WPS AirScript → Cloudflare KV → 网页：KV/令牌配置、WPS 操作、行为、回滚、安全 |
 | `docs/kb/README.md` | 手册知识库：抽取原理、文件说明、查询方式、重生成步骤 |
 | `docs/kb/rules-train.md` / `rules-qual.md` | 267 条规则表（训练章 166 / 资格章 101）与存疑清单 |
 | `docs/kb/rules-v2.json` | 规则库机器可读版（规则代码与说明页的数据源） |
-
-
-
-
-
-

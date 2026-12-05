@@ -33,6 +33,7 @@
 
   function render(main, ctx) {
     const D = ctx.D;
+    const HUB = !!(ctx.params && ctx.params.tab);
     const alerts = ctx.alerts || [];
     const byPid = {};
     alerts.forEach(function (a) { (byPid[a.pid] = byPid[a.pid] || []).push(a); });
@@ -55,6 +56,20 @@
     S.lack = U.on(su0.lack);
     S.sort = SORTABLE.indexOf(su0.sort) >= 0 ? su0.sort : DEFAULTS.sort;
     S.dir = su0.dir === "asc" ? 1 : su0.dir === "desc" ? -1 : (su0.sort ? 1 : DEFAULTS.dir);
+
+    /* 资质到期入口：矩阵回答“有没有”，台账回答“还有多少天”。 */
+    const ur = [], missP = [];
+    D.people.forEach(function (p) {
+      (p.cred || []).forEach(function (c) {
+        if (c.state !== "missing" && c.days !== null && c.days <= 90) ur.push(c);
+      });
+      if ((p.credMissing || []).length) missP.push(p);
+    });
+    const credBar = U.el("div", "filters");
+    credBar.innerHTML = '<a class="btn pri" href="#/creds">资质到期台账' + (ur.length ? " · " + ur.length + " 项临期/逾期" : "") + "</a>" +
+      '<span class="hint">资质矩阵只看“有没有”；到期日、证据列、缺失项在台账里。' +
+      (missP.length ? "当前 <b>" + missP.length + "</b> 人至少缺 1 类到期证据。" : "") + "</span>";
+    main.appendChild(credBar);
 
     /* 覆盖度（紧凑条） */
     const cov = U.el("div", "covstrip");
@@ -164,7 +179,8 @@
       });
       cnt.textContent = "命中 " + rows.length + " / " + D.people.length + " 人";
       reset.style.display = hasFilter() ? "" : "none";
-      U.syncHash(U.hashFor("quals", {
+      U.syncHash(U.hashFor(HUB ? "people" : "quals", {
+        tab: HUB ? "quals" : "",
         unit: S.unit,
         stage: S.stage,
         lack: S.lack,
@@ -213,6 +229,17 @@
         return '<div class="itemrow"><span class="qc ' + c.cls + '">' + c.t + "</span> " + q[1] + "：<b>" + U.esc(v || "未填") + "</b></div>";
       }).join("");
       secs.push({ h: "九类运行资质", html: qh });
+      const creds = (p.cred || []).filter(function (c) { return c.state !== "missing"; }).slice(0, 10);
+      if (creds.length) {
+        secs.push({
+          h: "到期资质（前 10 项）",
+          html: creds.map(function (c) {
+            const cls = c.state === "expired" || c.state === "red" ? "red" : c.state === "amber" ? "amber" : c.state === "yellow" ? "yellow" : "green";
+            return '<div class="itemrow"><span class="tag ' + cls + '">' + U.esc(c.days === null || c.days === undefined ? "无到期日" : U.daysText(c.days)) + "</span> " + U.esc(c.label) +
+              ' <b>' + U.esc(c.expires || "—") + "</b>" + (c.source ? '<span class="mini gray">' + U.esc(c.source) + "</span>" : "") + "</div>";
+          }).join("") + (p.credUrgent ? '<div class="note">其中 <b>' + p.credUrgent + "</b> 项已逾期或 30 天内到期。</div>" : "")
+        });
+      }
       secs.push({
         h: "英语与年龄",
         html: "ICAO <b>" + U.esc(p.enLevel || "—") + " 级</b>" +

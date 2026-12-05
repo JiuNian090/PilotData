@@ -5,6 +5,17 @@
 (function (root) {
 "use strict";
 
+/* 身份解析与引擎共用：Node 构建时 require，浏览器由 index.html 先行加载 identity.js。 */
+const IDENT = (typeof module !== "undefined" && module.exports && typeof require === "function")
+  ? require("./identity.js")
+  : (root.SZIdentity || null);
+
+/* 阶段模型与规划层：Node 构建时 require，浏览器由 index.html 在 engine 之前加载 lifecycle.js。 */
+const LC = (typeof module !== "undefined" && module.exports && typeof require === "function")
+  ? require("./lifecycle.js")
+  : (root.SZLifecycle || null);
+if(!LC) throw new Error("engine.js 需要 lifecycle.js 先加载");
+
 /* 数据源里“最后一次更新时间”的识别：名册的更新时间 + 各工作表的最后修改/更新时间。
    页面底部“数据更新”取其中最新的一条，页面内与 Node 构建共用同一套规则。 */
 const UPD_TIME_COL = /^(最后|最近)?(修改|更新)(时间|日期)$|^(填表|填报|填写|上报)时间$/;
@@ -121,43 +132,8 @@ function addDays(dateStr,n){ if(!dateStr) return null; const d=new Date(dateStr+
 function ageFrom(birth, ref){ if(!birth) return null; const b=new Date(birth+'T00:00:00'); const r=ref?new Date(ref+'T00:00:00'):TODAY;
   let a=r.getFullYear()-b.getFullYear(); const md=(r.getMonth()-b.getMonth())||(r.getDate()-b.getDate()); if(md<0)a--; return a; }
 
-/* ---------- 等级映射 ---------- */
-const STAGE_MAP = [
-  {re:/学员/, key:'STU', label:'学员', kind:'STU', order:0},
-  {re:/A1类副驾驶/, key:'CP_A1', label:'A1 类副驾驶', kind:'FO', order:1},
-  {re:/A2类副驾驶/, key:'CP_A2', label:'A2 类副驾驶', kind:'FO', order:2},
-  {re:/^B类副驾驶/, key:'CP_B', label:'B 类副驾驶', kind:'FO', order:3},
-  {re:/^C类副驾驶/, key:'CP_C', label:'C 类副驾驶', kind:'FO', order:4},
-  {re:/^D类副驾驶/, key:'CP_D', label:'D 类副驾驶', kind:'FO', order:5},
-  {re:/^E类副驾驶/, key:'CP_E', label:'E 类副驾驶', kind:'FO', order:6},
-  {re:/Z类机长/, key:'CAP_Z', label:'巡航机长（Z）', kind:'CAP', order:7},
-  {re:/^A类机长/, key:'CAP_A', label:'A 类机长', kind:'CAP', order:8},
-  {re:/^C类机长/, key:'CAP_C', label:'C 类机长', kind:'CAP', order:9},
-  {re:/^D类机长/, key:'CAP_D', label:'D 类机长', kind:'CAP', order:10},
-  {re:/^E类机长/, key:'CAP_E', label:'E 类机长', kind:'CAP', order:11},
-  {re:/^F类机长/, key:'CAP_F', label:'F 类机长（高阶）', kind:'CAP', order:12},
-  {re:/教员/, key:'INS', label:'教员', kind:'INS', order:13}
-];
-function stageOf(g){
-  for(const s of STAGE_MAP) if(s.re.test(g)) return s;
-  return {key:'UNK', label:g||'未填', kind:'UNK', order:99};
-}
-const NEXT = {
-  STU:'A1 类副驾驶（初始训练后）',
-  CP_A1:'A2 类副驾驶（自动晋级）',
-  CP_A2:'B 类副驾驶（晋级检查）',
-  CP_B:'C 类副驾驶（晋级检查）',
-  CP_C:'D 类副驾驶（晋级检查）',
-  CP_D:'E 类副驾驶（升级训练）',
-  CP_E:'巡航机长（Z）',
-  CAP_Z:'A 类机长（首聘聘任）',
-  CAP_A:'C 类机长',
-  CAP_C:'D 类机长',
-  CAP_D:'E 类机长',
-  CAP_E:'F 类机长 / 教员',
-  CAP_F:'教员通道',
-  INS:'—'
-};
+/* ---------- 阶段映射：唯一来源 web/assets/lifecycle.js ---------- */
+function stageOf(g){ return LC.stageOf(g); }
 
 /* ---------- 读表 ---------- */
 const base = table('人员基础信息').filter(r=>r['姓名']);
@@ -185,6 +161,14 @@ const M = {
   A1c:byId(A1c), A2c:byId(A2c), Bc:byId(Bc), Cc:byId(Cc), ZJ:byId(ZJ)
 };
 
+/* 资质梳理表：一行一人，列是各资质的“到期日”。这张表现在全空，但模型先接上，
+   有数据即生效，没有数据就在页面上明确显示“缺哪一类”，不再用布尔值假装有资质。 */
+const QUAL = table('人员运行资质梳理表');
+const qualById = byId(QUAL);
+const qualByName = new Map();
+QUAL.forEach(r=>{ const n=String(r['姓名']||'').trim(); if(n) qualByName.set(n, r); });
+const baseById = byId(base);
+
 /* ---------- 组装 ---------- */
 const people=[];
 const dupCheck=new Map();
@@ -199,7 +183,7 @@ for(const r of base){
   // 年龄只从出生日期算；表内年龄列有 60 人为公式失效值 125，不可用
   const age = birth ? ageFrom(birth) : null;
   const ageEst = false;
-  const ageBroken = !birth && ageRaw !== '' && !(Number(ageRaw) > 15 && Number(ageRaw) < 70);
+  const ageBroken = ageRaw !== '' && !(Number(ageRaw) > 15 && Number(ageRaw) < 70);
   const enLevel=String(r['英语等级']||'').replace('ICAO','').trim();
   const modBy = String(r['填表人']||r['修改人']||r['最后修改人']||'').trim();
   /* 同时出现多个时间列时取最新的那个（不能按列顺序取第一个非空） */
@@ -224,7 +208,7 @@ for(const r of base){
         d=M.D.get(id), e=M.E.get(id), lz=M.LZ.get(id), nj=M.NJ.get(id), a2c=M.A2C.get(id), zj=M.ZJ.get(id);
 
   const p={ id, name:String(r['姓名']).trim(), gradeRaw, stage:st.key, stageLabel:st.label, kind:st.kind,
-    order:st.order, unit:String(r['所属班组']||'').trim(), birth, age, ageEst, ageBroken,
+    order:st.order, unit:String(r['所属班组']||'').trim(), birth, age, ageRaw, ageEst, ageBroken,
     modifiedBy:modBy, modifiedAt:modAt,
     staleDays: modAt ? -daysTo(modAt.slice(0,10)) : null,
     enLevel, enExp, enLeft:daysTo(enExp), stageSince, sinceSrc,
@@ -549,6 +533,343 @@ tMap.forEach(rec=>{
   people.push(p);
 });
 
+/* ---------- 资质长表（credential） ----------
+   把“某人有某资质、何时到期、证据在哪”变成一行一条，而不是 9 个布尔。
+   页面、规则、质量面板都读同一份 p.cred，避免三处各算一遍。 */
+const CRED_DEFS = [
+  { k:'MED',     label:'体检合格证',   col:'体检合格证有效期', clause:'3.1.13.1', months:12, words:['体检'] },
+  { k:'REC',     label:'复训',         col:'复训',             clause:'3.4.13.1', months:12, words:['定期复训','年度复训'] },
+  { k:'EMERG',   label:'应急训练',     col:'应急训练',         clause:'3.4.10',   months:24, words:['应急','生存'] },
+  { k:'DG',      label:'危险品训练',   col:'危险品',           clause:'5.1.3.9',  months:24, words:['危险品'] },
+  { k:'SEASON',  label:'换季学习',     col:'换季学习',         clause:'公司换季要求', months:6, words:['换季'] },
+  { k:'SEC',     label:'安保培训',     col:'安保培训',         clause:'9.5.1',    months:24, words:['安保','保安'] },
+  { k:'TRI',     label:'TRI 教员资格', col:'TRI（仅教员填写）', clause:'3.4.6',    months:36, words:['TRI','教员'] },
+  { k:'CAPYEAR', label:'机长年度检查', col:'机长年度',         clause:'5.4.3.1',  months:12, words:['机长年度','航线检查'] },
+  { k:'CRM',     label:'CRM 训练',     col:'CRM完成日期',      clause:'3.4.11',   months:24, words:['CRM','机组资源'] },
+  { k:'PASS',    label:'护照',         col:'护照有效期',       clause:'证件',     months:120, words:[] },
+  { k:'PROF',    label:'熟练检查',     col:'熟练检查到期日',   clause:'3.4.13.2', months:6,  words:['熟练检查'] },
+  { k:'PBN',     label:'PBN 训练',     col:'PBN训练到期日',    clause:'3.4.12',   months:12, words:['PBN','所需性能'] },
+  { k:'LDG90',   label:'近期经历（90 天 3 起落）', col:'近期经历是否满足（90天3起落）', clause:'5.2.5.1', months:null, words:[] },
+  { k:'TYPE',    label:'机型资格',     col:'机型资格（南航智行显示）', clause:'机型', months:null, words:[] }
+];
+function credState(days){
+  if(days===null || days===undefined) return 'missing';
+  if(days<0) return 'expired';
+  if(days<=30) return 'red';
+  if(days<=60) return 'amber';
+  if(days<=90) return 'yellow';
+  return 'valid';
+}
+function baseFor(p){
+  if(!p) return null;
+  if(p.id && baseById.get(p.id)) return baseById.get(p.id);
+  for(const r of base){ if(String(r['姓名']||'').trim()===p.name) return r; }
+  return null;
+}
+function qualFor(p){
+  if(!p) return null;
+  if(p.id && qualById.get(p.id)) return qualById.get(p.id);
+  return qualByName.get(p.name) || null;
+}
+function buildCred(p){
+  const q=qualFor(p), out=[], idx={};
+  function put(it){ out.push(it); idx[it.k]=it; }
+  function add(def, date, note, evidence, opt){
+    const d = date || null, days = d ? daysTo(d) : null;
+    put({ k:def.k, label:def.label, clause:def.clause||'', months:def.months||null,
+      from:d, expires:d, days, state:credState(days), source:(opt&&opt.source)||def.source||'',
+      evidence:evidence||'', note:note||'', confidence:(opt&&opt.confidence)||'high' });
+  }
+  function missing(def, why, source){
+    put({ k:def.k, label:def.label, clause:def.clause||'', months:def.months||null,
+      from:null, expires:null, days:null, state:'missing', source:source||def.source||'',
+      evidence:why||'', note:'', confidence:'none' });
+  }
+  function unverified(def, ev){
+    put({ k:def.k, label:def.label, clause:def.clause||'', months:def.months||null,
+      from:ev.date||null, expires:null, days:null, state:'unverified',
+      source:'学习/检查记录·'+ev.source, evidence:(ev.title||'').slice(0,120),
+      note:'课程/检查记录，需核对正式训练完成与有效期', confidence:'low' });
+  }
+  function courseHit(def){
+    if(!def.words || !def.words.length) return null;
+    const list=(p.events||[]).filter(function(e){
+      if(e.type!=='study' && e.type!=='check') return false;
+      const s=(e.title||'')+' '+(e.detail||'');
+      return def.words.some(function(w){ return s.indexOf(w)>=0; });
+    }).filter(function(e){ return !!e.date; });
+    list.sort(function(a,b){ return String(b.date).localeCompare(String(a.date)); });
+    return list[0]||null;
+  }
+  // 英语：主档的“英语到期日期”是当前唯一真实可用的到期日
+  if(p.enExp){
+    add({k:'EN', label:'ICAO 英语'+(p.enLevel?' '+p.enLevel+' 级':''), clause:'3.4.5.1', months:36,
+      source:'人员基础信息·英语到期日期'}, p.enExp, '', String(p.enLevel||''));
+  } else {
+    missing({k:'EN', label:'ICAO 英语'+(p.enLevel?' '+p.enLevel+' 级':''), clause:'3.4.5.1', months:36,
+      source:'人员基础信息·英语到期日期'}, '英语等级有/无，但到期日期为空');
+  }
+  CRED_DEFS.forEach(function(def){
+    if(def.k==='TRI' && !p.isTeacher) return; // 非教员不建 TRI 记录，避免把“不涉及”误报成缺数据
+    const src='人员运行资质梳理表·'+def.col;
+    const v=q ? q[def.col] : undefined;
+
+    // 1) 资质梳理表有值：最高置信
+    if(def.col==='近期经历是否满足（90天3起落）'){
+      const s=String(v||'').trim();
+      if(/是|满足|Y/i.test(s)) put({k:'LDG90',label:def.label,clause:def.clause,months:null,
+        from:null,expires:null,days:null,state:'valid',source:src,evidence:s,note:'',confidence:'high'});
+      else if(/否|不满足|N/i.test(s)) put({k:'LDG90',label:def.label,clause:def.clause,months:null,
+        from:null,expires:null,days:null,state:'expired',source:src,evidence:s,note:'表中标记为不满足',confidence:'high'});
+      else missing(def, '资质表未填“是/否”；需最近 90 天起落明细', src);
+      return;
+    }
+    if(def.col==='机型资格（南航智行显示）'){
+      const s=String(v||'').trim();
+      if(s) put({k:'TYPE',label:def.label,clause:def.clause,months:null,from:null,expires:null,days:null,
+        state:'valid',source:src,evidence:s,note:'文本记录，无到期日',confidence:'high'});
+      else {
+        const zj=M.ZJ.get(p.id), actual=String((zj&&zj['实际机型'])||'').trim();
+        if(actual) put({k:'TYPE',label:def.label,clause:def.clause,months:null,from:null,expires:null,days:null,
+          state:'valid',source:'深圳基地总经历·实际机型',evidence:actual,note:'由基地总经历表回退，需与资质表核对',confidence:'medium'});
+        else missing(def, '资质表与基地总经历都没有机型', src);
+      }
+      return;
+    }
+
+    const d=toDate(v);
+    if(d){ add(def, d, '', '', {source:src}); return; }
+
+    // 2) 跨表回退：学习记录/检查计划里能找到课程关键词，只作“待核”证据，不伪造到期日
+    const ev=courseHit(def);
+    if(ev){ unverified(def, ev); return; }
+
+    // 3) 复训基准月：只能给出计划月份，不能当完成日期
+    if(def.k==='REC'){
+      const b=baseFor(p)||{};
+      const m1=String(b['复训基准月1']||'').trim(), m2=String(b['复训基准月2']||'').trim();
+      if(m1||m2){ missing(def, '未录实际完成日；主档基准月 '+[m1,m2].filter(Boolean).join(' / ')+'，应按基准月前后 1 个月安排', '人员基础信息·复训基准月'); return; }
+    }
+    missing(def, (q ? def.col+' 为空' : '人员运行资质梳理表无此人') + '；其他表无可核记录', src);
+  });
+  // 资质表没有“英语”列时，主档英语仍然进长表；ICAO4有效期作为补充证据
+  p.cred=out;
+  p.credIndex=idx;
+  p.credMissing=out.filter(function(x){ return x.state==='missing'; }).map(function(x){ return x.k; });
+  p.credUrgent=out.filter(function(x){ return x.state==='expired'||x.state==='red'; }).length;
+  p.cred.sort(function(a,b){
+    const an=a.days===null?1:0, bn=b.days===null?1:0;
+    return an-bn || ((a.days===null?0:a.days)-(b.days===null?0:b.days)) || a.label.localeCompare(b.label,'zh');
+  });
+}
+
+/* ---------- 风险/事件旁挂 ---------- */
+function keyOf(p){ return p && (p.id ? String(p.id) : 'name:'+p.name); }
+function openText(v){
+  const s=String(v||'').trim();
+  if(!s) return true;
+  if(/未完成|未检查|未开展|未做|未关闭/.test(s)) return true;
+  return !/完成|已检查|已做|是|√/.test(s);
+}
+function eventText(r, pairs){
+  const out=[];
+  (pairs||[]).forEach(function(pair){
+    const v=String(r[pair[0]]||'').trim();
+    if(v) out.push((pair[1]?pair[1]+'：':'')+v);
+  });
+  return out.join('；').slice(0,300);
+}
+const EVENT_DEFS = [
+  { type:'check', label:'检查', table:'检查计划', cols:['涉及人员'],
+    text:['检查内容','发现问题','好的方面','工作提示'], date:'检查日期',
+    title:function(r){ return [r['检查形式'],r['检查组']].filter(Boolean).join(' / ') || '检查计划'; },
+    detail:function(r){ return eventText(r,[['发现问题','发现问题'],['好的方面','好的方面'],['检查内容','检查内容']]); } },
+  { type:'talk', label:'谈心', table:'谈心谈话记录', cols:['谈话对象','对象'],
+    text:[], date:'日期',
+    title:function(r){ return String(r['谈话具体原因']||r['谈话适用情形']||'谈心谈话'); },
+    detail:function(r){ return eventText(r,[['谈话内容','谈话内容'],['谈话对象表态','对象表态']]); } },
+  { type:'study', label:'学习', table:'学习记录', cols:['参加人员'],
+    text:[], date:'日期',
+    title:function(r){ return String(r['学习内容']||r['材料准备']||'学习记录'); },
+    detail:function(r){ return eventText(r,[['材料准备','材料'],['学习形式','形式']]); } },
+  { type:'incident', label:'事件', table:'事件复盘', cols:['左座','右座','观察员'],
+    text:[], date:'日期',
+    title:function(r){ return [r['事件'],r['航班号']].filter(Boolean).join(' / ') || '事件复盘'; },
+    detail:function(r){ return eventText(r,[['事件概述','概述'],['总结复盘（个人）','个人复盘'],['总结复盘（分部）','分部复盘']]); } },
+  { type:'assess', label:'考核', table:'分部考核记录', cols:['姓名'],
+    text:[], date:'发生日期',
+    title:function(r){ return String(r['事件描述']||r['考核依据']||'考核'); },
+    detail:function(r){ return eventText(r,[['考核依据','依据'],['分类','分类'],['分值','分值'],['加减分','加减分']]); } },
+  { type:'fnpt', label:'FNPT', table:'FNPT训练验证统计', cols:['姓名'],
+    text:[], date:'验证日期', only:function(r){ return !!(String(r['完成情况']||r['完成情况1']||r['验证日期']||r['验证日期1']||'').trim()); },
+    title:function(r){ return [r['记忆项目'],r['重大场景演练']].filter(Boolean).join(' / ') || 'FNPT 训练'; },
+    detail:function(r){ return eventText(r,[['完成情况','完成'],['验证人','验证人']]); } },
+  { type:'focus', label:'重点管控', table:'重点人员管控', cols:['姓名'],
+    text:[], date:'进入时间',
+    title:function(r){ return String(r['关注类别']||'重点人员管控'); },
+    detail:function(r){ return eventText(r,[['关注级别','级别'],['具体原因','原因'],['管控措施','措施']]); } },
+  { type:'mentor', label:'拜师', table:'副驾驶拜师', cols:['姓名'],
+    text:[], date:null,
+    title:function(r){ return '拜师：'+(String(r['师父姓名']||'').trim()||'未填'); },
+    detail:function(r){ return eventText(r,[['技术等级','技术等级']]); } }
+];
+
+function attachEvents(people){
+  const ident = IDENT ? IDENT.build(people) : null;
+  const byKey = new Map();
+  people.forEach(function(p){ byKey.set(keyOf(p), []); });
+  const joinOut = [];
+  if(!ident){ return joinOut; }
+
+  EVENT_DEFS.forEach(function(def){
+    const rows = table(def.table);
+    let considered=0, matchedRows=0, ambiguousRows=0;
+    const peopleSet=new Set(), methods={}, samples=[];
+    rows.forEach(function(r){
+      if(def.only && !def.only(r)) return;
+      considered++;
+      const all = ident.resolveRow(r, def.cols);
+      let hits = all.filter(function(h){ return !h.ambiguous; });
+      // 检查计划的“涉及人员”大多空着，正文里却写了人名：只对检查计划做正文补扫
+      if(!hits.length && def.text && def.text.length){
+        let scanned=[];
+        def.text.forEach(function(c){
+          if(!r[c]) return;
+          scanned = scanned.concat(ident.scan(r[c]).filter(function(h){ return !h.ambiguous; }));
+        });
+        if(scanned.length) hits = scanned;
+      }
+      if(!hits.length){
+        if(all.some(function(h){ return h.ambiguous; })) ambiguousRows++;
+        if(samples.length<3){
+          const s=def.cols.map(function(c){ return String(r[c]||'').trim(); }).filter(Boolean).join(' / ');
+          if(s) samples.push(s.slice(0,80));
+        }
+        return;
+      }
+      matchedRows++;
+      const seen=new Set();
+      hits.forEach(function(h){
+        const key=keyOf(h.person);
+        if(seen.has(key)) return;
+        seen.add(key);
+        peopleSet.add(key);
+        methods[h.method]=(methods[h.method]||0)+1;
+        const list=byKey.get(key); if(!list) return;
+        const date = def.date ? toDate(r[def.date]) : null;
+        list.push({ type:def.type, label:def.label, date:date||'',
+          title:def.title(r), detail:def.detail(r), source:def.table, method:h.method });
+      });
+    });
+    joinOut.push({ table:def.table, column:def.cols.join(' / '), rows:considered,
+      matched:matchedRows, unmatched:considered-matchedRows, people:peopleSet.size,
+      ambiguous:ambiguousRows, byMethod:methods, samples:samples });
+  });
+
+  people.forEach(function(p){
+    const list=byKey.get(keyOf(p))||[];
+    list.sort(function(a,b){ return (b.date||'').localeCompare(a.date||'') || a.label.localeCompare(b.label,'zh'); });
+    p.events=list.slice(0,60);
+    p.eventCount=list.length;
+  });
+  return joinOut;
+}
+
+function attachRisk(people){
+  const ident = IDENT ? IDENT.build(people) : null;
+  const rectify=new Map(), focus=new Map(), check=new Map();
+  function push(map, h, obj){
+    const k=keyOf(h.person); if(!map.has(k)) map.set(k,[]);
+    map.get(k).push(obj);
+  }
+  if(ident){
+    table('分部整改帮扶记录').forEach(function(r){
+      const due=toDate(r['整改期限']); if(!due || due<'2000-01-01') return;
+      if(!openText(r['是否关闭'])) return;
+      ident.resolveRow(r,['人员']).filter(function(h){return !h.ambiguous;}).forEach(function(h){
+        push(rectify,h,{due:due,text:String(r['问题']||r['整改措施']||'').slice(0,120)});
+      });
+    });
+    table('重点人员管控').forEach(function(r){
+      const exit=toDate(r['最早退出时间']); if(!exit || exit<'2000-01-01') return;
+      ident.resolveRow(r,['姓名']).filter(function(h){return !h.ambiguous;}).forEach(function(h){
+        push(focus,h,{due:exit,level:String(r['关注级别']||''),category:String(r['关注类别']||''),text:String(r['具体原因']||'').slice(0,120)});
+      });
+    });
+    table('检查计划').forEach(function(r){
+      const due=toDate(r['检查日期']); if(!due || due<'2000-01-01') return;
+      if(!openText(r['完成情况'])) return;
+      let hits=ident.resolveRow(r,['涉及人员']).filter(function(h){return !h.ambiguous;});
+      if(!hits.length){
+        let scanned=[];
+        ['检查内容','发现问题','好的方面','工作提示'].forEach(function(c){
+          if(r[c]) scanned=scanned.concat(ident.scan(r[c]).filter(function(h){return !h.ambiguous;}));
+        });
+        hits=scanned;
+      }
+      const seen=new Set();
+      hits.forEach(function(h){
+        const k=keyOf(h.person); if(seen.has(k)) return; seen.add(k);
+        push(check,h,{due:due,text:String(r['检查形式']||'检查计划')});
+      });
+    });
+  }
+  function first(map,k){
+    const list=(map.get(k)||[]).filter(function(x){return x.due;}).sort(function(a,b){return a.due<b.due?-1:1;});
+    return list[0]||null;
+  }
+  people.forEach(function(p){
+    const k=keyOf(p);
+    const rf=first(rectify,k), fo=first(focus,k), ck=first(check,k);
+    p.risk={
+      rectifyDue:rf?rf.due:null, rectifyOpen:!!rf, rectifyText:rf?rf.text:'',
+      focusExit:fo?fo.due:null, focusLevel:fo?fo.level:'', focusCategory:fo?fo.category:'', focusText:fo?fo.text:'',
+      checkPlanDue:ck?ck.due:null, checkPlanOpen:!!ck, checkPlanText:ck?ck.text:''
+    };
+  });
+}
+
+/* 飞行经历：近期经历、180 天未执行航线、A1 每月 10 小时。
+   这些是“时间段内有没有飞”的要求，和资质到期不是一回事，单独放 p.exp。
+   当前表里没有“最近一次飞行日期”列时，不猜，直接标 null 让页面提示缺哪张表。 */
+function attachExp(p){
+  const b=baseFor(p)||{};
+  const zj=M.ZJ.get(p.id)||{};
+  const keys=['最近飞行日期','最后飞行日期','上次飞行日期','最近一次飞行日期','近期经历日期'];
+  let last=null;
+  keys.forEach(function(k){
+    const d=toDate(b[k])||toDate(zj[k]);
+    if(d && (!last || d>last)) last=d;
+  });
+  const days=last?-daysTo(last):null;
+  const lc=p.credIndex&&p.credIndex.LDG90;
+  const ldg90=lc?lc.state:null;
+  const monthly=num(b['本月飞行时间']) ?? num(b['当月飞行时间']) ?? num(b['近30天飞行时间']);
+  const isCap=!!(p.stage && p.stage.indexOf('CAP_')===0);
+  const route180=isCap ? (days===null?null:days>=180) : null;
+  p.exp={
+    lastFlight:last, daysSinceFlight:days,
+    ldg90:ldg90, ldg90Met:ldg90==='valid'?true:(ldg90==='expired'?false:null),
+    monthly10h:monthly, monthly10hMet:monthly===null?null:monthly>=10,
+    totalH:p.totalH, totalLdg:p.totalLdg,
+    route180:route180, route180Met:route180===null?null:!route180,
+    source:last?'人员基础信息/基地总经历·最近飞行日期':'表内无最近一次飞行日期'
+  };
+}
+
+
+/* 顺序很重要：先把事件挂到人，资质回退才能读 p.events；
+   再把事件/主档里的飞行日期整理成 p.exp；最后才让规划层解释。 */
+attachRisk(people);
+const joins = attachEvents(people);
+people.forEach(function(p){ buildCred(p); attachExp(p); });
+
+/* 规划层：把已经算好的事实（items/cred/exp/risk/pipe）解释成“下一站、卡点、下一动作”。
+   这一段只读不写，规则层仍然只看事实，避免“规划结论”反过来影响预警。 */
+const todayStr = fmtToday();
+people.forEach(function(p){ p.plan = LC.plan(p, { today: todayStr }); });
+const planStats = LC.portfolio(people);
+
 /* 稳定性：按阶段序排 */
 people.sort((a,b)=>a.order-b.order || (b.age||0)-(a.age||0));
 
@@ -607,7 +928,7 @@ const out={
       updatedPeople: stamped.length,
       source:"填表人" };
   })(),
-  people, alertsAll, stageCount, gaps, staleList,
+  people, alertsAll, stageCount, gaps, staleList, joins, planStats,
   sheets:Object.keys(data).length
 };
   return out;
