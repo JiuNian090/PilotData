@@ -18,6 +18,10 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
+/* 隐藏滚动条：页面、侧栏、抽屉都可以滚，但不显示滚动条 */
+*{scrollbar-width:none;-ms-overflow-style:none}
+*::-webkit-scrollbar{width:0;height:0;display:none}
+html,body{scrollbar-gutter:auto}
 body{background:var(--bg);color:var(--ink);font:14px/1.6 var(--font);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
 a{color:var(--navy-600);text-decoration:none}
 h1,h2,h3,h4{margin:0;letter-spacing:-.01em}
@@ -144,7 +148,7 @@ h1,h2,h3,h4{margin:0;letter-spacing:-.01em}
 .mask{position:fixed;inset:0;background:transparent;opacity:0;pointer-events:none;transition:opacity .18s;z-index:60}
 .mask.on{opacity:1;pointer-events:auto}
 /* 抽屉打开时锁住主页面滚动：只关滚动，不改 body 定位（改 fixed 会使内部 sticky 的侧栏/顶栏上移露白） */
-html.drawer-open{overflow:hidden;scrollbar-gutter:stable}
+html.drawer-open{overflow:hidden}
 html.drawer-open body{overflow:visible}
 body.drawer-open .drawer .body{overscroll-behavior:contain}
 .drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,94vw);background:#F6F8FB;z-index:61;transform:translateX(102%);

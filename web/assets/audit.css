@@ -54,15 +54,29 @@
 .au-search input{width:100%;font:inherit;font-size:11.5px;border:1px solid var(--line);border-radius:8px;padding:6px 9px;background:#fff;color:var(--ink)}
 .au-sort{font-size:11px;color:var(--muted);white-space:nowrap}
 
-/* 横幅 */
-.au-banner{display:flex;align-items:flex-start;gap:9px;padding:10px 12px;border:1px solid var(--line);border-left:3px solid #12B76A;border-radius:8px;background:#F6FEF9;font-size:12px;line-height:1.65;color:#344054}
-.au-banner .ic{font-weight:800;color:#067647;flex:0 0 auto;margin-top:1px}
-.au-banner b{color:#1D2939}
-.au-banner .lb{color:#067647;font-weight:750}
-.au-banner.alert{border-left-color:#D92D20;background:#FFF8F7}
-.au-banner.alert .ic,.au-banner.alert .lb{color:#B42318}
+/* 横幅：0 条红线是一块“可读的结论”，不是一行小字 */
+.au-banner{position:relative;display:flex;align-items:center;gap:12px;padding:12px 14px 12px 18px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:12px;line-height:1.6;color:#344054;overflow:hidden}
+.au-banner::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:4px;border-radius:0 4px 4px 0;background:#98A2B3}
+.au-banner.clear{border-color:#ABEFC6;background:linear-gradient(135deg,#F6FEF9 0%,#ECFDF3 100%);box-shadow:0 1px 2px rgba(6,118,71,.06)}
+.au-banner.clear::before{background:linear-gradient(180deg,#12B76A,#067647)}
+.au-banner.alert{border-color:#FECDCA;background:linear-gradient(135deg,#FFFBF9 0%,#FFF1F0 100%)}
+.au-banner.alert::before{background:linear-gradient(180deg,#F04438,#B42318)}
+.au-banner .seal{width:34px;height:34px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;font-size:16px;font-weight:800;color:#fff}
+.au-banner.clear .seal{background:#12B76A;box-shadow:0 0 0 5px rgba(18,183,106,.12)}
+.au-banner.alert .seal{background:#D92D20;box-shadow:0 0 0 5px rgba(217,45,32,.10)}
+.au-banner .bmain{min-width:0;flex:1}
+.au-banner .hd{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap}
+.au-banner .scope{font-size:12px;font-weight:750;color:#344054}
+.au-banner .num{font:800 26px/1 var(--font);letter-spacing:-.6px}
+.au-banner.clear .num,.au-banner.clear .u{color:#067647}
+.au-banner.alert .num,.au-banner.alert .u{color:#B42318}
+.au-banner .u{font-size:12px;font-weight:750}
+.au-banner .flights{font-size:10.5px;font-weight:600;color:#475467;background:rgba(255,255,255,.72);border:1px solid rgba(6,118,71,.15);border-radius:999px;padding:1px 7px}
+.au-banner.alert .flights{border-color:rgba(180,35,24,.16)}
+.au-banner .sub{font-size:11.5px;color:#475467;line-height:1.65;margin-top:3px}
+.au-banner .sub b{color:#B42318}
 .au-banner .link{color:#175CD3;background:none;border:0;padding:0;font:inherit;font-weight:700;cursor:pointer;text-decoration:underline}
-.au-banner .x{margin-left:auto;border:0;background:none;color:#98A2B3;font-size:16px;line-height:1;cursor:pointer;padding:0 2px}
+.au-banner .x{margin-left:4px;align-self:flex-start;border:0;background:none;color:#98A2B3;font-size:16px;line-height:1;cursor:pointer;padding:0 2px}
 
 /* 主体 */
 .au-body{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px;align-items:start}
@@ -296,6 +310,10 @@
   .au-rules th:nth-child(5),.au-rules td:nth-child(5){display:none}
   .au-src .stats{grid-template-columns:repeat(2,1fr)}
   .au-topscope .lb{display:none}
+  .au-banner{padding:11px 11px 11px 15px;gap:9px}
+  .au-banner .seal{width:30px;height:30px;font-size:14px}
+  .au-banner .num{font-size:23px}
+  .au-banner .sub{font-size:11px}
 }
 @media print{
   .side,.mnav,.mnav-mask,.topbar,.au-tabs,.au-toolbar,.au-banner .x,.au-drawer,.au-mask,.au-actions{display:none!important}

@@ -193,14 +193,25 @@
 
   function banner(A, scope) {
     const n = viewFlights(A, scope).length, red = count(A, scope, "red"), amb = count(A, scope, "amber"), ppl = stars(A, scope).length;
-    if (scope === "unit") {
+    const base = scope === "base";
+    const tone = red ? "alert" : "clear";
+    let sub;
+    if (base) {
+      sub = red
+        ? "均为 55 岁以上机长未搭配 B 类以上副驾。建议在 18:40 前调整，或增派 B 类以上副驾转三人制。"
+        : (amb + " 班需核对，" + ppl + " 名重点人员。");
+    } else {
       const br = count(A, "base", "red");
-      return '<div class="au-banner"><span class="ic">' + (red ? "⚠" : "✓") + '</span><div><span class="lb">五分部视角 ' + n + " 班 · " + red + " 条红线。</span>" +
-        amb + " 班需核对，" + ppl + " 名重点人员。" + (br ? "全基地另有 <b>" + br + "</b> 条红线，均未匹配到五分部机组；" : "全基地红线均未匹配到五分部机组；") +
-        '<button type="button" class="link" data-goto-scope="base">查看全基地 →</button></div><button type="button" class="x" aria-label="收起">×</button></div>';
+      sub = (red ? "请优先处理红线；" : "") + amb + " 班需核对，" + ppl + " 名重点人员。" +
+        (br ? "全基地另有 <b>" + br + "</b> 条红线，均未匹配到五分部机组；" : "全基地红线均未匹配到五分部机组；") +
+        '<button type="button" class="link" data-goto-scope="base">查看全基地 →</button>';
     }
-    return '<div class="au-banner alert"><span class="ic">⚠</span><div><span class="lb">全基地 ' + n + " 班 · " + red + " 条红线：</span>" +
-      "均为 55 岁以上机长未搭配 B 类以上副驾。建议在 18:40 前调整，或增派 B 类以上副驾转三人制。</div><button type=\"button\" class=\"x\" aria-label=\"收起\">×</button></div>";
+    return '<div class="au-banner ' + tone + '">' +
+      '<span class="seal">' + (red ? "!" : "✓") + '</span>' +
+      '<div class="bmain"><div class="hd"><span class="scope">' + (base ? "全基地" : "五分部视角") + '</span>' +
+      '<span class="num">' + red + '</span><span class="u">条红线</span><span class="flights">' + n + ' 班</span></div>' +
+      '<div class="sub">' + sub + '</div></div>' +
+      '<button type="button" class="x" aria-label="收起">×</button></div>';
   }
 
   function peopleHtml(A, scope) {
