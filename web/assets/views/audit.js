@@ -18,8 +18,8 @@
      依据 4.1：三新（新机长/新高阶/新改装）、技术、作风、综治、安全、三关（关注/关爱/关心）。 */
   const CATS = {
     sanxin: { key: "sanxin", label: "三新类", color: "#7F56D9", bg: "#F4F3FF", bd: "#D9D6FE" },
-    jishu: { key: "jishu", label: "技术类", color: "#0BA5EC", bg: "#F0F9FF", bd: "#B9E6FE" },
-    zuofeng: { key: "zuofeng", label: "作风类", color: "#0E9384", bg: "#F0FDF9", bd: "#99F6E0" },
+    jishu: { key: "jishu", label: "技术类", color: "#EAAA08", bg: "#FEFBE8", bd: "#FDE272" },
+    zuofeng: { key: "zuofeng", label: "作风类", color: "#D92D20", bg: "#FEF3F2", bd: "#FECDCA" },
     zongzhi: { key: "zongzhi", label: "综治类", color: "#4D7C0F", bg: "#F7FEE7", bd: "#D9F99D" },
     anquan: { key: "anquan", label: "安全类", color: "#3538CD", bg: "#EEF4FF", bd: "#C7D7FE" },
     sanguan: { key: "sanguan", label: "三关类", color: "#DD2590", bg: "#FDF2FA", bd: "#FCCEEE" },
