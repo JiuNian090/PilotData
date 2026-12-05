@@ -25,6 +25,7 @@
     const people = D.people || [];
     const params = ctx.params || (U.qs ? U.qs() : {});
     if (params.person) S.person = String(params.person);
+    if (params.state && ["all", "expired", "urgent", "amber", "yellow", "valid"].indexOf(String(params.state)) >= 0) S.state = String(params.state); else if (!params.person) S.state = "all";
     if (params.type && ORDER.indexOf(String(params.type)) >= 0) S.type = String(params.type);
     if (params.q) S.q = String(params.q);
     const labelMap = {};
@@ -58,7 +59,7 @@
     /* 筛选 */
     const bar = U.el("div", "filters");
     const st = U.el("select");
-    st.innerHTML = '<option value="all">全部状态</option><option value="urgent">已逾期 / 30 天内</option>' +
+    st.innerHTML = '<option value="all">全部状态</option><option value="expired">已逾期</option><option value="urgent">逾期 / 30 天内</option>' +
       '<option value="amber">31–60 天</option><option value="yellow">61–90 天</option><option value="valid">90 天以上</option>';
     st.value = S.state; st.onchange = function () { S.state = st.value; paint(); };
     bar.appendChild(st);
@@ -130,6 +131,7 @@
         if (S.unit !== "all" && x.p.unit !== S.unit) return false;
         if (S.q && (x.p.name + " " + (x.p.id || "")).indexOf(S.q) < 0) return false;
         const d = x.c.days;
+        if (S.state === "expired") return d !== null && d < 0;
         if (S.state === "urgent") return d !== null && d <= 30;
         if (S.state === "amber") return d !== null && d > 30 && d <= 60;
         if (S.state === "yellow") return d !== null && d > 60 && d <= 90;
@@ -180,3 +182,6 @@
 
   root.SZCredential = { render: render };
 })(typeof globalThis !== "undefined" ? globalThis : this);
+
+
+

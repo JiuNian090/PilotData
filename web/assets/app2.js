@@ -818,6 +818,10 @@
     app.id = "app";
     document.body.innerHTML = "";
     document.body.appendChild(app);
+    if (!location.hash) {
+      try { history.replaceState(null, "", location.pathname + location.search + "#/overview"); }
+      catch (e) { location.hash = "#/overview"; }
+    }
     route();
     window.addEventListener("hashchange", route);
     window.addEventListener("resize", function () {
@@ -836,6 +840,7 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })(typeof globalThis !== "undefined" ? globalThis : this);
+
 
 
 
