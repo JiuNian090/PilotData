@@ -34,7 +34,7 @@ async function open(hash) {
 // 先给页面写入“基地审班”夹具，再重载
 await page.goto(PAGE, { timeout: 30000 });
 await page.evaluate((fx) => localStorage.setItem("sz_audit_roster_v1", JSON.stringify(fx)), FIXTURE);
-await open("#/team");
+await open("#/focus");
 
 const a = await page.evaluate(() => {
   const rows = [...document.querySelectorAll(".tbl.team tbody tr")];
@@ -78,10 +78,22 @@ const f = await page.evaluate(() => ({
 }));
 ck("CAT_FILTER", f.rows > 0 && f.rows < 18 && /技术类/.test(f.on), f);
 
-// 无审班数据：只显示分部标记，不报错
-await page.goto(PAGE + "#/team", { timeout: 30000 });
-await page.evaluate(() => localStorage.removeItem("sz_audit_roster_v1"));
+// 队伍事务不再重复显示重点人员
 await open("#/team");
+const t = await page.evaluate(() => ({
+  text: document.body.innerText,
+  kpis: [...document.querySelectorAll(".grid.kpis .kpi")].map((k) => k.innerText.replace(/\s+/g, " ")),
+  rows: document.querySelectorAll(".tbl.team tbody tr").length,
+  errs: window.__errs
+}));
+ck("TEAM_NO_FOCUS", !/重点人员管控/.test(t.text), t.text.slice(0, 120));
+ck("TEAM_TABS", /分部整改帮扶记录/.test(t.text) && /分部工作任务/.test(t.text), t.kpis);
+ck("TEAM_NO_ERRS", t.errs.length === 0, t.errs);
+
+// 无审班数据：只显示分部标记，不报错
+await page.goto(PAGE + "#/focus", { timeout: 30000 });
+await page.evaluate(() => localStorage.removeItem("sz_audit_roster_v1"));
+await open("#/focus");
 const b = await page.evaluate(() => ({
   rows: document.querySelectorAll(".tbl.team tbody tr").length,
   summary: (document.querySelector(".focus-cats") || {}).innerText || "",

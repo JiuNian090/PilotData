@@ -5,10 +5,11 @@
   "use strict";
   const U = root.SZUI;
 
-  /* 检查 / 谈心 / 学习 / 事件复盘 已合并到“事件追踪”，这里只留队伍事务，
+  /* 检查 / 谈心 / 学习 / 事件复盘 已合并到“事件追踪”；
+     重点人员关注已独立到“人员 → 重点人员关注”。这里只留队伍事务，
      避免同一批记录在两个人页面各显示一遍。 */
+  const FOCUS = ["重点人员管控", "关注级别 · 关注类别 · 来源标记 · 管控措施"];
   const TABS = [
-    ["重点人员管控", "关注级别 · 关注类别 · 来源标记 · 管控措施"],
     ["分部整改帮扶记录", "整改期限 · 是否关闭"],
     ["分部工作任务", "责任人 · 截止 · 状态"]
   ];
@@ -79,25 +80,40 @@
     return idx;
   }
 
-  function render(main, ctx) {
+  function render(main, ctx) { return renderView(main, ctx, false); }
+  function renderFocus(main, ctx) { return renderView(main, ctx, true); }
+
+  function renderView(main, ctx, focusOnly) {
     const D = ctx.D;
     const raw = D.raw || {};
     const AUD = auditIndex();
-    const have = TABS.filter(function (t) { return raw[t[0]] && raw[t[0]].rows.length; });
+    const T = focusOnly ? [FOCUS] : TABS;
+    const have = T.filter(function (t) { return raw[t[0]] && raw[t[0]].rows.length; });
 
     if (!have.length) {
       const c = U.el("div", "card");
       const b = U.el("div", "body");
-      b.innerHTML = '<div class="empty">队伍与事务的数据随整份工作簿一起导入。<br>当前数据里没有这些记录，请在「数据与规则 → 整份工作簿导入」重新导入一次。<br>健康与体检已单独放到「人员与资质 → 健康与体检」。</div>';
+      b.innerHTML = focusOnly
+        ? '<div class="empty">还没有重点人员记录。<br>数据随整份工作簿一起导入，请先在「数据与规则 → 数据源与刷新」重新导入。</div>'
+        : '<div class="empty">队伍事务的数据随整份工作簿一起导入。<br>当前数据里没有整改帮扶或工作任务记录，请先在「数据与规则 → 数据源与刷新」重新导入。</div>';
       c.appendChild(b);
       main.appendChild(c);
       return;
     }
     const tip = U.el("div", "note");
     tip.style.cssText = "margin:0 0 12px;padding:9px 12px;background:var(--navy-50);border:1px solid var(--navy-100);border-radius:9px;color:var(--ink2)";
-    tip.innerHTML = "检查计划、谈心谈话、学习记录、事件复盘已合并到 <a href=\"#/events\">事件追踪</a>：按人汇总、同一天同一件事只出现一次，不再在这里重复一份。" +
-      '<span class="mini gray"> 本页只保留重点人员、整改帮扶、工作任务三类队伍事务。</span>';
+    tip.innerHTML = focusOnly
+      ? '本页只保留重点人员关注：关注级别、关注类别与来源标记。检查计划、谈心谈话等记录已合并到 <a href="#/events">事件追踪</a>，避免重复。'
+      : '检查计划、谈心谈话、学习记录、事件复盘已合并到 <a href="#/events">事件追踪</a>。重点人员关注已移到 <a href="#/focus">人员 → 重点人员关注</a>，本页只保留整改帮扶与工作任务。';
     main.appendChild(tip);
+    if (focusOnly) {
+      S.tab = FOCUS[0];
+      S.cat = "all";
+      S.q = "";
+    } else {
+      S.cat = "all";
+      if (!T.some(function (t) { return t[0] === S.tab; })) S.tab = have[0][0];
+    }
     if (!raw[S.tab]) S.tab = have[0][0];
 
     function catVal(row, catCol) {
@@ -148,7 +164,7 @@
       bar.appendChild(cnt);
       wrap.appendChild(bar);
 
-      if (S.tab === "重点人员管控") {
+      if (S.tab === FOCUS[0]) {
         const fs = focusSummary();
         if (fs) wrap.appendChild(fs);
       }
@@ -263,5 +279,6 @@
   }
 
   root.SZTeam = { render: render };
+  root.SZFocus = { render: renderFocus };
 })(typeof globalThis !== "undefined" ? globalThis : this);
 

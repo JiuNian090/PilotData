@@ -1,4 +1,4 @@
-// P12 验收：18 个独立入口 + 旧 hub 地址跳转 + 标准化 DB 层 + 要求审计
+// P12 验收：19 个独立入口 + 旧 hub 地址跳转 + 标准化 DB 层 + 要求审计
 const fs = await import("node:fs/promises");
 const { join } = await import("node:path");
 const ROOT = "E:/Code/CSNcode/SZXPilotData";
@@ -39,8 +39,8 @@ await guard("NAV", async () => {
   });
   out("NAV", s);
   if (s.groups.length !== 5) throw new Error("侧栏应为 5 组，实际 " + s.groups.length);
-  if (s.items.length !== 18) throw new Error("侧栏入口应为 18，实际 " + s.items.length + "：" + s.items.join("/"));
-  ["总览", "预警中心", "人员名册", "资质矩阵", "资质到期", "全生命周期", "副驾驶晋升", "机长晋升", "左座监控", "拟升级监控", "教员资格", "事件追踪", "队伍事务", "规则说明", "数据源与刷新", "数据质量"].forEach((t) => {
+  if (s.items.length !== 19) throw new Error("侧栏入口应为 19，实际 " + s.items.length + "：" + s.items.join("/"));
+  ["总览", "预警中心", "人员名册", "重点人员关注", "资质矩阵", "资质到期", "全生命周期", "副驾驶晋升", "机长晋升", "左座监控", "拟升级监控", "教员资格", "事件追踪", "队伍事务", "规则说明", "数据源与刷新", "数据质量"].forEach((t) => {
     if (!s.items.includes(t)) throw new Error("缺少入口：" + t);
   });
   const order = ["全生命周期", "副驾驶晋升", "机长晋升", "左座监控", "拟升级监控", "教员资格"];

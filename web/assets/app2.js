@@ -11,8 +11,9 @@
       { k: "alerts", t: "预警中心", ic: "⚠", d: "红橙黄灰分级，点条目看规则依据", kw: "到期 预警 红橙 处理" },
       { k: "audit", t: "审班提示", ic: "✈", d: "航班审班、机组搭配与风险提示", kw: "航班 机组 审班 搭配" }
     ] },
-    { g: "人员", hint: "从名册到资质、到期、健康", items: [
+    { g: "人员", hint: "名册、重点人员、资质与健康", items: [
       { k: "people", t: "人员名册", ic: "☰", d: "全员档案 · 筛选 · 导出", kw: "人员 名册 档案 找人" },
+      { k: "focus", t: "重点人员关注", ic: "◉", d: "关注级别 · 类别 · 分部/基地来源", kw: "重点 关注 类别 级别 来源 审班 管控" },
       { k: "quals", t: "资质矩阵", ic: "▦", d: "九类运行资质 × 人 · 缺口", kw: "资质 矩阵 九类 缺口" },
       { k: "creds", t: "资质到期", ic: "◷", d: "人 × 资质 · 30/60/90 天 · 证据", kw: "到期 临期 30 60 90 证据" },
       { k: "health", t: "健康与体检", ic: "♥", d: "BMI · 血压 · 月度填报", kw: "健康 体检 BMI 血压" }
@@ -27,7 +28,7 @@
     ] },
     { g: "事件与队伍", hint: "检查、谈心、学习、整改", items: [
       { k: "events", t: "事件追踪", ic: "◷", d: "检查 · 谈心 · 学习 · 复盘 · 考核", kw: "检查 谈心 学习 事件 复盘 考核" },
-      { k: "team", t: "队伍事务", ic: "▣", d: "重点人员 · 整改 · 工作任务", kw: "重点 整改 任务 队伍" }
+      { k: "team", t: "队伍事务", ic: "▣", d: "整改帮扶 · 工作任务", kw: "整改 任务 队伍" }
     ] },
     { g: "规则与数据", hint: "要求是什么、数据从哪来、质量如何", items: [
       { k: "cycle", t: "规则说明", ic: "◇", d: "267 条手册规则 · 14 阶段要求 · 判定与依据", kw: "规则 说明 手册 条款 判定 阈值 后果 生命周期 要求" },
@@ -58,6 +59,7 @@
     overview: ["预警概览", "分部健康度 · 今日必办"],
     alerts: ["预警中心", "按剩余天数分四级 · 点任一条看依据"],
     people: ["人员名册", "全员档案 · 筛选 · 导出 · 点人进详情"],
+    focus: ["重点人员关注", "关注级别 · 类别 · 分部台账与基地审班来源"],
     quals: ["资质矩阵", "九类运行资质 × 人 · 到期与缺口"],
     creds: ["资质到期", "人 × 资质 · 30/60/90 天 · 证据列"],
     health: ["健康与体检", "月度 BMI · 血压 · 锻炼/饮酒/抽烟 · 与体检结论相关"],
@@ -68,7 +70,7 @@
     upg: ["拟升级监控", "晋升次数 · 还需补充 · 模拟机与本场"],
     seat: ["左座监控", "左座 250 h / 80 起落 · 检查与结果"],
     events: ["事件追踪", "检查 · 谈心 · 学习 · 复盘 · 考核，按人合并去重"],
-    team: ["队伍事务", "重点人员 · 整改 · 工作任务"],
+    team: ["队伍事务", "整改帮扶 · 工作任务"],
     cycle: ["规则说明", "267 条手册规则 · 生命周期阶段要求 · 判定条件与依据"],
     data: ["数据源与刷新", "数据从哪来 · 怎么更新 · 标准化库"],
     quality: ["数据质量", "规则覆盖 · 事件归属 · 资质覆盖 · 缺哪张表哪一列"],
@@ -638,7 +640,7 @@
     const C = (k) => function (w, c) { return root.SZChannel.render(w, { D: root.DATA, alerts: state.alerts }, k); };
     const VIEWS = {
       audit: root.SZAuditView, overview: root.SZCockpit, alerts: root.SZAlerts,
-      people: root.SZRoster, quals: root.SZMatrix, creds: root.SZCredential, health: root.SZHealth,
+      people: root.SZRoster, focus: root.SZFocus, quals: root.SZMatrix, creds: root.SZCredential, health: root.SZHealth,
       lifecycle: root.SZLifecycleView,
       fo: C("fo"), cap: C("cap"), ins: C("ins"),
       upg: function (w) { return root.SZPromotion.renderUpg(w, { D: root.DATA, alerts: state.alerts }); },
