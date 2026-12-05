@@ -308,7 +308,7 @@
         if (!tds.length) return;
         /* 竖屏卡片：标题列取“说清楚这条是什么”的那一列，而不是机械地取第一列 */
         let titleIdx = 0;
-        ["事项", "要求", "姓名", "人员", "标题"].some(function (kw) {
+        ["姓名", "人员", "要求", "阶段", "类别", "事项", "标题"].some(function (kw) {
           const hit = heads.findIndex(function (h) { return h && h.indexOf(kw) >= 0; });
           if (hit >= 0) { titleIdx = hit; return true; }
           return false;
