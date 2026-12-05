@@ -831,14 +831,12 @@ body.drawer-open .drawer .body{overscroll-behavior:contain}
 @media print{ .thint{display:none !important} }
 
 /* ---------- 大纲式导航（P9） ---------- */
-.navdir{display:flex;align-items:center;gap:9px;margin:2px 8px 8px;padding:8px 10px;border-radius:9px;
-  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:#fff;font-size:12.5px}
-.navdir:hover{background:rgba(255,255,255,.13);color:#fff}
+.navrow{display:flex;align-items:center;gap:6px;margin:2px 8px 8px}
+.navdir{flex:1;min-width:0;display:flex;align-items:center;gap:9px;padding:8px 4px;text-decoration:none;
+  color:rgba(255,255,255,.82);font-size:12.5px}
+.navdir:hover{color:#fff}
 .navdir span{opacity:.8}
 .navdir b{font-weight:700}
-.navdir small{margin-left:auto;font-size:10px;color:rgba(255,255,255,.55)}
-.navdir i{margin-left:auto;font-style:normal;font-size:11px;color:rgba(255,255,255,.5)}
-.navtools{display:flex;justify-content:flex-end;padding:0 8px 8px}
 .navexp{flex:none;padding:6px 8px;border-radius:7px;border:1px solid rgba(255,255,255,.16);
   background:transparent;color:rgba(255,255,255,.72);font:inherit;font-size:11px;cursor:pointer}
 .navexp:hover{color:#fff;background:rgba(255,255,255,.1)}
@@ -912,8 +910,8 @@ body.drawer-open .drawer .body{overscroll-behavior:contain}
   .dirgrid{grid-template-columns:1fr}
   .side .navtree,.side .navdir{display:none}
   .topbar .crumb{display:none}
-  .mnav .navdir{margin:8px 12px}
-  .mnav .navtools{padding:0 12px 8px}
+  .mnav .navrow{margin:8px 12px}
+  .mnav .navdir{margin:0}
   .mnav .navi{padding:9px 10px}
   .mnav .navi .ntx small{display:none}
   .mnav .ngl{padding-left:16px}
@@ -1104,3 +1102,14 @@ body.drawer-open .drawer .body{overscroll-behavior:contain}
 .navpin:hover{background:rgba(255,255,255,.14)}
 .navpin.on{background:#fff;border-color:#fff;color:var(--navy-900)}
 .navpin.on .ntx small{color:var(--muted)}
+
+/* 训练大纲知识库（P24） */
+.tchap{text-align:left;cursor:pointer;font:inherit}
+.tchap.on{border-color:var(--navy-500);box-shadow:0 0 0 2px rgba(20,45,90,.12)}
+.trlist{border-top:1px solid var(--line)}
+.trrow{display:flex;gap:12px;align-items:flex-start;padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.trrow:hover{background:rgba(20,45,90,.04)}
+.trp{flex:0 0 52px;font:600 12px/1.6 ui-monospace,Consolas,monospace;color:var(--navy-500)}
+.trc{flex:1;min-width:0}
+.trc b{font-size:13px}
+.trgo{flex:0 0 auto;font-size:12px;color:var(--muted)}

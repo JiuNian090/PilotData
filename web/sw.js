@@ -1,6 +1,6 @@
 /* 只缓存“页面骨架”。人员数据从不进来：它要么来自 /api/ledger 的云端快照
    （只进 localStorage，不进 CacheStorage），要么由使用者在浏览器里手动导入后存 localStorage。 */
-const CACHE = "szc-ledger-v2026-12-24a";
+const CACHE = "szc-ledger-v2026-12-25a";
 const SHELL = [
   "./",
   "./index.html",
@@ -23,6 +23,7 @@ const SHELL = [
   "./assets/views/audit.js",
   "./assets/boot.js",
   "./assets/training-lite.js",
+  "./assets/training-kb.js",
   "./assets/clause-util.js",
   "./assets/training-util.js",
   "./assets/ui.js",
@@ -40,6 +41,7 @@ const SHELL = [
   "./assets/views/quality.js",
   "./assets/views/lifecycle.js",
   "./assets/views/cycle.js",
+  "./assets/views/training.js",
   "./assets/views/events.js",
   "./assets/views/directory.js",
   "./assets/app2.js",

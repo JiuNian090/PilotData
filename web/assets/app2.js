@@ -32,7 +32,8 @@
     ] },
     { g: "规则与数据", hint: "要求是什么、数据从哪来、质量如何", items: [
       { k: "cycle", t: "规则说明", ic: "◇", d: "267 条手册规则 · 14 阶段要求 · 判定与依据", kw: "规则 说明 手册 条款 判定 阈值 后果 生命周期 要求" },
-      { k: "data", t: "数据源与刷新", ic: "⚙", d: "数据从哪来、怎么更新、标准化库", kw: "数据源 刷新 云端 本地 数据库" },
+      { k: "training", t: "训练大纲", ic: "▤", d: "A320 训练大纲全文检索 · 按页引用", kw: "训练 大纲 320 复训 应急 危险品 安保 CRM PBN" },
+      { k: "data", t: "数据源配置", ic: "⚙", d: "数据从哪来、怎么更新、标准化库", kw: "数据源 刷新 云端 本地 数据库" },
       { k: "quality", t: "数据质量", ic: "◍", d: "规则覆盖 · 事件归属 · 缺哪张表哪一列", kw: "质量 覆盖 缺数据 事件归属" }
     ] }
   ];
@@ -72,7 +73,8 @@
     events: ["事件追踪", "检查 · 谈心 · 学习 · 复盘 · 考核，按人合并去重"],
     team: ["队伍事务", "整改帮扶 · 工作任务"],
     cycle: ["规则说明", "267 条手册规则 · 生命周期阶段要求 · 判定条件与依据"],
-    data: ["数据源与刷新", "数据从哪来 · 怎么更新 · 标准化库"],
+    training: ["训练大纲", "A320 训练大纲 CSN-FLT-01-02 · 480 页全文检索 · 按页引用"],
+    data: ["数据源配置", "数据从哪来 · 怎么更新 · 标准化库"],
     quality: ["数据质量", "规则覆盖 · 事件归属 · 资质覆盖 · 缺哪张表哪一列"],
     directory: ["功能目录", "按任务找入口 · 分组大纲 · 每个页面什么时候用"],
     person: ["人员详情", "阶段 · 硬性项 · 预警记录 · 晋升规则"]
@@ -108,7 +110,7 @@
     return null;
   }
 
-  /* 审班提示：单独放在“全部功能”上方，不和分组导航混在一起 */
+  /* 审班提示：单独放在“功能导引”上方，不和分组导航混在一起 */
   function auditPin(view, onPick) {
     const it = NAV_FLAT.filter(function (x) { return x.k === "audit"; })[0];
     if (!it) return null;
@@ -127,12 +129,6 @@
   function navTree(view, onPick) {
     const tree = U.el("div", "navtree");
     const opened = readNavOpen();
-
-    const tools = U.el("div", "navtools");
-    const exp = U.el("button", "navexp", "展开");
-    exp.type = "button";
-    tools.appendChild(exp);
-    tree.appendChild(tools);
 
     const PIN = "audit";
     const groupsEl = U.el("div", "navgroups");
@@ -165,7 +161,6 @@
         sec.classList.toggle("open", !isOpen);
         opened[g.g] = !isOpen;
         saveNavOpen(opened);
-        exp.textContent = allOpen() ? "收起" : "展开";
       };
       sec.appendChild(hd);
       sec.appendChild(list);
@@ -182,13 +177,12 @@
         const auto = opened[r.g.g] !== undefined ? !!opened[r.g.g] : r.g.g === curGroup;
         r.sec.classList.toggle("open", auto);
       });
-      exp.textContent = allOpen() ? "收起" : "展开";
     }
-    exp.onclick = function () {
+    tree.toggleAll = function () {
       const target = !allOpen();
       recs.forEach(function (r) { r.sec.classList.toggle("open", target); opened[r.g.g] = target; });
       saveNavOpen(opened);
-      exp.textContent = target ? "收起" : "展开";
+      return target;
     };
     apply();
     return tree;
@@ -366,10 +360,18 @@
     el.innerHTML = '<div class="brand"><div class="mk">SZ</div><div><b>飞行技术台账</b><small>深圳飞行五分部</small></div></div>';
     const pin = auditPin(view);
     if (pin) el.appendChild(pin);
-    const dir = U.el("a", "navdir", '<span>\u25a6</span><b>全部功能</b><i>\u2192</i>');
+    const tree = navTree(view);
+    const row = U.el("div", "navrow");
+    const dir = U.el("a", "navdir", '<span>\u25a6</span><b>功能导引</b>');
     dir.href = "#/directory";
-    el.appendChild(dir);
-    el.appendChild(navTree(view));
+    row.appendChild(dir);
+    const exp = U.el("button", "navexp", "展开");
+    exp.type = "button";
+    exp.title = "展开或收起分组";
+    exp.onclick = function () { exp.textContent = tree.toggleAll() ? "收起" : "展开"; };
+    row.appendChild(exp);
+    el.appendChild(row);
+    el.appendChild(tree);
     el.appendChild(U.el("div", "foot", footInfo() + '<div class="fr">规则 ' +
       ((root.SZRules && root.SZRules.RULE_COUNT) || 50) + ' 条 · 手册 ' +
       String((root.SZRules && root.SZRules.meta.manual) || "R08-28").replace("CSN-FLT-02 ", "") +
@@ -394,11 +396,19 @@
     mnavEl.appendChild(head);
     const pin = auditPin(view, closeMNav);
     if (pin) mnavEl.appendChild(pin);
-    const dir = U.el("a", "navdir", '<span>\u25a6</span><b>全部功能</b><i>\u2192</i>');
+    const tree = navTree(view, closeMNav);
+    const row = U.el("div", "navrow");
+    const dir = U.el("a", "navdir", '<span>\u25a6</span><b>功能导引</b>');
     dir.href = "#/directory";
     dir.onclick = function () { closeMNav(); };
-    mnavEl.appendChild(dir);
-    mnavEl.appendChild(navTree(view, closeMNav));
+    row.appendChild(dir);
+    const exp = U.el("button", "navexp", "展开");
+    exp.type = "button";
+    exp.title = "展开或收起分组";
+    exp.onclick = function () { exp.textContent = tree.toggleAll() ? "收起" : "展开"; };
+    row.appendChild(exp);
+    mnavEl.appendChild(row);
+    mnavEl.appendChild(tree);
     const manual = (root.SZRules && root.SZRules.meta && root.SZRules.meta.manual) || "R08-28";
     mnavEl.appendChild(U.el("div", "foot", footInfo() + '<div class="fr">规则 ' +
       ((root.SZRules && root.SZRules.RULE_COUNT) || 50) + ' 条 · 手册 ' +
@@ -515,6 +525,14 @@
     info.appendChild(dataActions());
     wrap.appendChild(U.card({ title: "数据源", hint: "当前页面正在使用的数据 · 开着页面每 5 分钟自动检查更新", body: info }));
 
+    /* 审班数据源：独立于人员台账，只影响审班提示；紧跟在“数据源”板块下面 */
+    if (root.SZAuditView && root.SZAuditView.dataSourceCard) {
+      try {
+        const auBody = root.SZAuditView.dataSourceCard({ toast: toast });
+        wrap.appendChild(U.card({ title: "审班数据源", hint: "独立于人员台账 · 仅本机 · 新表覆盖旧表", body: auBody }));
+      } catch (e) { /* 审班模块异常不影响数据页 */ }
+    }
+
     /* 标准化库：清洗后的实体视图，页面按“问题”查这里，不再各扫一张工作表 */
     if (D.db) {
       const s = D.db.stats || {};
@@ -533,14 +551,6 @@
         "。页面只读这一份标准化库，不再逐表重复解析。";
       dw.appendChild(dh);
       wrap.appendChild(U.card({ title: "标准化数据层", hint: "人员 / 资质 / 事件 / 飞行经历 / 风险 / 规划 · 一次清洗，多页复用", body: dw }));
-    }
-
-    /* 审班数据源：独立于人员台账，只影响审班提示 */
-    if (root.SZAuditView && root.SZAuditView.dataSourceCard) {
-      try {
-        const auBody = root.SZAuditView.dataSourceCard({ toast: toast });
-        wrap.appendChild(U.card({ title: "审班数据源", hint: "独立于人员台账 · 仅本机 · 新表覆盖旧表", body: auBody }));
-      } catch (e) { /* 审班模块异常不影响数据页 */ }
     }
 
     main.appendChild(wrap);
@@ -651,7 +661,7 @@
       upg: function (w) { return root.SZPromotion.renderUpg(w, { D: root.DATA, alerts: state.alerts }); },
       seat: function (w) { return root.SZPromotion.renderSeat(w, { D: root.DATA, alerts: state.alerts }); },
       events: root.SZEvents, team: root.SZTeam,
-      cycle: root.SZCycleView, quality: root.SZQuality,
+      cycle: root.SZCycleView, training: root.SZTrainingView, quality: root.SZQuality,
       directory: root.SZDirectory
     };
     if (key === "data") {
