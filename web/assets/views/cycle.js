@@ -220,12 +220,16 @@
       const cnt = bar.querySelector(".cnt"); if (cnt) cnt.textContent = rows.length + " 项";
       tb.innerHTML = rows.map(function (r) {
         const cv = coverOf(r, people);
+        const mm = (root.SZClauseUtil && root.SZClauseUtil.manualOf) ? root.SZClauseUtil.manualOf(r.clause, r.label) : { kind: "none" };
+        const basis = mm.kind === "text"
+          ? '<span class="tag code">' + esc(mm.clause) + "</span>"
+          : '<span class="mini gray">本手册未规定</span>';
         return "<tr>" +
           "<td>" + esc(stageLabel(r.stage)) + "</td>" +
           "<td><span class=\"tag navy\">" + esc(r.cat) + "</span></td>" +
           "<td><b>" + esc(r.label) + "</b></td>" +
           "<td>" + esc(r.value) + "</td>" +
-          "<td><span class=\"tag code\">" + esc(r.clause) + "</span></td>" +
+          "<td>" + basis + "</td>" +
           "<td class=\"mini\">" + esc(r.source) + "</td>" +
           '<td><span class="tag ' + cv.cls + '">' + esc(cv.text) + "</span></td>" +
           "</tr>";

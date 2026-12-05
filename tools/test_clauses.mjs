@@ -13,11 +13,15 @@ function ok(cond, msg) {
 for (const r of rules) {
   const st = U.statusOf(r.clause);
   ok(st.kind !== "missing", r.id + " clause " + r.clause + " missing and not declared external");
+  const m = U.manualOf(r.clause, r.topic);
   if (st.kind === "text") {
+    ok(m.kind === "text" && !!m.text, r.id + " manual text missing");
     const ex = U.excerpt(r.clause, r.topic);
     ok(!!ex, r.id + " excerpt empty");
     ok(String(ex).length <= 320, r.id + " excerpt too long: " + String(ex).length);
     ok(!/(?:^|[。；;])\s*\d{1,2}\.\d{1,2}(?:\.\d{1,2}){1,4}\s*[\u4e00-\u9fa5A-Za-z]/.test(String(ex).slice(1)), r.id + " excerpt contains next clause: " + ex);
+  } else {
+    ok(m.kind === "none", r.id + " non-manual clause must not produce manual text");
   }
 }
 

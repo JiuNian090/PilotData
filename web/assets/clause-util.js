@@ -93,7 +93,21 @@
     return { kind: "missing", label: "条款库未收录" };
   }
 
-  var API = { excerpt: excerpt, statusOf: statusOf, EXTERNAL: EXTERNAL, clean: clean };
+  /* 只认《飞行技术管理手册》条款库：外部规章/训练大纲/公司口径不算“依据”。 */
+  function keyOf(clause) {
+    var C = root.SZClauseText || {};
+    if (C[clause] && C[clause].t) return clause;
+    var base = String(clause || "").replace(/[（(].*$/, "").trim();
+    return C[base] && C[base].t ? base : null;
+  }
+  function manualOf(clause, topic) {
+    var k = keyOf(clause);
+    if (!k) return { kind: "none", clause: String(clause || "") };
+    var c = root.SZClauseText[k];
+    return { kind: "text", clause: k, text: excerpt(k, topic) || clean(c.t), page: c.p, title: c.s || "" };
+  }
+
+  var API = { excerpt: excerpt, statusOf: statusOf, manualOf: manualOf, keyOf: keyOf, EXTERNAL: EXTERNAL, clean: clean };
   root.SZClauseUtil = API;
   if (typeof module !== "undefined" && module.exports) module.exports = API;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -97,9 +97,11 @@
     rows.forEach(function (x) {
       const st = ST[x.status];
       const stage = x.r.stage === "*" ? "全员" : ((smap[x.r.stage] && smap[x.r.stage].label) || x.r.stage);
+      const mm = (root.SZClauseUtil && root.SZClauseUtil.manualOf) ? root.SZClauseUtil.manualOf(x.r.clause, x.r.label) : { kind: "none" };
+      const basis = mm.kind === "text" ? U.esc(mm.clause) : "本手册未规定";
       tb.insertAdjacentHTML("beforeend",
         "<tr><td><b>" + U.esc(stage) + "</b></td><td>" + U.esc(x.r.cat) + "</td><td>" + U.esc(x.r.label) + "</td>" +
-        "<td class=\"mini\">" + U.esc(x.r.value || "") + "</td><td class=\"mini gray\">" + U.esc(x.r.clause || "") + "</td>" +
+        "<td class=\"mini\">" + U.esc(x.r.value || "") + "</td><td class=\"mini gray\">" + basis + "</td>" +
         "<td class=\"mini\">" + U.esc(x.rid || "—") + "</td>" +
         '<td><span class="tag ' + st[1] + '">' + st[0] + "</span></td></tr>");
     });

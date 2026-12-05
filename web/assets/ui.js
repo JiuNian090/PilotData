@@ -236,16 +236,13 @@
       '<div class="itv">' + cur + (need ? "<i> / " + need + "</i>" : "") + "</div></div>";
   }
 
-  /* 预警 → 抽屉（条款原文由 clause-util 只取本条节选） */
+  /* 预警 → 抽屉：依据只来自《飞行技术管理手册》，外部规章/训练大纲/公司口径不冒充依据。 */
   function alertDrawer(a) {
-    const ct = (root.SZClauseText || {})[a.clause] || null;
     const CU = root.SZClauseUtil || {};
-    const st = CU.statusOf ? CU.statusOf(a.clause) : { kind: ct ? "text" : "missing", label: "" };
-    const ex = CU.excerpt ? CU.excerpt(a.clause, a.topic || a.name) : null;
+    const m = CU.manualOf ? CU.manualOf(a.clause, a.topic || a.name) : { kind: "none" };
     let cite;
-    if (st.kind === "text" && ex) cite = { h: "手册依据（" + a.clause + "）", quote: ex, page: ct.p };
-    else if (st.kind === "external") cite = { h: "依据来源（" + a.clause + "）", text: st.label + "。本手册条款库未收录该条正文，本条未改用其他条款替代。" };
-    else cite = { h: "手册依据（" + a.clause + "）", text: "条款库未收录该条正文，请按条款号在手册核对；本条不引用其他条款。" };
+    if (m.kind === "text") cite = { h: "手册依据（" + m.clause + "）", quote: m.text, page: m.page };
+    else cite = { h: "手册依据", text: "本手册未规定该条依据。" };
     const secs = [
       { h: "事实", text: a.evidence || "—" },
       { h: "为什么算这一条", html: "规则 <code>" + esc(a.ruleId) + "</code> · " + esc(KIND[a.kind] || a.kind) +
