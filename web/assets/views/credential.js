@@ -17,7 +17,7 @@
   }
   function daysText(c) {
     if (c.days === null || c.days === undefined) return c.state === "missing" || c.state === "na" ? "—" : "无到期日";
-    return c.days < 0 ? "逾期 " + (-c.days) + " 天" : "剩 " + c.days + " 天";
+    return c.days < 0 ? (-c.days) + " 天" : "剩 " + c.days + " 天";
   }
   function typeLabel(k, map) { return (map[k] || k); }
 

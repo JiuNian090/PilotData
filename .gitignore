@@ -43,3 +43,7 @@ desktop.ini
 .DS_Store
 *.tmp
 *.log
+
+# 本地 AI 技能与 agent 配置：仅本机使用，不进仓库
+.dsh/
+.agents/

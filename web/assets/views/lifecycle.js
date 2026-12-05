@@ -32,6 +32,19 @@
     const counts = {};
     list.forEach(function (r) { counts[r.x.status] = (counts[r.x.status] || 0) + 1; });
 
+    /* 阶段与要求放在晋升路径最上面：先看阶段，再看个人行动清单。 */
+    let stageSelect = null;
+    const board = root.SZStageBoard ? root.SZStageBoard.render(wrap, {
+      CY: root.SZCycle,
+      stage: S.stage,
+      onPick: function (k) {
+        S.stage = k;
+        if (stageSelect) stageSelect.value = k;
+        if (history.replaceState) history.replaceState(null, "", k === "all" ? "#/lifecycle" : "#/lifecycle?stage=" + encodeURIComponent(k));
+        paint();
+      }
+    }) : null;
+
     const kpis = U.el("div", "grid kpis");
     kpis.appendChild(U.kpi({ label: "在册人员", value: people.length, sub: "纳入规划模型 " + list.length + " 人" }));
     kpis.appendChild(U.kpi({ label: "可报检", value: counts.ready || 0, level: counts.ready ? "green" : "", sub: "硬性项已齐" }));
@@ -53,7 +66,8 @@
     sg.innerHTML = '<option value="all">全部阶段</option>' + (LC ? LC.STAGES : []).map(function (s) {
       return '<option value="' + s.key + '">' + esc(s.label) + "</option>";
     }).join("");
-    sg.value = S.stage; sg.onchange = function () { S.stage = sg.value; paint(); };
+    sg.value = S.stage; stageSelect = sg;
+    sg.onchange = function () { S.stage = sg.value; if (board) board.highlight(S.stage); paint(); };
     bar.appendChild(sg);
 
     const un = U.el("select");
@@ -70,7 +84,7 @@
     if (S.q || S.stage !== "all") {
       const chip = U.el("button", "fchip on", "清除筛选 ×");
       chip.title = "清除人员与阶段筛选";
-      chip.onclick = function () { S.q = ""; S.stage = "all"; location.hash = "#/lifecycle"; };
+      chip.onclick = function () { S.q = ""; S.stage = "all"; if (board) board.highlight("all"); location.hash = "#/lifecycle"; };
       bar.appendChild(chip);
     }
     bar.appendChild(U.el("span", "cnt", ""));

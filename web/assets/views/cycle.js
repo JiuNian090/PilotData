@@ -71,22 +71,6 @@
     kpis.appendChild(U.kpi({ label: "资质数据", value: people.filter(function (p) { return p.cred && p.cred.length; }).length, sub: "含资质记录的人数" }));
     wrap.appendChild(kpis);
 
-    /* 流程图 */
-    const flowCard = U.el("section", "card");
-    const fh = U.el("header");
-    fh.appendChild(U.el("h3", null, "阶段流程"));
-    flowCard.appendChild(fh);
-    const flow = U.el("div", "cycleflow");
-    (CY ? CY.STAGES : []).forEach(function (s, i) {
-      const n = U.el("button", "cfnode" + (S.stage === s.key ? " on" : ""), '<b>' + esc(s.short) + "</b><span>" + esc(s.label) + "</span>");
-      n.title = s.label;
-      n.onclick = function () { S.stage = S.stage === s.key ? "all" : s.key; location.hash = S.stage === "all" ? "#/cycle" : "#/cycle?stage=" + s.key; };
-      flow.appendChild(n);
-      if (i < CY.STAGES.length - 1) flow.appendChild(U.el("i", "cfarrow", "→"));
-    });
-    flowCard.appendChild(flow);
-    wrap.appendChild(flowCard);
-
     /* 筛选 */
     const bar = U.el("div", "filters");
     const st = U.el("select");

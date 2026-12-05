@@ -38,7 +38,7 @@
     kpis.appendChild(U.kpi({ label: "不适用", value: cnt.na || 0, sub: "本阶段无人员" }));
     wrap.appendChild(kpis);
 
-    const bar = U.el("div", "filters");
+    const bar = U.el("div", "filters tabsbar");
     [["rules", "规则覆盖"], ["reqs", "要求审计"], ["fields", "字段字典"], ["joins", "事件可归属"], ["cred", "资质覆盖"]].forEach(function (x) {
       const b = U.el("button", "btn" + (tab === x[0] ? " pri" : " ghost"), x[1]);
       b.onclick = function () { tab = x[0]; render(wrap, ctx); };
@@ -143,7 +143,7 @@
         if (F.q && ((r.id || "") + " " + (r.clause || "") + " " + (r.topic || "")).indexOf(F.q) < 0) return false;
         return true;
       });
-      c.textContent = rows.length + " / " + (cov.length || 0);
+      c.textContent = rows.length === (cov.length || 0) ? "" : rows.length + " / " + (cov.length || 0);
       tb.innerHTML = rows.map(function (r) {
         const st = ST[r.status] || ST.na;
         return "<tr><td><b>" + U.esc(r.id) + "</b></td><td>" + U.clauseTag(r.clause) + "</td><td>" + U.esc(r.topic || "") + "</td>" +

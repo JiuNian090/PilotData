@@ -306,13 +306,21 @@
       rows.forEach(function (tr) {
         const tds = Array.prototype.slice.call(tr.children);
         if (!tds.length) return;
+        /* 竖屏卡片：标题列取“说清楚这条是什么”的那一列，而不是机械地取第一列 */
+        let titleIdx = 0;
+        ["事项", "要求", "姓名", "人员", "标题"].some(function (kw) {
+          const hit = heads.findIndex(function (h) { return h && h.indexOf(kw) >= 0; });
+          if (hit >= 0) { titleIdx = hit; return true; }
+          return false;
+        });
         const c = el("div", "mcard");
-        let html = '<div class="mct">' + tds[0].innerHTML + "</div>";
+        let html = '<div class="mct">' + tds[titleIdx].innerHTML + "</div>";
         const bits = [];
-        tds.slice(1).forEach(function (td, i) {
+        tds.forEach(function (td, i) {
+          if (i === titleIdx) return;
           const txt = (td.textContent || "").trim();
           if (!txt || txt === "—") return;
-          bits.push('<div class="mcr"><span class="mcl">' + esc(heads[i + 1] || "") +
+          bits.push('<div class="mcr"><span class="mcl">' + esc(heads[i] || "") +
             '</span><span class="mcv">' + td.innerHTML + "</span></div>");
         });
         if (bits.length) html += '<div class="mcb">' + bits.join("") + "</div>";
@@ -402,7 +410,42 @@
     });
   }
 
+
+  /* 可达性：给运行期生成的控件补标签、键盘可达 */
+  function a11y(scope) {
+    const el = scope || document;
+    el.querySelectorAll("input:not([aria-label])").forEach(function (i) {
+      const ph = i.getAttribute("placeholder");
+      if (ph) i.setAttribute("aria-label", ph.replace(/…$/, "").trim());
+      if (!i.getAttribute("autocomplete")) i.setAttribute("autocomplete", "off");
+      if (!i.getAttribute("name")) i.setAttribute("name", "q");
+    });
+    el.querySelectorAll("select:not([aria-label])").forEach(function (s) {
+      s.setAttribute("aria-label", s.getAttribute("title") || s.getAttribute("name") || "筛选条件");
+    });
+    el.querySelectorAll("[onclick], .kpi, .li, .bar, .qc, .stg, .dircard, .lvrow, .cap").forEach(function (n) {
+      if (typeof n.onclick !== "function" && !n.hasAttribute("onclick")) return;
+      const tag = (n.tagName || "").toLowerCase();
+      if (tag === "button" || tag === "a" || n.getAttribute("role") === "button") return;
+      n.setAttribute("role", "button");
+      if (!n.hasAttribute("tabindex")) n.setAttribute("tabindex", "0");
+      if (!n.__kb) {
+        n.__kb = true;
+        n.addEventListener("keydown", function (e) {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); n.click(); }
+        });
+      }
+    });
+    el.querySelectorAll("button:not([aria-label])").forEach(function (b) {
+      const tx = (b.textContent || "").trim();
+      if (!tx || tx.length <= 2) {
+        b.setAttribute("aria-label", /(^|\s)x(\s|$)/.test(b.className) ? "关闭" : (b.className.indexOf("mnav-btn") >= 0 ? "打开目录" : "操作"));
+      }
+    });
+  }
+
   root.SZUI = {
+    a11y: a11y,
     el, $, $$, esc, LEVEL, KIND, daysText, kpi, card,
     levelTag, clauseTag, doubtTag, openDrawer, closeDrawer, alertDrawer, adaptTables, ask, itemRow,
     qs, hashFor, syncHash, on, isNarrow, printPage

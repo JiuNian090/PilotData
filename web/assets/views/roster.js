@@ -214,7 +214,7 @@
         if (!d) d = String(a.name).localeCompare(String(b.name), "zh-Hans-CN");
         return d * S.dir;
       });
-      cnt.textContent = rows.length + " / " + D.people.length + " 人";
+      cnt.textContent = rows.length === D.people.length ? "" : rows.length + " / " + D.people.length + " 人";
       reset.style.display = hasFilter() ? "" : "none";
       U.syncHash(U.hashFor("people", {
         tab: HUB ? "roster" : "",

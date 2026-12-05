@@ -166,7 +166,7 @@
         '<div class="ae">' + esc(e.detail || "") + "</div>" +
         '<div class="mini gray">' + esc(e.date || "无日期") + " · 来源 " + esc(e.source || "") + "</div></div></div>";
     }).join("") + "</div>" +
-      '<div class="note"><a href="#/events?person=' + encodeURIComponent(p.id) + '">在“事件追踪”里看完整时间轴 →</a>' +
+      '<div class="note"><a href="#/events?person=' + encodeURIComponent(p.id) + '">在“事件记录”里查看完整时间轴</a>' +
       '<span class="mini gray"> 同一事项只计一次；多人检查合并显示。</span></div>';
   }
 

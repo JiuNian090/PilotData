@@ -11,8 +11,8 @@
 .topbar .au-topscope button.on b{opacity:1}
 
 /* 日期带 */
-.au-band{position:relative;overflow:hidden;border-radius:14px;padding:16px 18px;background:linear-gradient(115deg,#001B59,#00276E 58%,#003A8C);color:#fff;display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap;box-shadow:0 10px 24px -18px rgba(0,27,89,.55)}
-.au-band::after{content:"";position:absolute;right:-70px;top:-90px;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.10),transparent 65%);pointer-events:none}
+.au-band{position:relative;overflow:hidden;border-radius:12px;padding:16px 18px;background:#1B4E8F;color:#fff;display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap;box-shadow:none}
+.au-band::after{display:none}
 .au-band .d{font-size:27px;font-weight:800;letter-spacing:-.02em;line-height:1.15;font-variant-numeric:tabular-nums}
 .au-band .d small{font-size:13px;font-weight:600;opacity:.72;margin-left:8px}
 .au-band .sub{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:7px;font-size:12px;color:#C9D8F2}
@@ -25,7 +25,7 @@
 
 /* KPI */
 .au-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.au-kpi{position:relative;overflow:hidden;background:#fff;border:1px solid var(--line);border-top:3px solid var(--gray);border-radius:10px;padding:12px 14px 11px;cursor:pointer;box-shadow:var(--sh);transition:transform .15s ease,border-color .15s ease}
+.au-kpi{position:relative;overflow:hidden;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px 11px;cursor:pointer;box-shadow:var(--sh);transition:transform .15s ease,border-color .15s ease}
 .au-kpi:hover{transform:translateY(-1px);border-color:#C9D4E3}
 .au-kpi .lb{font-size:11.5px;color:var(--muted);font-weight:600}
 .au-kpi .vv{font-size:31px;line-height:1.1;font-weight:850;letter-spacing:-.02em;margin-top:3px;font-variant-numeric:tabular-nums;color:var(--ink)}
@@ -35,7 +35,7 @@
 .au-kpi.info{border-top-color:#175CD3}.au-kpi.info .vv{color:#175CD3}
 
 /* 只读声明 */
-.au-note{border-left:3px solid #F79009;background:#fff;border-top:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:9px 12px;font-size:11.5px;line-height:1.65;color:#475467;border-radius:0 8px 8px 0}
+.au-note{background:#FFFBF3;border-top:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:9px 12px;font-size:11.5px;line-height:1.65;color:#475467;border-radius:0 8px 8px 0}
 .au-note b{color:#B42318}
 
 /* 页签 + 工具条 */
@@ -56,11 +56,11 @@
 
 /* 横幅：0 条红线是一块“可读的结论”，不是一行小字 */
 .au-banner{position:relative;display:flex;align-items:center;gap:12px;padding:12px 14px 12px 18px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:12px;line-height:1.6;color:#344054;overflow:hidden}
-.au-banner::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:4px;border-radius:0 4px 4px 0;background:#98A2B3}
-.au-banner.clear{border-color:#ABEFC6;background:linear-gradient(135deg,#F6FEF9 0%,#ECFDF3 100%);box-shadow:0 1px 2px rgba(6,118,71,.06)}
-.au-banner.clear::before{background:linear-gradient(180deg,#12B76A,#067647)}
-.au-banner.alert{border-color:#FECDCA;background:linear-gradient(135deg,#FFFBF9 0%,#FFF1F0 100%)}
-.au-banner.alert::before{background:linear-gradient(180deg,#F04438,#B42318)}
+.au-banner::before{display:none}
+.au-banner.clear{border-color:#CDE9DA;background:#F5FAF7;box-shadow:none}
+.au-banner.clear::before{display:none}
+.au-banner.alert{border-color:#F0D6D2;background:#FCF5F4}
+.au-banner.alert::before{display:none}
 .au-banner .seal{width:34px;height:34px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;font-size:16px;font-weight:800;color:#fff}
 .au-banner.clear .seal{background:#12B76A;box-shadow:0 0 0 5px rgba(18,183,106,.12)}
 .au-banner.alert .seal{background:#D92D20;box-shadow:0 0 0 5px rgba(217,45,32,.10)}
@@ -124,7 +124,7 @@
 .au-time .foot{font-size:10px;color:#98A2B3;line-height:1.5;border-top:1px dashed #E4E7EC;margin-top:3px;padding-top:7px}
 
 .au-people{display:flex;flex-direction:column;gap:5px;max-height:360px;overflow:auto}
-.au-pcard{display:flex;align-items:flex-start;gap:8px;padding:7px 8px;border:1px solid #EEF2F6;border-left:3px solid #D0D5DD;border-radius:7px;background:#fff;cursor:pointer}
+.au-pcard{display:flex;align-items:flex-start;gap:8px;padding:7px 8px;border:1px solid #EEF2F6;border-radius:7px;background:#fff;cursor:pointer}
 .au-pcard.p1{border-left-color:#D92D20;background:#FFF8F7}
 .au-pcard.p2{border-left-color:#F79009;background:#FFFCF5}
 .au-pav{width:27px;height:27px;border-radius:50%;background:#EEF2F7;color:#344054;display:grid;place-items:center;font-size:10.5px;font-weight:800;flex:0 0 auto}
@@ -164,7 +164,7 @@
 .au-health .note{font-size:10px;color:#98A2B3;line-height:1.55;border-top:1px dashed #E4E7EC;padding-top:7px;margin-top:2px}
 
 /* 航班条 */
-.au-strip{position:relative;display:grid;grid-template-columns:52px 104px minmax(0,1fr) minmax(150px,auto) 88px;grid-template-rows:auto auto;gap:3px 10px;align-items:center;background:#fff;border:1px solid var(--line);border-left:3px solid #D0D5DD;border-radius:8px;padding:8px 10px 8px 9px;cursor:pointer;transition:border-color .15s ease,box-shadow .15s ease}
+.au-strip{position:relative;display:grid;grid-template-columns:52px 104px minmax(0,1fr) minmax(150px,auto) 88px;grid-template-rows:auto auto;gap:3px 10px;align-items:center;background:#fff;border:1px solid var(--line);border-left:1px solid var(--line);border-radius:8px;padding:8px 10px 8px 9px;cursor:pointer;transition:border-color .15s ease,box-shadow .15s ease}
 .au-strip:hover{border-color:#B8C6DA;box-shadow:0 4px 14px -10px rgba(16,24,40,.28)}
 .au-strip.red{border-left-color:#D92D20;background:#FFF8F7}
 .au-strip.amber{border-left-color:#F79009;background:#FFFCF5}
@@ -227,7 +227,7 @@
 .au-pick{display:grid;grid-template-columns:1fr 26px 1fr;align-items:center;gap:8px}
 .au-pick select{width:100%;font:inherit;font-size:12px;border:1px solid var(--line);border-radius:8px;padding:7px 8px;background:#fff;color:var(--ink)}
 .au-pick .sw{width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:#fff;display:grid;place-items:center;color:#667085}
-.au-verdict{border:1px solid var(--line);border-left:4px solid var(--gray);border-radius:8px;padding:13px 14px;background:#fff}
+.au-verdict{border:1px solid var(--line);border-radius:8px;padding:13px 14px;background:#fff}
 .au-verdict.red{border-left-color:#D92D20;background:#FFF8F7}
 .au-verdict.amber{border-left-color:#F79009;background:#FFFCF5}
 .au-verdict.ok{border-left-color:#12B76A;background:#F6FEF9}
@@ -273,7 +273,7 @@
 .au-drawer .dh .meta{font-size:11px;color:#667085;margin-top:3px}
 .au-drawer .dh .x{margin-left:auto;border:0;background:#F2F4F7;color:#667085;border-radius:6px;width:26px;height:26px;cursor:pointer;font-size:16px;line-height:1}
 .au-drawer .db{padding:12px 16px;overflow:auto;flex:1;display:flex;flex-direction:column;gap:12px}
-.au-drawer .verdict{border:1px solid var(--line);border-left:4px solid var(--gray);border-radius:8px;padding:10px 12px;background:#fff}
+.au-drawer .verdict{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#fff}
 .au-drawer .verdict.red{border-left-color:#D92D20;background:#FFF8F7}
 .au-drawer .verdict.amber{border-left-color:#F79009;background:#FFFCF5}
 .au-drawer .verdict.yellow{border-left-color:#EAAA08;background:#FFFDF2}
@@ -370,5 +370,5 @@
   .au-strip{break-inside:avoid;box-shadow:none}
   .au-body{grid-template-columns:1fr}
   .au-rail{display:none}
-  .au-note{border:1px solid #999;border-left:4px solid #999}
+  .au-note{border:1px solid #999}
 }

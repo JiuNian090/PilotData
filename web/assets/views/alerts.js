@@ -173,7 +173,7 @@
     tbl.innerHTML = "<thead><tr>" +
       '<th style="width:58px">级别</th><th style="width:64px">姓名</th><th style="width:64px">班组</th><th style="width:104px">阶段</th>' +
       "<th>事项</th>" +
-      '<th style="width:86px">条款</th><th style="width:96px">到期</th><th style="width:104px">剩余天数</th>' +
+      '<th style="width:140px">条款</th><th style="width:96px">到期</th><th style="width:104px">剩余天数</th>' +
       "<th>动作摘要</th></tr></thead>";
     const tb = U.el("tbody");
     list.forEach((a) => {
@@ -219,11 +219,16 @@
     return c;
   }
 
+  /* 级别数量：零值显示短横线，非零显示同色数字球 */
+  function lvBall(n, lv) {
+    if (!n) return '<span class="lvnb">\u2014</span>';
+    return '<span class="lvball ' + lv + '">' + n + "</span>";
+  }
+
   function summaryCard(list, onPick) {
     const c = U.el("div", "card");
     const h = U.el("header");
-    h.innerHTML = "<div><h3>类别总览</h3></div>" +
-      '<span class="sp"></span><span class="mini">' + list.length + " 条</span>";
+    h.innerHTML = "<div><h3>类别总览</h3></div>";
     c.appendChild(h);
     const body = U.el("div", "body");
     const box = U.el("div", "tblwrap");
@@ -242,10 +247,10 @@
       tr.style.cursor = "pointer";
       tr.innerHTML = "<td><b>" + U.esc(def.t) + "</b></td>" +
         "<td><b>" + rows.length + "</b></td><td>" + (rows.length ? people : "—") + "</td>" +
-        '<td class="c">' + (lc.red || "—") + "</td>" +
-        '<td class="c">' + (lc.amber || "—") + "</td>" +
-        '<td class="c">' + (lc.yellow || "—") + "</td>" +
-        '<td class="c">' + (lc.gray || "—") + "</td>" +
+        '<td class="c">' + lvBall(lc.red, "red") + "</td>" +
+        '<td class="c">' + lvBall(lc.amber, "amber") + "</td>" +
+        '<td class="c">' + lvBall(lc.yellow, "yellow") + "</td>" +
+        '<td class="c">' + lvBall(lc.gray, "gray") + "</td>" +
         '<td title="' + U.esc(def.desc) + '">' + U.esc(clip(top || def.empty || def.desc, 72)) + "</td>";
       tr.onclick = () => onPick(def.k);
       tb.appendChild(tr);
@@ -445,7 +450,7 @@
       LV_TABS.forEach((d) => { lvBtns[d.k].classList.toggle("on", st.level === d.k); });
       KIND_TABS.forEach((d) => { kindBtns[d.k].classList.toggle("on", st.kind === d.k); });
       CAT_TABS.forEach((d) => { catBtns[d.k].classList.toggle("on", st.cat === d.k); });
-      cnt.textContent = current.length + " / " + all.length + " 条";
+      cnt.textContent = current.length === all.length ? "" : current.length + " / " + all.length + " 条";
       const filtered = st.level !== "all" || st.kind !== "all" || st.cat !== "all" || st.unit !== "all" || !!st.text || !!st.pid;
       reset.style.display = filtered ? "" : "none";
       syncHash(st);

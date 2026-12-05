@@ -58,7 +58,7 @@
     all.forEach(function (e) { if (e.source) sources[e.source] = 1; });
 
     const kpis = U.el("div", "grid kpis");
-    kpis.appendChild(U.kpi({ label: "事件", value: all.length, sub: "按日期与事项去重" }));
+    kpis.appendChild(U.kpi({ label: "记录总数", value: all.length, sub: "按日期与事项去重" }));
     kpis.appendChild(U.kpi({ label: "涉及人员", value: Object.keys(peopleSet).length, sub: "占在册 " + people.length + " 人" }));
     kpis.appendChild(U.kpi({ label: "近 30 天", value: recent, level: recent ? "amber" : "", sub: "近 30 天记录" }));
     kpis.appendChild(U.kpi({ label: "来源表", value: Object.keys(sources).length, sub: "记录表来源" }));
@@ -91,16 +91,22 @@
 
     const card = U.el("section", "card");
     const hd = U.el("header");
-    hd.appendChild(U.el("h3", null, "事件流"));
+    hd.appendChild(U.el("h3", null, "全部记录"));
     hd.appendChild(U.el("span", "hint", "按日期倒序"));
     card.appendChild(hd);
     const box = U.el("div", "tblwrap");
     const tbl = U.el("table", "tbl");
-    tbl.innerHTML = '<thead><tr><th>日期</th><th>类型</th><th>事件</th><th>涉及人员</th><th>来源</th></tr></thead><tbody></tbody>';
+    tbl.className = "tbl evtbl";
+      tbl.innerHTML = '<colgroup><col style="width:96px"><col style="width:74px"><col><col style="width:196px"><col style="width:72px"></colgroup>' +
+        '<thead><tr><th>日期</th><th>类型</th><th>事项</th><th>涉及人员</th><th>来源</th></tr></thead><tbody></tbody>';
     const tb = tbl.querySelector("tbody");
     box.appendChild(tbl);
     card.appendChild(box);
     wrap.appendChild(card);
+
+    function srcShort(s) {
+      return { "学习记录": "学习", "检查计划": "检查", "事件复盘": "复盘", "分部考核记录": "考核", "FNPT训练验证统计": "FNPT" }[s] || s || "";
+    }
 
     function rowsNow() {
       return all.filter(function (e) {
@@ -116,7 +122,7 @@
 
     function paint() {
       const rows = rowsNow();
-      cnt.textContent = rows.length + " / " + all.length + " 条";
+      cnt.textContent = rows.length === all.length ? "" : rows.length + " / " + all.length + " 条";
       tb.innerHTML = rows.map(function (e) {
         const t = TYPE_MAP[e.type] || { t: e.label || e.type || "事件", cls: "gray" };
         const ppl = e.people.map(function (x) {
@@ -125,13 +131,13 @@
         return "<tr>" +
           '<td class="dt">' + esc(e.date || "—") + "</td>" +
           '<td><button class="tag ' + t.cls + '" data-type="' + esc(e.type) + '">' + esc(t.t) + "</button></td>" +
-          '<td><b>' + esc(e.title || "—") + "</b>" + (e.detail ? '<span class="mini gray">' + esc(e.detail) + "</span>" : "") + "</td>" +
+          '<td><b>' + esc(e.title || "—") + "</b>" + (e.detail ? '<span class="mini gray sub">' + esc(e.detail) + "</span>" : "") + "</td>" +
           '<td><div class="ppl">' + (ppl || '<span class="mini gray">—</span>') + "</div></td>" +
-          '<td class="mini gray">' + esc(e.source || "—") + "</td></tr>";
+          '<td class="mini gray" title="' + esc(e.source || "") + '">' + esc(srcShort(e.source) || "—") + "</td></tr>";
       }).join("");
       if (!rows.length) {
         tb.innerHTML = '<tr><td colspan="5"><div class="empty">' +
-          (all.length ? "无匹配事件。" : "当前数据无事件记录。") +
+          (all.length ? "无匹配记录。" : "当前数据无记录。") +
           "</div></td></tr>";
       }
       [].forEach.call(tb.querySelectorAll("[data-type]"), function (b) {

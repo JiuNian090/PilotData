@@ -6,38 +6,43 @@
   /* 侧栏按“任务 + 阶段顺序”分组；每个二级入口是独立页面，
      不再把同类页面塞进一个 hub。旧 hub 地址仍可跳转到对应独立页。 */
   const NAV = [
-    { g: "运行", items: [
-      { k: "overview", t: "运行总览", ic: "◎", d: "在册人员、资质预警与数据状态", kw: "总览 概览 今日 结构 缺口" },
-      { k: "alerts", t: "预警管理", ic: "⚠", d: "到期事项与数据缺口", kw: "到期 预警 红橙 处理" },
-      { k: "audit", t: "审班提示", ic: "✈", d: "航班审班与机组搭配", kw: "航班 机组 审班 搭配" }
-    ] },
-    { g: "人员", items: [
-      { k: "people", t: "人员名册", ic: "☰", d: "全员档案与筛选", kw: "人员 名册 档案 找人" },
-      { k: "focus", t: "重点人员", ic: "◉", d: "关注级别与来源", kw: "重点 关注 类别 级别 来源 审班 管控" },
-      { k: "quals", t: "资质矩阵", ic: "▦", d: "九类运行资质与缺口", kw: "资质 矩阵 九类 缺口" },
-      { k: "creds", t: "资质有效期", ic: "◷", d: "到期日、证据与来源", kw: "资质 监控 到期 临期 30 60 90 证据" },
-      { k: "health", t: "健康与体检", ic: "♥", d: "BMI、血压与月度填报", kw: "健康 体检 BMI 血压" }
-    ] },
-    { g: "晋升", items: [
-      { k: "lifecycle", t: "晋升路径", ic: "⇢", d: "阶段、未达标项与下一阶段", kw: "成长 生命周期 规划 卡点" },
-      { k: "fo", t: "副驾驶晋升", ic: "①", d: "A1 至 E 级阶段要求", kw: "副驾驶 A1 A2 B C D E 晋升" },
-      { k: "cap", t: "机长晋升", ic: "★", d: "Z 至 F 级阶段要求与分控线", kw: "机长 Z A C D E F 分控" },
-      { k: "seat", t: "左座监控", ic: "◧", d: "左座经历与检查结果", kw: "左座 250 80 起落" },
-      { k: "upg", t: "升级监控", ic: "↑", d: "拟升级人员与待补经历", kw: "拟升级 晋升次数 补充训练" },
-      { k: "ins", t: "教员资格", ic: "✦", d: "教员等级、带飞与更新周期", kw: "教员 TRI 36 个月" }
-    ] },
-    { g: "记录", items: [
-      { k: "events", t: "事件记录", ic: "◷", d: "检查、谈心、学习与考核", kw: "检查 谈心 学习 事件 复盘 考核" },
-      { k: "team", t: "队伍管理", ic: "▣", d: "整改帮扶与工作任务", kw: "整改 任务 队伍" }
-    ] },
-    { g: "规则与数据", items: [
-      { k: "cycle", t: "规则说明", ic: "◇", d: "手册规则、阶段要求与判定条件", kw: "规则 说明 手册 条款 判定 阈值 后果 生命周期 要求" },
-      { k: "training", t: "训练大纲", ic: "▤", d: "A320 训练大纲检索", kw: "训练 大纲 320 复训 应急 危险品 安保 CRM PBN" },
-      { k: "data", t: "数据源", ic: "⚙", d: "数据接入、更新与标准化", kw: "数据源 刷新 云端 本地 数据库" },
-      { k: "quality", t: "数据质量", ic: "◍", d: "规则覆盖与字段完整性", kw: "质量 覆盖 缺数据 事件归属" }
-    ] }
-  ];
-  const NAV_FLAT = [];
+  { g: "运行", items: [
+    { k: "overview", t: "运行总览", ic: "◎", d: "在册人员、资质预警与数据状态", kw: "总览 概览 今日 结构 缺口" },
+    { k: "alerts", t: "预警管理", ic: "⚠", d: "到期事项与数据缺口", kw: "到期 预警 红橙 处理" },
+    { k: "audit", t: "审班提示", ic: "✈", d: "航班审班与机组搭配", kw: "航班 机组 审班 搭配" }
+  ] },
+  { g: "人员", items: [
+    { k: "people", t: "人员名册", ic: "☰", d: "全员档案与筛选", kw: "人员 名册 档案 找人" },
+    { k: "focus", t: "重点人员", ic: "◉", d: "关注级别与来源", kw: "重点 关注 类别 级别 来源 审班 管控" }
+  ] },
+  { g: "资质", items: [
+    { k: "quals", t: "资质矩阵", ic: "▦", d: "九类运行资质与缺口", kw: "资质 矩阵 九类 缺口" },
+    { k: "creds", t: "资质有效期", ic: "◷", d: "到期日、证据与来源", kw: "资质 监控 到期 临期 30 60 90 证据" },
+    { k: "health", t: "健康与体检", ic: "♥", d: "BMI、血压与月度填报", kw: "健康 体检 BMI 血压" }
+  ] },
+  { g: "晋升", items: [
+    { k: "lifecycle", t: "晋升路径", ic: "⇢", d: "阶段、未达标项与下一阶段", kw: "成长 生命周期 规划 卡点" },
+    { k: "fo", t: "副驾驶晋升", ic: "①", d: "A1 至 E 级阶段要求", kw: "副驾驶 A1 A2 B C D E 晋升" },
+    { k: "cap", t: "机长晋升", ic: "★", d: "Z 至 F 级阶段要求与分控线", kw: "机长 Z A C D E F 分控" },
+    { k: "seat", t: "左座监控", ic: "◧", d: "左座经历与检查结果", kw: "左座 250 80 起落" },
+    { k: "upg", t: "升级监控", ic: "↑", d: "拟升级人员与待补经历", kw: "拟升级 晋升次数 补充训练" },
+    { k: "ins", t: "教员资格", ic: "✦", d: "教员等级、带飞与更新周期", kw: "教员 TRI 36 个月" }
+  ] },
+  { g: "记录", items: [
+    { k: "events", t: "事件记录", ic: "◷", d: "检查、谈心、学习与考核", kw: "检查 谈心 学习 事件 复盘 考核" },
+    { k: "team", t: "队伍管理", ic: "▣", d: "整改帮扶与工作任务", kw: "整改 任务 队伍" }
+  ] },
+  { g: "规则", items: [
+    { k: "cycle", t: "规则说明", ic: "◇", d: "手册规则、阶段要求与判定条件", kw: "规则 说明 手册 条款 判定 阈值 后果 生命周期 要求" },
+    { k: "training", t: "训练大纲", ic: "▤", d: "A320 训练大纲检索", kw: "训练 大纲 320 复训 应急 危险品 安保 CRM PBN" }
+  ] },
+  { g: "数据", items: [
+    { k: "data", t: "数据源", ic: "⚙", d: "数据接入、更新与标准化", kw: "数据源 刷新 云端 本地 数据库" },
+    { k: "quality", t: "数据质量", ic: "◍", d: "规则覆盖与字段完整性", kw: "质量 覆盖 缺数据 事件归属" }
+  ] }
+];
+
+const NAV_FLAT = [];
   const NAV_INDEX = {};
   NAV.forEach(function (g) {
     g.items.forEach(function (it) {
@@ -298,6 +303,7 @@
     const src = srcInfo();
     const bar = U.el("div", "topbar");
     const burger = U.el("button", "mnav-btn", "\u2630");
+    burger.setAttribute("aria-label", "打开目录");
     burger.setAttribute("aria-label", "\u6253\u5f00\u5bfc\u822a");
     burger.onclick = function () { openMNav(); };
     bar.appendChild(burger);
@@ -630,6 +636,7 @@
     const main = U.el("main", "main");
     main.appendChild(topbar(isPerson ? "person" : key));
     const wrap = U.el("div", "wrap");
+    wrap.id = "main";
     main.appendChild(wrap);
 
     /* 打印页眉：屏幕上是隐藏的，@media print 才显示；签字栏供经理手签后扫描 */
@@ -645,6 +652,7 @@
       tab = (U.qs() || {}).tab || "overview";
       wrap.insertAdjacentHTML("beforeend", root.SZPerson.render(id, tab));
       U.adaptTables(wrap);
+      if (U.a11y) U.a11y(main);
       app.appendChild(sideEl);
       app.appendChild(main);
       document.title = "人员档案 · 飞行技术台账";
@@ -683,8 +691,20 @@
     const tb = document.querySelector(".topbar");
     if (tb) document.documentElement.style.setProperty("--top-h", tb.offsetHeight + "px");
     if (U.adaptTables) U.adaptTables(document);
+    if (U.a11y) U.a11y(document);
     document.title = (TITLES[key] || TITLES.overview)[0] + " · 飞行技术台账";
     resetScroll();
+  }
+
+
+  /* 跳到主要内容：body 会被整体重建，所以在每次搭壳时补一次 */
+  function ensureSkip() {
+    if (document.querySelector(".skip-link")) return;
+    const a = document.createElement("a");
+    a.className = "skip-link";
+    a.href = "#main";
+    a.textContent = "跳到主要内容";
+    document.body.insertBefore(a, document.body.firstChild);
   }
 
   /* 无数据：先搭一个空壳，再用遮罩挡住，只留"导入"这一件事 */
@@ -693,10 +713,12 @@
     app.className = "app"; app.id = "app";
     document.body.innerHTML = "";
     document.body.appendChild(app);
+    ensureSkip();
     app.appendChild(side("overview"));
     const main = U.el("main", "main");
     main.appendChild(topbar("overview"));
     const wrap = U.el("div", "wrap");
+    wrap.id = "main";
     const ph = U.el("div", "card");
     ph.style.height = "320px";
     wrap.appendChild(ph);
@@ -778,6 +800,7 @@
     app.id = "app";
     document.body.innerHTML = "";
     document.body.appendChild(app);
+    ensureSkip();
     if (!location.hash) {
       try { history.replaceState(null, "", location.pathname + location.search + "#/overview"); }
       catch (e) { location.hash = "#/overview"; }
@@ -788,6 +811,7 @@
       const tb = document.querySelector(".topbar");
       if (tb) document.documentElement.style.setProperty("--top-h", tb.offsetHeight + "px");
       if (U.adaptTables) U.adaptTables(document);
+    if (U.a11y) U.a11y(document);
     });
     if (root.matchMedia) {
       const mq = root.matchMedia("(orientation: portrait)");

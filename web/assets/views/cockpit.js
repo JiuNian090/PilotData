@@ -9,7 +9,11 @@
     ["CP_D", "D"], ["CP_E", "E"], ["CAP_Z", "Z 机长"], ["CAP_A", "A 机长"], ["CAP_C", "C 机长"],
     ["CAP_D", "D 机长"], ["CAP_E", "E 机长"], ["CAP_F", "F 机长"], ["INS", "教员"]
   ];
-  const STAGE_COLOR = { STU: "var(--navy-100)", CP_A1: "var(--navy-500)", CP_A2: "var(--navy-600)", CP_B: "var(--navy-700)", CP_C: "var(--navy-800)", CP_D: "var(--navy-900)", CP_E: "var(--navy-950)", CAP_Z: "var(--green)", CAP_A: "var(--green)", CAP_C: "var(--yellow)", CAP_D: "var(--amber)", CAP_E: "var(--red)", CAP_F: "var(--red)", INS: "var(--gray)" };
+  /* 阶段构成只用一条色阶表达“职业生涯进程”，不借用红/橙/绿风险色，避免与预警混读 */
+  const STAGE_RAMP = ["#DCE6F3", "#CBD9EC", "#B9CDE4", "#A8C0DC", "#96B4D4", "#84A7CB", "#729AC3",
+    "#608DBB", "#4E80B2", "#3D73A9", "#2E64A0", "#225594", "#174681", "#0F386B"];
+  const STAGE_COLOR = {};
+  STAGES.forEach(function (s, i) { STAGE_COLOR[s[0]] = STAGE_RAMP[i] || "#96B4D4"; });
 
   function group(alerts) {
     const g = { red: [], amber: [], yellow: [], gray: [] };
@@ -100,6 +104,10 @@
 
     /* 一、今日运行：左图只回答“风险长什么样”，右列只回答“先找谁” */
     const today = U.el("div", "grid ovsplit");
+    const ovLeft = U.el("div", "ovcol");
+    const ovRight = U.el("div", "ovcol");
+    today.appendChild(ovLeft);
+    today.appendChild(ovRight);
     const dist = U.el("div");
     dist.appendChild(stack([
       { label: "红", value: g.red.length, total: alerts.length, color: "var(--red)", href: "#/alerts?level=red", unit: " 条" },
@@ -107,14 +115,17 @@
       { label: "黄", value: g.yellow.length, total: alerts.length, color: "var(--yellow)", href: "#/alerts?level=yellow", unit: " 条" },
       { label: "灰", value: g.gray.length, total: alerts.length, color: "var(--gray)", href: "#/alerts?level=gray", unit: " 条" }
     ], 16));
-    const legend = U.el("div", "ovlegend");
-    [["红 已逾期/30 天", g.red.length, "red"], ["橙 31–60 天", g.amber.length, "amber"], ["黄 61–90 天", g.yellow.length, "yellow"], ["灰 缺数据", g.gray.length, "gray"]].forEach(function (x) {
-      const i = U.el("span", "ovlg " + x[2]);
-      i.innerHTML = '<b>' + x[1] + "</b> " + U.esc(x[0]);
-      legend.appendChild(i);
+    const lv = U.el("div", "lvrows");
+    [["红", "已逾期或 30 天内", g.red.length, "red"], ["橙", "31–60 天", g.amber.length, "amber"], ["黄", "61–90 天", g.yellow.length, "yellow"], ["灰", "缺数据", g.gray.length, "gray"]].forEach(function (x) {
+      const row = U.el("div", "lvrow");
+      row.innerHTML = '<i class="lvdot ' + x[3] + '"></i><span class="lvn">' + x[0] + '</span><span class="lvd">' + U.esc(x[1]) +
+        '</span><b class="lvq">' + x[2] + '</b><span class="lvs">' + (alerts.length ? Math.round(x[2] / alerts.length * 100) : 0) + "%</span>";
+      row.style.cursor = "pointer";
+      row.onclick = function () { location.hash = "#/alerts?level=" + x[3]; };
+      lv.appendChild(row);
     });
-    dist.appendChild(legend);
-    today.appendChild(U.card({
+    dist.appendChild(lv);
+    ovLeft.appendChild(U.card({
       title: "预警等级分布",
       body: dist,
       actions: [(function () { const b = U.el("button", "btn", "预警管理"); b.onclick = function () { location.hash = "#/alerts"; }; return b; })()]
@@ -123,9 +134,9 @@
     const hotSorted = g.red.concat(g.amber, g.yellow).sort(function (a, b) {
       return (a.days === null ? 9999 : a.days) - (b.days === null ? 9999 : b.days);
     });
-    today.appendChild(U.card({
+    ovRight.appendChild(U.card({
       title: "近期到期事项",
-      body: alertRows(hotSorted, 6),
+      body: alertRows(hotSorted, 5),
       actions: [(function () { const b = U.el("button", "btn", "查看全部 " + (g.red.length + g.amber.length + g.yellow.length) + " 条"); b.onclick = function () { location.hash = "#/alerts"; }; return b; })()]
     }));
     wrap.appendChild(today);
@@ -155,7 +166,7 @@
       { label: "已逾期", value: expired.length, cls: "lv-red", href: "#/creds?state=expired" },
       { label: "30 天内", value: d30.length, cls: "lv-amber", href: "#/creds?state=urgent" },
       { label: "31–60 天", value: d60.length, cls: "lv-yellow", href: "#/creds?state=amber" },
-      { label: "61–90 天", value: d90.length, cls: "lv-navy", href: "#/creds?state=yellow" }
+      { label: "61–90 天", value: d90.length, cls: "lv-gray", href: "#/creds?state=yellow" }
     ];
     const maxBucket = Math.max.apply(null, buckets.map(function (b) { return b.value; }).concat([1]));
     const cb = U.el("div", "bars");
@@ -202,7 +213,10 @@
       body: expBox,
       actions: [(function () { const b = U.el("button", "btn", "相关规则"); b.onclick = function () { location.hash = "#/cycle"; }; return b; })()]
     }));
-    wrap.appendChild(gaps);
+    const credCard = gaps.children[0];
+    const expCard = gaps.children[1];
+    if (credCard) ovLeft.appendChild(credCard);
+    if (expCard) wrap.appendChild(expCard);
 
     root.appendChild(wrap);
   }

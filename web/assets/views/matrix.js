@@ -79,9 +79,13 @@
       const na = D.people.filter(function (p) { return (p.quals || {})[q[0]] === "不涉及"; }).length;
       const emp = D.people.filter(function (p) { return !(p.quals || {})[q[0]]; }).length;
       const off = n - has - na - emp;
+      const parts = [];
+      if (off) parts.push("无 " + off);
+      if (na) parts.push("不涉及 " + na);
+      if (emp) parts.push("未填 " + emp);
       const it = U.el("div", "cov");
       it.innerHTML = '<div class="cn">' + q[1] + '</div><div class="cv">' + has + '</div>' +
-        '<div class="cs">无 ' + off + " · 不涉及 " + na + " · 未填 " + emp + "</div>";
+        '<div class="cs">' + (parts.length ? parts.join(" · ") : "全部具备") + "</div>";
       cov.appendChild(it);
     });
     main.appendChild(cov);
@@ -177,7 +181,7 @@
         if (!d) d = String(a.name).localeCompare(String(b.name), "zh-Hans-CN");
         return d * S.dir;
       });
-      cnt.textContent = rows.length + " / " + D.people.length + " 人";
+      cnt.textContent = rows.length === D.people.length ? "" : rows.length + " / " + D.people.length + " 人";
       reset.style.display = hasFilter() ? "" : "none";
       U.syncHash(U.hashFor(HUB ? "people" : "quals", {
         tab: HUB ? "quals" : "",
