@@ -4,6 +4,7 @@
   const U = root.SZUI;
   const DEFAULTS = { q: "", stage: "all", unit: "all", status: "all", hot: false, sort: "stage", dir: 1 };
   const S = Object.assign({}, DEFAULTS);
+  S.limit = 0;
   const SORTABLE = ["name", "unit", "stage", "since", "pct", "totalH", "en", "age", "alert", "stale"];
   const STATUS = ["all", "grow", "ready", "red", "ins", "stu", "unknown", "missing"];
 
@@ -71,7 +72,7 @@
     const gapN = D.people.filter(function (p) { return p.status && p.status.key === "unknown"; }).length;
     const staleN = D.people.filter(function (p) { return p.staleDays !== null && p.staleDays > 180; }).length;
     kpis.appendChild(U.kpi({ label: "在册人员", value: D.people.length, sub: "含学员 " + D.people.filter(function (p) { return p.stage === "STU"; }).length + " 人" }));
-    kpis.appendChild(U.kpi({ label: "红橙预警", value: hotN, level: "red", sub: "本月待处理" }));
+    kpis.appendChild(U.kpi({ label: "红橙预警人员", value: hotN, level: "red", sub: "按人员去重" }));
     kpis.appendChild(U.kpi({ label: "数据不足", value: gapN, level: "gray", sub: "字段缺失，无法判定" }));
     kpis.appendChild(U.kpi({ label: "主档超 180 天", value: staleN, level: "amber", sub: "超过 180 天未更新" }));
     main.appendChild(kpis);
@@ -80,17 +81,22 @@
     const bar = U.el("div", "filters");
     const q = U.el("input");
     q.type = "search"; q.placeholder = "姓名 / 员工号 / 班组"; q.value = S.q;
-    q.oninput = function () { S.q = q.value.trim(); paint(); };
+    q.setAttribute("aria-label", "搜索姓名、员工号或班组");
+    let qt = null;
+    q.oninput = function () { clearTimeout(qt); qt = setTimeout(function () { S.q = q.value.trim(); paint(); }, 180); };
     bar.appendChild(q);
     const selStage = U.el("select"); optionRow(selStage, "all", "全部阶段");
+    selStage.setAttribute("aria-label", "按阶段筛选");
     stages.forEach(function (s) { optionRow(selStage, s.v, s.t); });
     selStage.value = S.stage; selStage.onchange = function () { S.stage = selStage.value; paint(); };
     bar.appendChild(selStage);
     const selUnit = U.el("select"); optionRow(selUnit, "all", "全部班组");
+    selUnit.setAttribute("aria-label", "按班组筛选");
     units.forEach(function (u) { optionRow(selUnit, u, u + " 组"); });
     selUnit.value = S.unit; selUnit.onchange = function () { S.unit = selUnit.value; paint(); };
     bar.appendChild(selUnit);
     const selSt = U.el("select");
+    selSt.setAttribute("aria-label", "按状态筛选");
     [["all", "全部状态"], ["grow", "培养中"], ["ready", "条件已满足"], ["red", "红线"], ["ins", "教员"], ["stu", "学员"], ["unknown", "数据不足"], ["missing", "未建档"]]
       .forEach(function (o) { optionRow(selSt, o[0], o[1]); });
     selSt.value = S.status; selSt.onchange = function () { S.status = selSt.value; paint(); };
@@ -102,6 +108,7 @@
     reset.onclick = function () {
       S.q = ""; S.stage = "all"; S.unit = "all"; S.status = "all"; S.hot = false;
       S.sort = DEFAULTS.sort; S.dir = DEFAULTS.dir;
+      S.limit = U.isNarrow ? (U.isNarrow() ? 25 : 100000) : 100000;
       q.value = ""; selStage.value = "all"; selUnit.value = "all"; selSt.value = "all";
       hotBtn.classList.remove("on");
       paint();
@@ -109,6 +116,7 @@
     bar.appendChild(reset);
     bar.appendChild(U.el("span", "sp"));
     const cnt = U.el("span", "cnt", "");
+    cnt.setAttribute("aria-live", "polite");
     bar.appendChild(cnt);
     const exp = U.el("button", "btn", "导出 CSV");
     exp.onclick = function () { exportCsv(rowsNow()); };
@@ -140,11 +148,20 @@
     COLS.forEach(function (c) {
       const th = U.el("th", c.cls, U.esc(c.t));
       th.setAttribute("data-k", c.k);
+      th.tabIndex = 0;
+      th.setAttribute("role", "button");
+      th.setAttribute("aria-sort", "none");
+      th.title = "按此列排序";
       if (c.k === S.sort) th.className = c.cls + " on " + (S.dir > 0 ? "asc" : "desc");
       th.onclick = function () {
         if (S.sort === c.k) S.dir = -S.dir;
         else { S.sort = c.k; S.dir = 1; }
         paint();
+      };
+      th.onkeydown = function (e) {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        th.click();
       };
       htr.appendChild(th);
     });
@@ -155,6 +172,8 @@
     box.appendChild(tbl);
     card.appendChild(box);
     main.appendChild(card);
+    const moreBox = U.el("div", "more");
+    main.appendChild(moreBox);
 
     function match(p) {
       if (S.stage !== "all" && p.stage !== S.stage) return false;
@@ -206,7 +225,7 @@
     }
 
     function paint() {
-      const rows = rowsNow().slice().sort(function (a, b) {
+      const allRows = rowsNow().slice().sort(function (a, b) {
         const x = sortVal(a, S.sort), y = sortVal(b, S.sort);
         let d;
         if (typeof x === "string" || typeof y === "string") d = String(x).localeCompare(String(y), "zh-Hans-CN");
@@ -214,7 +233,9 @@
         if (!d) d = String(a.name).localeCompare(String(b.name), "zh-Hans-CN");
         return d * S.dir;
       });
-      cnt.textContent = rows.length === D.people.length ? "" : rows.length + " / " + D.people.length + " 人";
+      if (!S.limit) S.limit = (U.isNarrow && U.isNarrow()) ? 25 : 100000;
+      const rows = allRows.slice(0, S.limit);
+      cnt.textContent = allRows.length === D.people.length ? D.people.length + " 人" : allRows.length + " / " + D.people.length + " 人";
       reset.style.display = hasFilter() ? "" : "none";
       U.syncHash(U.hashFor("people", {
         tab: HUB ? "roster" : "",
@@ -229,6 +250,7 @@
       [].slice.call(htr.children).forEach(function (th) {
         const k = th.getAttribute("data-k");
         th.className = COLS.filter(function (c) { return c.k === k; })[0].cls + (k === S.sort ? " on " + (S.dir > 0 ? "asc" : "desc") : "");
+        th.setAttribute("aria-sort", k === S.sort ? (S.dir > 0 ? "ascending" : "descending") : "none");
       });
       tb.innerHTML = "";
       rows.forEach(function (p) {
@@ -254,12 +276,18 @@
           "<td>" + en + "</td>" +
           '<td class="n">' + (p.age ? p.age + (p.ageEst ? "*" : "") : '<span class="mini gray">—</span>') + "</td>" +
           '<td class="n">' + alertDot(list) + "</td>" +
-          '<td class="dt" title="' + U.esc(short(p.modifiedAt)) + '">' + U.esc(short(p.modifiedAt).slice(5, 10)) + " " + stale + "</td>";
+          '<td class="dt" title="' + U.esc(short(p.modifiedAt)) + '"><div>' + U.esc(short(p.modifiedAt).slice(0, 10)) + "</div>" + (stale ? '<div class="mini gray">' + stale + "</div>" : "") + "</td>";
         tr.onclick = function () { location.hash = "#/person/" + encodeURIComponent(p.id); };
         tb.appendChild(tr);
       });
       if (!rows.length) tb.innerHTML = '<tr><td colspan="' + COLS.length + '"><div class="empty">无匹配人员</div></td></tr>';
       if (U.adaptTables) U.adaptTables(card);
+      moreBox.innerHTML = "";
+      if (allRows.length > rows.length) {
+        const more = U.el("button", "btn ghost", "显示更多（剩余 " + (allRows.length - rows.length) + " 人）");
+        more.onclick = function () { S.limit += 50; paint(); };
+        moreBox.appendChild(more);
+      }
     }
     paint();
 

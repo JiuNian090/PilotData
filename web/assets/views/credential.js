@@ -51,7 +51,7 @@
 
     const kpis = U.el("div", "grid kpis five");
     const coveredPeople = people.filter(function (p) { return (p.cred || []).some(function (c) { return c.state !== "missing" && c.state !== "na"; }); }).length;
-    kpis.appendChild(U.kpi({ label: "有到期日记录", value: dated.length, sub: "覆盖 " + coveredPeople + " 人 / 共 " + all.length + " 条（含缺失）" }));
+    kpis.appendChild(U.kpi({ label: "已录资质", value: all.filter(function (x) { return x.c.state !== "missing" && x.c.state !== "na"; }).length, sub: "含到期日 " + dated.length + " 条 · 覆盖 " + coveredPeople + " 人" }));
     kpis.appendChild(U.kpi({ label: "已逾期", value: expired.length, level: expired.length ? "red" : "", sub: expired.length ? "本月待处理" : "无逾期" }));
     kpis.appendChild(U.kpi({ label: "30 天内", value: d30.length, level: d30.length ? "red" : "", sub: "0–30 天到期" }));
     kpis.appendChild(U.kpi({ label: "31–90 天", value: d60.length + d90.length, level: (d60.length + d90.length) ? "amber" : "", sub: "31–60 天 " + d60.length + " · 61–90 天 " + d90.length }));
@@ -61,24 +61,30 @@
     /* 筛选 */
     const bar = U.el("div", "filters");
     const st = U.el("select");
+    st.setAttribute("aria-label", "按到期状态筛选");
     st.innerHTML = '<option value="all">全部状态</option><option value="expired">已逾期</option><option value="urgent">逾期或 30 天内</option>' +
       '<option value="amber">31–60 天</option><option value="yellow">61–90 天</option><option value="valid">90 天以上</option>';
     st.value = S.state; st.onchange = function () { S.state = st.value; paint(); };
     bar.appendChild(st);
 
     const tt = U.el("select");
+    tt.setAttribute("aria-label", "按资质类型筛选");
     tt.innerHTML = '<option value="all">全部资质</option>' + ORDER.map(function (k) { return '<option value="' + k + '">' + U.esc(labelMap[k]) + "</option>"; }).join("");
     tt.value = S.type; tt.onchange = function () { S.type = tt.value; paint(); };
     bar.appendChild(tt);
 
     const un = U.el("select");
+    un.setAttribute("aria-label", "按班组筛选");
     un.innerHTML = '<option value="all">全部班组</option>' + units.map(function (u) { return '<option value="' + U.esc(u) + '">' + U.esc(u) + "</option>"; }).join("");
     un.value = S.unit; un.onchange = function () { S.unit = un.value; paint(); };
     bar.appendChild(un);
 
     const q = U.el("input");
+    q.type = "search";
     q.placeholder = "姓名 / 工号"; q.value = S.q;
-    q.oninput = function () { S.q = q.value.trim(); paint(); };
+    q.setAttribute("aria-label", "搜索姓名或工号");
+    let qt = null;
+    q.oninput = function () { clearTimeout(qt); qt = setTimeout(function () { S.q = q.value.trim(); paint(); }, 180); };
     bar.appendChild(q);
 
     if (S.person) {
@@ -94,6 +100,7 @@
     bar.appendChild(U.el("span", "sp"));
 
     const cnt = U.el("span", "cnt", "");
+    cnt.setAttribute("aria-live", "polite");
     bar.appendChild(cnt);
     wrap.appendChild(bar);
 
@@ -110,6 +117,8 @@
     box.appendChild(tbl);
     card.appendChild(box);
     wrap.appendChild(card);
+    const moreBox = U.el("div", "more");
+    wrap.appendChild(moreBox);
 
     /* 覆盖度 */
     const covCard = U.el("section", "card");
@@ -145,8 +154,10 @@
     }
 
     function paint() {
-      const rows = rowsNow();
-      cnt.textContent = rows.length + " 条";
+      const allRows = rowsNow();
+      if (!S.limit) S.limit = (U.isNarrow && U.isNarrow()) ? 20 : 100000;
+      const rows = allRows.slice(0, S.limit);
+      cnt.textContent = allRows.length + " 条";
       tb.innerHTML = rows.map(function (x) {
         return '<tr style="cursor:pointer" data-id="' + U.esc(x.p.id) + '">' +
           "<td><b>" + U.esc(x.p.name) + '</b><span class="mini gray">' + U.esc(x.p.id || "") + "</span></td>" +
@@ -172,6 +183,12 @@
           '<td><span class="tag ' + cls + '">' + cov + "%</span></td></tr>";
       }).join("");
       if (U.adaptTables) U.adaptTables(card);
+      moreBox.innerHTML = "";
+      if (allRows.length > rows.length) {
+        const more = U.el("button", "btn ghost morebtn", "显示更多（剩余 " + (allRows.length - rows.length) + " 条）");
+        more.onclick = function () { S.limit += 40; paint(); };
+        moreBox.appendChild(more);
+      }
     }
 
     tbl.addEventListener("click", function (e) {

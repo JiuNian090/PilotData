@@ -26,6 +26,18 @@
   function overview(p) {
     const pipe = p.pipe || {}, upg = p.upg || {};
     const html = [];
+    const al = alertsOf(p);
+    const items = p.items || [];
+    const unmet = items.filter(function (i) { return i.met === false; }).length;
+    const unknown = items.filter(function (i) { return i.met !== true && i.met !== false; }).length;
+    const x = p.plan || (root.SZLifecycle ? root.SZLifecycle.plan(p) : null);
+    const next = x && x.nextAction ? x.nextAction.label : "";
+    html.push('<h5 class="dsub">当前状态</h5><div class="statrow">' +
+      '<div class="stat' + (al.length ? " red" : "") + '"><div class="k">预警</div><div class="v">' + al.length + '<small>条</small></div></div>' +
+      '<div class="stat' + (unmet ? " amber" : "") + '"><div class="k">硬性项未满足</div><div class="v">' + unmet + (unknown ? ' <small>另 ' + unknown + ' 项待判定</small>' : "") + "</div></div>" +
+      '<div class="stat' + (p.credUrgent ? " amber" : "") + '"><div class="k">到期资质</div><div class="v">' + (p.credUrgent || 0) + '<small>项</small></div></div>' +
+      "</div>");
+    if (next) html.push('<div class="note" style="margin:8px 0 14px">下一步：' + esc(next) + "</div>");
     html.push('<h5 class="dsub">基本信息</h5><div class="dform">');
     html.push(frow("员工号", dash(p.id)));
     html.push(frow("班组", dash(p.unit)));

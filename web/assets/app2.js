@@ -115,17 +115,33 @@ const NAV_FLAT = [];
     return null;
   }
 
-  /* 审班提示：单独放在“功能导引”上方，不和分组导航混在一起 */
+  function badgeTitle(k, n) {
+    if (k === "alerts") return "红橙预警 " + n + " 条（按条计）";
+    if (k === "people") return "在册 " + n + " 人";
+    if (k === "creds") return "临近到期 " + n + " 条";
+    if (k === "lifecycle") return "未达标项 " + n + " 人";
+    if (k === "quality" || k === "cycle") return "无法判定 " + n + " 条";
+    if (k === "events") return "有记录 " + n + " 人";
+    return "";
+  }
+
+  /* 审班提示：单独放在“功能索引”上方，不和分组导航混在一起 */
   function auditPin(view, onPick) {
     const it = NAV_FLAT.filter(function (x) { return x.k === "audit"; })[0];
     if (!it) return null;
     const b = U.el("button", "navi navpin" + (view === "audit" ? " on" : ""));
     b.type = "button";
     b.title = it.d || it.t;
+    let hasAudit = false;
+    try {
+      const A = root.SZAuditData && root.SZAuditData.load && root.SZAuditData.load();
+      hasAudit = !!(A && (A.flights || []).length);
+    } catch (e) {}
+    if (hasAudit) b.classList.add("has");
     const badge = navBadge(it.k);
     b.innerHTML = '<span class="nic">' + U.esc(it.ic || "\u00b7") + "</span>" +
       '<span class="ntx"><b>' + U.esc(it.t) + "</b></span>" +
-      (badge ? '<span class="nn' + (badge.hot ? " hot" : badge.warm ? " warm" : "") + '">' + badge.t + "</span>" : "");
+      (badge ? '<span class="nn' + (badge.hot ? " hot" : badge.warm ? " warm" : "") + '" title="' + U.esc(badgeTitle(it.k, badge.t)) + '">' + badge.t + "</span>" : "");
     b.onclick = function () { resetScroll(); if (onPick) onPick(); location.hash = "#/" + it.k; };
     return b;
   }
@@ -156,7 +172,7 @@ const NAV_FLAT = [];
         const badge = navBadge(it.k);
         b.innerHTML = '<span class="nic">' + U.esc(it.ic || "\u00b7") + "</span>" +
           '<span class="ntx"><b>' + U.esc(it.t) + "</b></span>" +
-          (badge ? '<span class="nn' + (badge.hot ? " hot" : badge.warm ? " warm" : "") + '">' + badge.t + "</span>" : "");
+          (badge ? '<span class="nn' + (badge.hot ? " hot" : badge.warm ? " warm" : "") + '" title="' + U.esc(badgeTitle(it.k, badge.t)) + '">' + badge.t + "</span>" : "");
         b.onclick = function () { resetScroll(); if (onPick) onPick(); location.hash = "#/" + it.k; };
         list.appendChild(b);
         items.push({ it: it, b: b });
@@ -179,7 +195,7 @@ const NAV_FLAT = [];
     function apply() {
       recs.forEach(function (r) {
         const curGroup = view === PIN ? "" : (root.SZNav.groupOf(view) || "今日工作");
-        const auto = opened[r.g.g] !== undefined ? !!opened[r.g.g] : r.g.g === curGroup;
+        const auto = opened[r.g.g] !== undefined ? !!opened[r.g.g] : true;
         r.sec.classList.toggle("open", auto);
       });
     }
@@ -245,7 +261,7 @@ const NAV_FLAT = [];
       });
     };
 
-    const cl = U.el("button", "btn ghost", "清除本机数据");
+    const cl = U.el("button", "btn ghost danger-outline", "清除本机数据");
     cl.onclick = function () {
       U.ask({
         title: "清除本机数据并退出",
@@ -303,8 +319,7 @@ const NAV_FLAT = [];
     const src = srcInfo();
     const bar = U.el("div", "topbar");
     const burger = U.el("button", "mnav-btn", "\u2630");
-    burger.setAttribute("aria-label", "打开目录");
-    burger.setAttribute("aria-label", "\u6253\u5f00\u5bfc\u822a");
+    burger.setAttribute("aria-label", "打开导航");
     burger.onclick = function () { openMNav(); };
     bar.appendChild(burger);
     const grp = root.SZNav.groupOf(view);
@@ -637,6 +652,7 @@ const NAV_FLAT = [];
     main.appendChild(topbar(isPerson ? "person" : key));
     const wrap = U.el("div", "wrap");
     wrap.id = "main";
+    wrap.tabIndex = -1;
     main.appendChild(wrap);
 
     /* 打印页眉：屏幕上是隐藏的，@media print 才显示；签字栏供经理手签后扫描 */
@@ -719,6 +735,7 @@ const NAV_FLAT = [];
     main.appendChild(topbar("overview"));
     const wrap = U.el("div", "wrap");
     wrap.id = "main";
+    wrap.tabIndex = -1;
     const ph = U.el("div", "card");
     ph.style.height = "320px";
     wrap.appendChild(ph);

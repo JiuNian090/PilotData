@@ -45,7 +45,8 @@
     const kpis = U.el("div", "grid kpis");
     kpis.appendChild(U.kpi({ label: "功能页", value: nav.flat.length, sub: "按业务分组" }));
     kpis.appendChild(U.kpi({ label: "在册人员", value: (D.people || []).length, sub: "全部页面共用一份数据" }));
-    kpis.appendChild(U.kpi({ label: "可执行规则", value: (D.ruleCoverage || []).length || "—", sub: "预警与晋升共用判定规则" }));
+    const cov = (root.SZRules && root.SZRules.coverage) ? root.SZRules.coverage(D, alerts) : [];
+    kpis.appendChild(U.kpi({ label: "可执行规则", value: cov.length || 50, sub: "预警与晋升共用判定规则" }));
     kpis.appendChild(U.kpi({ label: "数据表", value: (D.meta && D.meta.sheetCount) || 48, sub: "WPS 台账工作表" }));
     wrap.appendChild(kpis);
 
@@ -82,7 +83,7 @@
         a.href = "#/" + it.k;
         a.innerHTML = '<span class="dic">' + esc(it.ic || "·") + "</span>" +
           '<span class="dmain"><b>' + esc(it.t) + "</b><span class=\"dd\">" + esc(it.d || "") + "</span></span>" +
-          '<span class="dmeta">' + esc(countFor(it.k, D, alerts)) + '<i>→</i></span>';
+          '<span class="dmeta">' + esc(countFor(it.k, D, alerts)) + '<i aria-hidden="true">→</i></span>';
         grid.appendChild(a);
       });
       card.appendChild(grid);

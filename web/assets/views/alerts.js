@@ -168,13 +168,13 @@
     box.style.overflowY = "visible";
     box.style.overflowX = "auto";
 
-    const tbl = U.el("table", "tbl");
+    const tbl = U.el("table", "tbl alerts");
     tbl.style.tableLayout = "fixed";
     tbl.innerHTML = "<thead><tr>" +
-      '<th style="width:58px">级别</th><th style="width:64px">姓名</th><th style="width:64px">班组</th><th style="width:104px">阶段</th>' +
+      '<th style="width:66px">级别</th><th style="width:64px">姓名</th><th style="width:76px">班组</th><th style="width:140px">阶段</th>' +
       "<th>事项</th>" +
-      '<th style="width:140px">条款</th><th style="width:96px">到期</th><th style="width:104px">剩余天数</th>' +
-      "<th>动作摘要</th></tr></thead>";
+      '<th style="width:132px">条款</th><th style="width:88px">到期</th><th style="width:96px">剩余天数</th>' +
+      '<th style="width:210px">动作摘要</th></tr></thead>';
     const tb = U.el("tbody");
     list.forEach((a) => {
       const tr = U.el("tr");
@@ -190,8 +190,8 @@
         '<td class="c">' + (a.clause ? U.clauseTag(a.clause) : "—") + "</td>" +
         "<td>" + U.esc(a.due || "—") + "</td>" +
         "<td>" + daysHtml(a) + "</td>" +
-        '<td title="' + U.esc(a.action || "") + '">' + U.esc(clip(a.action, 56)) + "</td>";
-      [0, 1, 2, 3, 4, 5, 6, 7, 8].forEach((i) => {
+        '<td title="' + U.esc(a.action || "") + '"><span class="act">' + U.esc(a.action || "—") + "</span></td>";
+      [0, 1, 2, 3, 4, 5, 6, 7].forEach((i) => {
         const td = tr.children[i];
         if (!td) return;
         td.style.whiteSpace = "nowrap";
@@ -334,21 +334,10 @@
 
     host.innerHTML = "";
 
-    /* ---------- 顶部快筛：类别 → 级别 → 业务类型 → 检索/班组/导出 ---------- */
+    /* ---------- 顶部快筛：级别 → 检索/班组/导出；类别与类型收进“分类筛选” ---------- */
     const bar = U.el("div", "filters");
     bar.style.flexDirection = "column";
     bar.style.alignItems = "stretch";
-
-    const catRow = U.el("div", "catrow");
-    catRow.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center";
-    catRow.appendChild(U.el("span", "flabel", "类别"));
-    CAT_TABS.forEach((d) => {
-      const b = U.el("button", "fchip" + (st.cat === d.k ? " on" : ""), U.esc(d.t) + " <b>0</b>");
-      b.onclick = () => { if (!host.isConnected) return; st.cat = d.k; apply(); };
-      catBtns[d.k] = b;
-      catRow.appendChild(b);
-    });
-    bar.appendChild(catRow);
 
     const lvRow = U.el("div", "stabs");
     lvRow.style.marginLeft = "0";
@@ -363,6 +352,16 @@
     });
     bar.appendChild(lvRow);
 
+    const catRow = U.el("div", "catrow");
+    catRow.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center";
+    catRow.appendChild(U.el("span", "flabel", "类别"));
+    CAT_TABS.forEach((d) => {
+      const b = U.el("button", "fchip" + (st.cat === d.k ? " on" : ""), U.esc(d.t) + " <b>0</b>");
+      b.onclick = () => { if (!host.isConnected) return; st.cat = d.k; apply(); };
+      catBtns[d.k] = b;
+      catRow.appendChild(b);
+    });
+
     const kindRow = U.el("div", "kindrow");
     kindRow.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center";
     kindRow.appendChild(U.el("span", "flabel", "类型"));
@@ -372,7 +371,13 @@
       kindBtns[d.k] = b;
       kindRow.appendChild(b);
     });
-    bar.appendChild(kindRow);
+
+    const adv = U.el("details", "advf");
+    const advSum = U.el("summary", null, "分类筛选");
+    adv.appendChild(advSum);
+    adv.appendChild(catRow);
+    adv.appendChild(kindRow);
+    bar.appendChild(adv);
 
     const ctlRow = U.el("div");
     ctlRow.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center";
@@ -380,6 +385,7 @@
     const search = U.el("input");
     search.type = "search";
     search.placeholder = "姓名 / 事项 / 条款 / 依据";
+    search.setAttribute("aria-label", "搜索姓名、事项、条款或依据");
     search.value = st.text;
     let timer = null;
     search.oninput = () => {
@@ -401,6 +407,7 @@
     }
 
     const usel = U.el("select");
+    usel.setAttribute("aria-label", "按班组筛选");
     usel.innerHTML = '<option value="all">全部班组</option>' + st.units.map((u) =>
       '<option value="' + U.esc(u) + '">' + U.esc(u) + "组</option>").join("");
     usel.value = st.unit;
@@ -409,6 +416,7 @@
 
     ctlRow.appendChild(U.el("span", "sp"));
     const cnt = U.el("span", "cnt", "");
+    cnt.setAttribute("aria-live", "polite");
     ctlRow.appendChild(cnt);
 
     const reset = U.el("button", "btn ghost", "清除筛选");
@@ -450,7 +458,10 @@
       LV_TABS.forEach((d) => { lvBtns[d.k].classList.toggle("on", st.level === d.k); });
       KIND_TABS.forEach((d) => { kindBtns[d.k].classList.toggle("on", st.kind === d.k); });
       CAT_TABS.forEach((d) => { catBtns[d.k].classList.toggle("on", st.cat === d.k); });
-      cnt.textContent = current.length === all.length ? "" : current.length + " / " + all.length + " 条";
+      cnt.textContent = current.length === all.length
+        ? all.length + " 条"
+        : current.length + " / " + all.length + " 条";
+      advSum.textContent = "分类筛选" + ((st.cat !== "all" || st.kind !== "all") ? " · 已选" : "");
       const filtered = st.level !== "all" || st.kind !== "all" || st.cat !== "all" || st.unit !== "all" || !!st.text || !!st.pid;
       reset.style.display = filtered ? "" : "none";
       syncHash(st);
@@ -475,10 +486,18 @@
         ? CATS.filter((def) => current.some((a) => catOf(a) === def.k))
         : [catDef(st.cat)];
       body.appendChild(summaryCard(all.filter((a) => matches(a, st, "cat")), pick));
+      const limit = st.limit || (U.isNarrow && U.isNarrow() ? 10 : 100000);
       shown.forEach((def) => {
         const list = current.filter((a) => catOf(a) === def.k).sort(bySeverity);
-        body.appendChild(sectionCat(def, list, portrait));
+        body.appendChild(sectionCat(def, list.slice(0, limit), portrait));
+        if (list.length > limit) {
+          const more = U.el("button", "btn ghost morebtn", "显示更多（剩余 " + (list.length - limit) + " 条）");
+          more.style.margin = "10px 0 0";
+          more.onclick = function () { if (!host.isConnected) return; st.limit = limit + 20; apply(); };
+          body.appendChild(more);
+        }
       });
+      if (U.adaptTables) U.adaptTables(host);
     }
 
     apply();

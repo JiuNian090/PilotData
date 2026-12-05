@@ -52,7 +52,7 @@
     head.appendChild(ht);
     wrap.appendChild(head);
 
-    const kp = U.el("div", "kpis");
+    const kp = U.el("div", "kpis three");
     kp.appendChild(U.kpi({ label: "页数", value: KB.pages.length, sub: "按 PDF 页码" }));
     kp.appendChild(U.kpi({ label: "章节", value: (KB.chapters || []).length, sub: "按训练提纲分章" }));
     kp.appendChild(U.kpi({ label: "规则引用", value: (TU.list() || []).length, sub: "规则引用的训练页" }));

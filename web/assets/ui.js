@@ -135,15 +135,31 @@
     mask = el("div", "mask");
     mask.onclick = function () { closeDrawer(); };
     drw = el("aside", "drawer");
+    drw.setAttribute("role", "dialog");
+    drw.setAttribute("aria-modal", "true");
+    drw.setAttribute("aria-labelledby", "dwTitle");
+    drw.tabIndex = -1;
     drw.innerHTML = '<header><button class="bk" id="dwBack" aria-label="返回上一级" style="display:none">‹</button><div style="flex:1;min-width:0"><h3 id="dwTitle">—</h3><div class="dd" id="dwSub" style="font-size:12px;color:var(--muted)"></div></div>' +
       '<button class="x" id="dwX" aria-label="关闭">×</button></header><div class="body" id="dwBody"></div>';
     document.body.appendChild(mask);
     document.body.appendChild(drw);
     $("#dwX").onclick = function () { closeDrawer(); };
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && drw.classList.contains("on")) closeDrawer();
+    });
+    drw.addEventListener("keydown", function (e) {
+      if (e.key !== "Tab" || !drw.classList.contains("on")) return;
+      const f = [].slice.call(drw.querySelectorAll('button:not([disabled]),[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'))
+        .filter(function (n) { return n.offsetParent !== null; });
+      if (!f.length) return;
+      const first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    });
   }
   let histDepth = 0;      // 抽屉压入的历史层数，让手机返回手势先退抽屉
   let closingAll = false;
+  let lastFocus = null;
   const viewStack = [];   // 上一级抽屉的 DOM 快照（节点保留原事件），返回时原样恢复
 
   function snapshotView() {
@@ -175,6 +191,7 @@
   }
   function openDrawer(o, isBack) {
     ensureDrawer();
+    if (!drw.classList.contains("on")) lastFocus = document.activeElement;
     if (!isBack && drw.classList.contains("on")) viewStack.push(snapshotView());
     if (!isBack) {
       try { history.pushState({ __drawer: 1 }, ""); histDepth++; } catch (e) { /* 老内核忽略 */ }
@@ -204,6 +221,8 @@
     if (typeof o.onRender === "function") o.onRender(b);
     updateBack();
     lockScroll();
+    const x = $("#dwX");
+    if (x && !isBack) setTimeout(function () { try { x.focus({ preventScroll: true }); } catch (e) { x.focus(); } }, 0);
   }
   function closeDrawer(fromHistory) {
     if (!drw) return;
@@ -213,6 +232,11 @@
     drw.classList.remove("on");
     mask.classList.remove("on");
     unlockScroll();
+    const back = (lastFocus && lastFocus !== document.body && lastFocus.isConnected && !drw.contains(lastFocus)) ? lastFocus : document.getElementById("main");
+    if (back && typeof back.focus === "function") {
+      try { back.focus({ preventScroll: true }); } catch (e) {}
+    }
+    lastFocus = null;
   }
   /* 手机返回手势/返回键：有上一级抽屉就先退一级，否则关闭抽屉 */
   window.addEventListener("popstate", function () {
@@ -328,6 +352,10 @@
         if (typeof tr.onclick === "function") {
           c.classList.add("clickable");
           c.onclick = tr.onclick;
+        } else if (tr.hasAttribute("data-id")) {
+          const id = tr.getAttribute("data-id");
+          c.classList.add("clickable");
+          c.onclick = function () { if (id) location.hash = "#/person/" + encodeURIComponent(id); };
         }
         box.appendChild(c);
       });
@@ -423,11 +451,15 @@
     el.querySelectorAll("select:not([aria-label])").forEach(function (s) {
       s.setAttribute("aria-label", s.getAttribute("title") || s.getAttribute("name") || "筛选条件");
     });
-    el.querySelectorAll("[onclick], .kpi, .li, .bar, .qc, .stg, .dircard, .lvrow, .cap").forEach(function (n) {
+    el.querySelectorAll(".card > header > h3").forEach(function (h) {
+      h.setAttribute("role", "heading");
+      h.setAttribute("aria-level", "2");
+    });
+    el.querySelectorAll("[onclick], .kpi, .li, .bar, .qc, .stg, .dircard, .lvrow, .cap, tr[data-id], .mcard.clickable").forEach(function (n) {
       if (typeof n.onclick !== "function" && !n.hasAttribute("onclick")) return;
       const tag = (n.tagName || "").toLowerCase();
       if (tag === "button" || tag === "a" || n.getAttribute("role") === "button") return;
-      n.setAttribute("role", "button");
+      n.setAttribute("role", n.hasAttribute("data-id") ? "link" : "button");
       if (!n.hasAttribute("tabindex")) n.setAttribute("tabindex", "0");
       if (!n.__kb) {
         n.__kb = true;
@@ -436,10 +468,22 @@
         });
       }
     });
+    el.querySelectorAll("tr").forEach(function (tr) {
+      if (typeof tr.onclick !== "function" && !tr.hasAttribute("data-id")) return;
+      if (tr.querySelector("button,a,input,select")) return;
+      tr.setAttribute("role", tr.hasAttribute("data-id") ? "link" : "button");
+      tr.tabIndex = 0;
+      if (!tr.__kb) {
+        tr.__kb = true;
+        tr.addEventListener("keydown", function (e) {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tr.click(); }
+        });
+      }
+    });
     el.querySelectorAll("button:not([aria-label])").forEach(function (b) {
       const tx = (b.textContent || "").trim();
-      if (!tx || tx.length <= 2) {
-        b.setAttribute("aria-label", /(^|\s)x(\s|$)/.test(b.className) ? "关闭" : (b.className.indexOf("mnav-btn") >= 0 ? "打开目录" : "操作"));
+      if (!tx || tx === "×" || tx === "x") {
+        b.setAttribute("aria-label", /(^|\s)x(\s|$)/.test(b.className) ? "关闭" : (b.className.indexOf("mnav-btn") >= 0 ? "打开导航" : "操作"));
       }
     });
   }

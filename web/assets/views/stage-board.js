@@ -91,16 +91,6 @@
     }
     axisBody.addEventListener("scroll", syncAxis, { passive: true });
     window.addEventListener("resize", syncAxis);
-    axisBody.addEventListener("wheel", function (e) {
-      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
-      const max = axisBody.scrollWidth - axisBody.clientWidth;
-      if (max <= 1) return;
-      const atStart = axisBody.scrollLeft <= 0;
-      const atEnd = axisBody.scrollLeft >= max - 1;
-      if ((e.deltaY < 0 && atStart) || (e.deltaY > 0 && atEnd)) return;
-      axisBody.scrollLeft += e.deltaY;
-      e.preventDefault();
-    }, { passive: false });
     axisBody.setAttribute("tabindex", "0");
     axisBody.setAttribute("role", "group");
     axisBody.setAttribute("aria-label", "阶段与要求，可用左右方向键横向浏览");

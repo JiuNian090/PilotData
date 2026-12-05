@@ -137,7 +137,7 @@
     ovRight.appendChild(U.card({
       title: "近期到期事项",
       body: alertRows(hotSorted, 5),
-      actions: [(function () { const b = U.el("button", "btn", "查看全部 " + (g.red.length + g.amber.length + g.yellow.length) + " 条"); b.onclick = function () { location.hash = "#/alerts"; }; return b; })()]
+      actions: [(function () { const b = U.el("button", "btn", "查看全部"); b.onclick = function () { location.hash = "#/alerts"; }; return b; })()]
     }));
     wrap.appendChild(today);
 

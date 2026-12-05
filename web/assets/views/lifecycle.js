@@ -45,7 +45,7 @@
       }
     }) : null;
 
-    const kpis = U.el("div", "grid kpis");
+    const kpis = U.el("div", "grid kpis five");
     kpis.appendChild(U.kpi({ label: "在册人员", value: people.length, sub: "纳入规划模型 " + list.length + " 人" }));
     kpis.appendChild(U.kpi({ label: "可报检", value: counts.ready || 0, level: counts.ready ? "green" : "", sub: "硬性项已齐" }));
     kpis.appendChild(U.kpi({ label: "未达标项", value: counts.blocked || 0, level: counts.blocked ? "amber" : "", sub: "经历或检查未达要求" }));
@@ -97,7 +97,7 @@
     card.appendChild(hd);
     const box = U.el("div", "tblwrap");
     const tbl = U.el("table", "tbl");
-    tbl.innerHTML = '<thead><tr><th>人员</th><th>阶段</th><th>下一站</th><th>就绪</th><th>状态</th><th>未达标项</th><th>下一动作</th><th>预计达标</th></tr></thead><tbody></tbody>';
+    tbl.innerHTML = '<thead><tr><th>人员</th><th>阶段</th><th>下一站</th><th>就绪</th><th>状态</th><th>未达标项 / 处置</th><th class="eta">预计达标</th></tr></thead><tbody></tbody>';
     const tb = tbl.querySelector("tbody");
     box.appendChild(tbl);
     card.appendChild(box);
@@ -131,6 +131,7 @@
         }).join(" ");
         const more = (x.blockers || []).length > 2 ? ' <span class="mini gray">+' + ((x.blockers || []).length - 2) + "</span>" : "";
         const act = x.nextAction ? esc(x.nextAction.label) : "—";
+        const showAct = act !== "—" && !(x.blockers || []).some(function (b) { return b.label && act.indexOf(esc(b.label)) >= 0; });
         let ready = '<span class="mini gray">—</span>';
         if (x.score !== null && x.score !== undefined) {
           const v = Math.max(0, Math.min(100, Number(x.score) || 0));
@@ -145,11 +146,16 @@
           "<td>" + esc(x.nextLabel || "—") + "</td>" +
           "<td>" + ready + "</td>" +
           '<td><span class="tag ' + sm.cls + '">' + sm.t + "</span></td>" +
-          "<td>" + (bl || '<span class="mini gray">—</span>') + more + "</td>" +
-          "<td>" + act + "</td>" +
-          '<td class="mini gray">' + esc(x.eta || "—") + "</td>" +
+          "<td>" + (bl || '<span class="mini gray">—</span>') + more +
+            (showAct ? '<div class="mini gray" style="margin-top:3px">处置：' + act + "</div>" : "") + "</td>" +
+          '<td class="eta mini gray">' + esc(x.eta || "—") + "</td>" +
           "</tr>";
       }).join("");
+      const etaCount = now.filter(function (r) { return r.x && r.x.eta; }).length;
+      const hasEta = etaCount >= Math.max(3, Math.round(now.length * 0.1));
+      Array.prototype.forEach.call(tbl.querySelectorAll(".eta"), function (n) {
+        n.style.display = hasEta ? "" : "none";
+      });
       Array.prototype.forEach.call(tb.querySelectorAll("tr"), function (tr) {
         tr.onclick = function () { location.hash = "#/person/" + encodeURIComponent(tr.getAttribute("data-id")) + "?tab=plan"; };
       });
