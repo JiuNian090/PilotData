@@ -537,21 +537,37 @@ tMap.forEach(rec=>{
    把“某人有某资质、何时到期、证据在哪”变成一行一条，而不是 9 个布尔。
    页面、规则、质量面板都读同一份 p.cred，避免三处各算一遍。 */
 const CRED_DEFS = [
-  { k:'MED',     label:'体检合格证',   col:'体检合格证有效期', clause:'5.2.2.2', months:12, words:['体检'] },
-  { k:'REC',     label:'复训',         col:'复训',             clause:'3.4.13.1', months:12, words:['定期复训','年度复训'] },
-  { k:'EMERG',   label:'应急训练',     col:'应急训练',         clause:'3.4.10',   months:24, words:['应急','生存'] },
-  { k:'DG',      label:'危险品训练',   col:'危险品',           clause:'训练大纲·危险品',  months:24, words:['危险品'] },
-  { k:'SEASON',  label:'换季学习',     col:'换季学习',         clause:'公司换季要求', months:6, words:['换季'] },
-  { k:'SEC',     label:'安保培训',     col:'安保培训',         clause:'训练大纲·安保',    months:24, words:['安保','保安'] },
-  { k:'TRI',     label:'TRI 教员资格', col:'TRI（仅教员填写）', clause:'3.4.6.1',    months:36, words:['TRI','教员'] },
-  { k:'CAPYEAR', label:'机长年度检查', col:'机长年度',         clause:'5.4.3.1',  months:12, words:['机长年度','航线检查'] },
-  { k:'CRM',     label:'CRM 训练',     col:'CRM完成日期',      clause:'训练大纲·CRM',   months:24, words:['CRM','机组资源'] },
-  { k:'PASS',    label:'护照',         col:'护照有效期',       clause:'证件管理',     months:120, words:[] },
-  { k:'PROF',    label:'熟练检查',     col:'熟练检查到期日',   clause:'3.4.13.2', months:6,  words:['熟练检查'] },
-  { k:'PBN',     label:'PBN 训练',     col:'PBN训练到期日',    clause:'训练大纲·PBN',   months:12, words:['PBN','所需性能'] },
-  { k:'LDG90',   label:'近期经历（90 天 3 起落）', col:'近期经历是否满足（90天3起落）', clause:'5.2.5.1', months:null, words:[] },
-  { k:'TYPE',    label:'机型资格',     col:'机型资格（南航智行显示）', clause:'机型', months:null, words:[] }
+  { k:'MED',     label:'体检合格证',   col:'体检合格证有效期', clause:'5.2.2.2', months:12, kind:'expires', words:['体检'] },
+  { k:'REC',     label:'复训',         col:'复训',             clause:'3.4.13.1', months:12, kind:'from', words:['定期复训','年度复训'] },
+  { k:'EMERG',   label:'应急训练',     col:'应急训练',         clause:'3.4.10',   months:24, kind:'from', words:['应急','生存'] },
+  { k:'DG',      label:'危险品训练',   col:'危险品',           clause:'训练大纲·危险品',  months:24, kind:'from', words:['危险品'] },
+  { k:'SEASON',  label:'换季学习',     col:'换季学习',         clause:'公司换季要求', months:6, kind:'from', words:['换季'] },
+  { k:'SEC',     label:'安保培训',     col:'安保培训',         clause:'训练大纲·安保',    months:24, kind:'from', words:['安保','保安'] },
+  { k:'TRI',     label:'TRI 教员资格', col:'TRI（仅教员填写）', clause:'3.4.6.1',    months:36, kind:'from', words:['TRI','教员'] },
+  { k:'CAPYEAR', label:'机长年度检查', col:'机长年度',         clause:'5.4.3.1',  months:12, kind:'from', words:['机长年度','航线检查'] },
+  { k:'CRM',     label:'CRM 训练',     col:'CRM完成日期',      clause:'训练大纲·CRM',   months:24, kind:'from', words:['CRM','机组资源'] },
+  { k:'PASS',    label:'护照',         col:'护照有效期',       clause:'证件管理',     months:120, kind:'expires', words:[] },
+  { k:'PROF',    label:'熟练检查',     col:'熟练检查到期日',   clause:'3.4.13.2', months:6,  kind:'expires', words:['熟练检查'] },
+  { k:'PBN',     label:'PBN 训练',     col:'PBN训练到期日',    clause:'训练大纲·PBN',   months:12, kind:'expires', words:['PBN','所需性能'] },
+  { k:'LDG90',   label:'近期经历（90 天 3 起落）', col:'近期经历是否满足（90天3起落）', clause:'5.2.5.1', months:null, kind:'none', words:[] },
+  { k:'TYPE',    label:'机型资格',     col:'机型资格（南航智行显示）', clause:'机型', months:null, kind:'none', words:[] }
 ];
+function minusDay(dateStr){
+  if(!dateStr) return null;
+  const d=new Date(dateStr+'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate()-1);
+  return d.toISOString().slice(0,10);
+}
+function addMonthsDate(dateStr,months){
+  if(!dateStr || !months) return null;
+  const d=new Date(dateStr+'T00:00:00Z');
+  const day=d.getUTCDate();
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth()+months);
+  const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();
+  d.setUTCDate(Math.min(day,last));
+  return d.toISOString().slice(0,10);
+}
 function credState(days){
   if(days===null || days===undefined) return 'missing';
   if(days<0) return 'expired';
@@ -575,24 +591,39 @@ function buildCred(p){
   const q=qualFor(p), out=[], idx={};
   function put(it){ out.push(it); idx[it.k]=it; }
   function add(def, date, note, evidence, opt){
-    const d = date || null, days = d ? daysTo(d) : null;
+    const raw = date || null;
+    let from=null, stated=null, calc=null, expires=null, basis='none', conflict=false;
+    if(def.kind==='from'){
+      from = raw;
+      if(from && def.months){ calc = minusDay(addMonthsDate(from, def.months)); expires = calc; basis='computed'; }
+    } else if(def.kind==='expires'){
+      stated = raw; expires = raw; basis = raw ? 'stated' : 'none';
+      if(raw && opt && opt.from){ from=opt.from; calc=minusDay(addMonthsDate(from, def.months)); if(calc && Math.abs(daysTo(calc)-daysTo(raw))>7) conflict=true; }
+    } else {
+      expires = raw; basis = raw ? 'stated' : 'none';
+    }
+    const days = expires ? daysTo(expires) : null;
     put({ k:def.k, label:def.label, clause:def.clause||'', months:def.months||null,
-      from:d, expires:d, days, state:credState(days), applicable:true, source:(opt&&opt.source)||def.source||'',
-      evidence:evidence||'', note:note||'', confidence:(opt&&opt.confidence)||'high' });
+      from, stated, calc, expires, days, state:credState(days), applicable:true, basis, conflict,
+      source:(opt&&opt.source)||def.source||'', evidence:evidence||'', note:note||'',
+      confidence:(opt&&opt.confidence)||'high' });
   }
   function missing(def, why, source){
     put({ k:def.k, label:def.label, clause:def.clause||'', months:def.months||null,
-      from:null, expires:null, days:null, state:'missing', applicable:true, source:source||def.source||'',
+      from:null, stated:null, calc:null, expires:null, days:null, state:'missing', applicable:true,
+      basis:'none', conflict:false, source:source||def.source||'',
       evidence:why||'', note:'', confidence:'none' });
   }
   function notApplicable(def, why, source){
     put({ k:def.k, label:def.label, clause:def.clause||'', months:def.months||null,
-      from:null, expires:null, days:null, state:'na', applicable:false, source:source||def.source||'',
+      from:null, stated:null, calc:null, expires:null, days:null, state:'na', applicable:false,
+      basis:'none', conflict:false, source:source||def.source||'',
       evidence:why||'', note:'未登记该资质，不产生到期预警', confidence:'none' });
   }
   function unverified(def, ev){
     put({ k:def.k, label:def.label, clause:def.clause||'', months:def.months||null,
-      from:ev.date||null, expires:null, days:null, state:'unverified',
+      from:ev.date||null, stated:null, calc:null, expires:null, days:null, state:'unverified',
+      basis:'unverified', conflict:false,
       source:'学习/检查记录·'+ev.source, evidence:(ev.title||'').slice(0,120),
       note:'课程/检查记录，需核对正式训练完成与有效期', confidence:'low' });
   }
@@ -606,13 +637,15 @@ function buildCred(p){
     list.sort(function(a,b){ return String(b.date).localeCompare(String(a.date)); });
     return list[0]||null;
   }
-  // 英语：只有“有等级 + 有到期日”才进入到期预警；无等级视为不适用，不生成过期/缺数据警
-  if(p.enExp){
+  // 英语：主档到期日优先；资质表 ICAO4有效期作为回退；无等级视为不适用
+  const qEn = q ? toDate(q['ICAO4有效期']) : null;
+  const enExp = p.enExp || qEn;
+  if(enExp){
     add({k:'EN', label:'ICAO 英语'+(p.enLevel?' '+p.enLevel+' 级':''), clause:'CCAR-61部·语言能力', months:36,
-      source:'人员基础信息·英语到期日期'}, p.enExp, '', String(p.enLevel||''));
+      source:p.enExp?'人员基础信息·英语到期日期':'人员运行资质梳理表·ICAO4有效期'}, enExp, '', String(p.enLevel||''));
   } else if(p.enLevel){
     missing({k:'EN', label:'ICAO 英语 '+p.enLevel+' 级', clause:'CCAR-61部·语言能力', months:36,
-      source:'人员基础信息·英语到期日期'}, '有英语等级但到期日期为空');
+      source:'人员基础信息·英语到期日期 / 资质表·ICAO4有效期'}, '有英语等级但到期日期为空');
   } else {
     notApplicable({k:'EN', label:'ICAO 英语', clause:'CCAR-61部·语言能力', months:36,
       source:'人员基础信息·英语等级/英语到期日期'}, '未登记 ICAO 英语等级');
