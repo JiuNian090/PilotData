@@ -41,6 +41,24 @@
       localStorage.removeItem("szw5_import_report_v1");
     } catch (e) {}
   }
+  /* 用 data.js 里留存的原始表重算看板：meta.today 是构建日，
+     不重算的话“数据截至”和阶段/缺口/预警会永远钉在构建那天。
+     原始数据截止日（meta.asOf）单独保留，只用于界面显示。 */
+  function rebaseData(data) {
+    if (!data || !data.tables) return data;
+    if (!root.SZIngest || !root.SZEngine) return data;
+    let res;
+    try { res = root.SZIngest.run(data.tables); } catch (e) { return data; }
+    if (!res || !res.ok) return data;
+    const fresh = root.SZEngine.computeEngine(res.tables);
+    if (!fresh || !fresh.people || !fresh.people.length) return data;
+    if (root.SZRaw) fresh.raw = root.SZRaw.pick(res.tables);
+    fresh.tables = data.tables;
+    fresh.meta = fresh.meta || {};
+    fresh.meta.asOf = (data.meta && (data.meta.asOf || data.meta.today)) || fresh.meta.today;
+    if (data.meta && data.meta.source) fresh.meta.source = data.meta.source;
+    return fresh;
+  }
 
   // 无论当前有没有数据，都要暴露这个口子：配置页的「换一份数据」靠它清缓存
   root.SZBoot = {
@@ -77,15 +95,16 @@
     return;
   }
   if (root.DATA) {
-    // data.js 是真源，顺手把缓存对齐，之后断网/移走 data.js 也能用
-    try { writeCache(root.DATA, { kind: "data.js", name: "data/build/data.js", at: new Date().toISOString().slice(0, 16).replace("T", " ") }); } catch (e) {}
+    // data.js 是真源：先用里面留存的原始表按“今天”重算一遍，再对齐缓存
+    root.DATA = rebaseData(root.DATA);
+    try { writeCache(root.DATA, { kind: "data.js", name: "data/build/data.js", at: minuteStamp() }); } catch (e) {}
     return;
   }
 
   const staleCache = cached && cached.people ? cached : null;
 
   // 先把旧数据显示出来：即使云端没更新/没连上，页面也照常打开
-  if (staleCache) root.DATA = staleCache;
+  if (staleCache) root.DATA = rebaseData(staleCache);
 
   if (cloudAllowed) {
     const isCloud = cachedSrc && cachedSrc.kind === "cloud";
@@ -293,6 +312,7 @@
       if (!res.ok) throw new Error("「" + REQUIRED + "」未解析出人员，请确认表头位于首行且姓名列有值");
       const data = root.SZEngine.computeEngine(res.tables);
       if (root.SZRaw) data.raw = root.SZRaw.pick(res.tables);
+      if (data.meta) data.meta.asOf = data.meta.today;
       if (!data.people || !data.people.length) throw new Error("未解析出人员");
       writeCache(data, { kind: "xlsx", local: true, name: f.name, at: minuteStamp() });
       try { localStorage.setItem(REPORT_KEY, JSON.stringify(root.SZIngest.report(res, { file: f.name }))); } catch (e) {}
@@ -309,6 +329,7 @@
     if (!res.ok) throw new Error("快照没解析出人员");
     const data = root.SZEngine.computeEngine(res.tables);
     if (root.SZRaw) data.raw = root.SZRaw.pick(res.tables);
+    if (data.meta) data.meta.asOf = data.meta.today;
     if (!data.people || !data.people.length) throw new Error("快照里没有人员");
     return data;
   }

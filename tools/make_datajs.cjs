@@ -1,4 +1,4 @@
-// 用 data/深圳飞行五分部.xlsx 重新生成 data/build/data.js（页面默认快照）
+// 用 data/raw/深圳飞行五分部.xlsx 重新生成 data/build/data.js（页面默认快照）
 // 走与浏览器完全相同的 ingest → engine 管线，保证页面默认数字与 Excel 一致。
 const fs = require("fs");
 const path = require("path");
@@ -46,8 +46,15 @@ function profileTables(tables) {
   const data = ENG.computeEngine(res.tables);
   data.raw = RAW.pick(res.tables);
   data.profile = profileTables(res.tables);
+  /* 原始表一起发布：页面 boot 时用它按“今天”重算阶段/缺口/预警，
+     否则 data.js 的 meta.today 会永远停在构建那天（数据截至也一起冻住）。约 +0.3MB。 */
+  data.tables = res.tables;
   data.meta = data.meta || {};
-  data.meta.builtAt = new Date().toISOString().slice(0, 16).replace("T", " ");
+  data.meta.asOf = data.meta.today;
+  data.meta.builtAt = (function () {
+    const d = new Date(), z = (x) => String(x).padStart(2, "0");
+    return d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + " " + z(d.getHours()) + ":" + z(d.getMinutes());
+  })();
   data.meta.source = path.relative(ROOT, src).replace(/\\/g, "/");
 
   fs.mkdirSync(path.dirname(out), { recursive: true });

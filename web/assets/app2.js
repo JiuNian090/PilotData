@@ -337,6 +337,15 @@ const NAV_FLAT = [];
     ttl.ondblclick = function () { window.scrollTo({ top: 0, behavior: "smooth" }); };
     bar.appendChild(ttl);
     bar.appendChild(U.el("span", "sp"));
+    /* 数据截至：工作簿的截止日（meta.asOf）。阶段/缺口/预警仍按今天重算，
+       所以这里显示的是“数据到哪天”，不是“今天几号”。 */
+    const asOf = root.DATA && root.DATA.meta && (root.DATA.meta.asOf || root.DATA.meta.today);
+    if (asOf) {
+      const pill = U.el("span", "pill asof");
+      pill.innerHTML = "数据截至 <b>" + U.esc(asOf) + "</b>";
+      pill.title = "工作簿数据的截止日期；阶段、缺口与预警按今天重新计算";
+      bar.appendChild(pill);
+    }
     if (view === "audit" && root.SZAuditView && root.SZAuditView.topbar) {
       try { const sc = root.SZAuditView.topbar(); if (sc) bar.appendChild(sc); } catch (e) {}
     }
@@ -588,6 +597,7 @@ const NAV_FLAT = [];
       say("解析完成（" + sheets.list.length + " 张表 / " + res.stats.people + " 人），正在计算…");
       const data = root.SZEngine.computeEngine(res.tables);
       if (root.SZRaw) data.raw = root.SZRaw.pick(res.tables);
+      if (data.meta) data.meta.asOf = data.meta.today;
       if (!data.people || !data.people.length) { say("未生成人员数据。", true); return; }
       const now = new Date(), zz = function (x) { return String(x).padStart(2, "0"); };
       const at = now.getFullYear() + "-" + zz(now.getMonth() + 1) + "-" + zz(now.getDate()) +
