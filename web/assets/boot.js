@@ -247,7 +247,9 @@
   }
 
   function minuteStamp() {
-    return new Date().toISOString().slice(0, 16).replace("T", " ");
+    const d = new Date(), z = function (x) { return String(x).padStart(2, "0"); };
+    return d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) +
+      " " + z(d.getHours()) + ":" + z(d.getMinutes());
   }
 
   function importPendingFile() {

@@ -104,12 +104,15 @@ function num(v){
   return isFinite(n)?n:null;
 }
 const TODAY=new Date(); TODAY.setHours(0,0,0,0);
+/* 本地日历日 → "YYYY-MM-DD"。不能用 toISOString：那是 UTC，
+   在东八区 0–8 点会退回前一天（数据截至、24 个月年检、ETA 全跟着错一天）。 */
+function ymd(d){ const z=x=>String(x).padStart(2,'0'); return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate()); }
 function daysTo(dateStr){ if(!dateStr) return null; const t=new Date(dateStr+'T00:00:00'); return Math.round((t-TODAY)/86400000); }
 function addMonthStr(dateStr,m){
   if(!dateStr) return null;
   const d=new Date(dateStr+'T00:00:00'); const day=d.getDate();
   d.setMonth(d.getMonth()+m); if(d.getDate()<day) d.setDate(0);
-  return d.toISOString().slice(0,10);
+  return ymd(d);
 }
 function toDateTime(v){
   if(v===null||v===undefined||v==='') return null;
@@ -127,8 +130,8 @@ function toDateTime(v){
   }
   return null;
 }
-function fmtToday(){ return TODAY.toISOString().slice(0,10); }
-function addDays(dateStr,n){ if(!dateStr) return null; const d=new Date(dateStr+'T00:00:00'); return new Date(d.getTime()+n*86400000).toISOString().slice(0,10); }
+function fmtToday(){ return ymd(TODAY); }
+function addDays(dateStr,n){ if(!dateStr) return null; const d=new Date(dateStr+'T00:00:00'); return ymd(new Date(d.getTime()+n*86400000)); }
 function ageFrom(birth, ref){ if(!birth) return null; const b=new Date(birth+'T00:00:00'); const r=ref?new Date(ref+'T00:00:00'):TODAY;
   let a=r.getFullYear()-b.getFullYear(); const md=(r.getMonth()-b.getMonth())||(r.getDate()-b.getDate()); if(md<0)a--; return a; }
 
@@ -961,7 +964,7 @@ const out={
        名册里的更新时间，加上其它工作表里的最后修改时间/更新时间/填表时间，
        谁最新用谁（同一行有多个时间列时取该行较新的值）。 */
     const upd=latestUpdate(people, data);
-    return { today:TODAY.toISOString().slice(0,10), total:people.length, builtAt,
+    return { today:fmtToday(), total:people.length, builtAt,
       updatedAt: upd.at || builtAt,
       updatedBy: upd.at ? (upd.by || "未记录") : "脚本",
       updatedSource: upd.at ? upd.src : "",

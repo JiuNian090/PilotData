@@ -77,7 +77,10 @@
 
   /* 单人规划：事实（items/cred/risk/pipe）已在 engine 里算好，这里只做“解释与排序”。 */
   function plan(p, opt) {
-    const today = (opt && opt.today) || new Date().toISOString().slice(0, 10);
+    const today = (opt && opt.today) || (function () {
+      const d = new Date(), z = function (x) { return String(x).padStart(2, "0"); };
+      return d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate());
+    })();
     const items = p.items || [];
     const known = items.filter(function (i) { return i.met === true || i.met === false; });
     const met = items.filter(function (i) { return i.met === true; });
