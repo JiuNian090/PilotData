@@ -33,6 +33,17 @@ node tools/readme_tree.mjs --check   # 只检查（回归里也跑，末行要 P
 
 目录段**不要手改**；新文件要写说明就往 `tools/tree.json` 的 `desc` 里加一行。
 
+改了 `web/` 下的静态资源（js/css/图标/清单）后，版本号也不要手改：
+
+```powershell
+node tools/release_check.mjs --write   # 按文件内容重写 index.html 的 ?v= 与 sw.js 的 CACHE
+node tools/release_check.mjs --check   # 只检查（回归/CI 里也跑，末行要 PASS）
+```
+
+### 审计归档
+
+每次审计按 `docs/audit/README.md` 走：`node tools/audit_init.mjs --date <YYYY-MM-DD> --name "<批次名>"` 建章节骨架，问题按 `docs/audit/templates/finding.json` 的字段填，证据放同目录；收尾跑 `node tools/test_audit_archive.mjs`（回归里也有）。修完的问题把 status 改成 fixed 并写 fixedIn/fixedAt；不修或误报写 accepted/false_positive 并加 note。
+
 ## 2. 真机渲染
 
 浏览器截图不要用会报错的会话内截屏；用无头 Chrome + CDP 脚本（放 `.tmp/`）：
@@ -54,5 +65,5 @@ node tools/readme_tree.mjs --check   # 只检查（回归里也跑，末行要 P
 - [ ] 文案符合 `docs/UI-文案规范.md`
 - [ ] 没有重复计数、没有新增色值
 - [ ] `impeccable detect web` 无新增告警
-- [ ] 版本号已 bump
+- [ ] 跑过 `release_check.mjs --write`（?v= 与 SW CACHE 随内容）
 - [ ] `.tmp/` 已清空

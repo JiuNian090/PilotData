@@ -1,0 +1,55 @@
+{
+  "version": "1.0",
+  "id": {
+    "type": "string",
+    "pattern": "^F\\d{3,}$",
+    "desc": "批次内唯一，从 F001 起，不回收"
+  },
+  "section": {
+    "type": "string",
+    "enum": ["security", "correctness", "architecture", "data", "delivery", "maintainability"],
+    "desc": "可选，一般省略：挂在哪个章节下就属于哪个章节；显式写了就必须与所在章节一致"
+  },
+  "level": {
+    "type": "string",
+    "enum": ["red", "orange", "yellow", "gray"],
+    "desc": "red=必须修（会丢数据/泄数据/判错人）；orange=应修（下次审计前）；yellow=建议；gray=记录备查"
+  },
+  "title": {
+    "type": "string",
+    "desc": "一句话说清问题，不用编号"
+  },
+  "detail": {
+    "type": "string",
+    "desc": "现象、复现步骤、影响范围；写清楚「谁会遇到、会遇到什么」"
+  },
+  "evidence": {
+    "type": "array",
+    "items": "string",
+    "desc": "同目录下的证据文件名，或可复跑的命令；不写「见聊天记录」"
+  },
+  "status": {
+    "type": "string",
+    "enum": ["open", "fixed", "accepted", "false_positive"],
+    "desc": "open=待修；fixed=已修（必须写 fixedIn/fixedAt）；accepted=不修（必须写 note）；false_positive=误报（必须写 note）"
+  },
+  "date": {
+    "type": "string",
+    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+    "desc": "发现日期"
+  },
+  "fixedIn": {
+    "type": "string",
+    "pattern": "^[0-9a-f]{7,40}$",
+    "desc": "修它的提交（status=fixed 时必填）"
+  },
+  "fixedAt": {
+    "type": "string",
+    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+    "desc": "修复日期（status=fixed 时必填）"
+  },
+  "note": {
+    "type": "string",
+    "desc": "不修或误报的理由；修复时的补充说明"
+  }
+}

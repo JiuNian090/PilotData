@@ -1,0 +1,14 @@
+{
+  "version": "1.0",
+  "batches": [
+    {
+      "id": "2026-12-06",
+      "name": "台账改造复盘审计",
+      "date": "2026-12-06",
+      "gitHead": "f59dd8b",
+      "status": "open",
+      "closedAt": null
+    }
+  ],
+  "closed": []
+}

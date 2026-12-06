@@ -1,0 +1,267 @@
+{
+  "version": "1.0",
+  "batch": {
+    "id": "2026-12-06",
+    "name": "台账改造复盘审计",
+    "date": "2026-12-06",
+    "gitHead": "f59dd8b"
+  },
+  "sections": [
+    {
+      "key": "security",
+      "title": "安全",
+      "focus": "认证、授权、数据边界、密钥与票据、越权读取",
+      "checks": [
+        "登录/退出是否清掉本机缓存与离线页面",
+        "本地模式入口是否只能换一次、会话是否可续期",
+        "数据接口是否只回页面需要的列、是否有频率上限",
+        "密钥、口令、票据有没有出现在日志或前端资源里",
+        "匿名或不带 Cookie 的请求能不能读到受保护资源"
+      ],
+      "findings": [
+        {
+          "id": "F001",
+          "level": "red",
+          "title": "退出登录默认保留本机数据",
+          "detail": "app2.js 退出时默认「保留数据」，共用电脑上 B 用户断网打开就能拉到 A 用户的工作簿与规则数据。",
+          "evidence": [
+            "node tools/test_logout.mjs",
+            "git show 2b92f75"
+          ],
+          "status": "fixed",
+          "date": "2026-12-06",
+          "fixedIn": "2b92f75",
+          "fixedAt": "2026-12-06"
+        },
+        {
+          "id": "F002",
+          "level": "red",
+          "title": "本地 Excel 入口发 7 天免密 cookie",
+          "detail": "POST /__gate?mode=local 直接发 7 天 szx_local 并滚动续期，匿名者一次 POST 即可长期读取全部受保护静态资源。",
+          "evidence": [
+            "node tools/gate_test.mjs",
+            "git show 5dab6ae"
+          ],
+          "status": "fixed",
+          "date": "2026-12-06",
+          "fixedIn": "5dab6ae",
+          "fixedAt": "2026-12-06"
+        },
+        {
+          "id": "F003",
+          "level": "red",
+          "title": "/api/ledger 原样回整份快照，含敏感列且无频率上限",
+          "detail": "接口把 42 张表原样返回，含身份证、住址、电话列；页面只用其中列，接口没有每 IP 频率限制。",
+          "evidence": [
+            "node tools/test_ledger_api.mjs",
+            "node tools/test_parity.mjs",
+            "git show 8341fe8"
+          ],
+          "status": "fixed",
+          "date": "2026-12-06",
+          "fixedIn": "8341fe8",
+          "fixedAt": "2026-12-06"
+        }
+      ]
+    },
+    {
+      "key": "correctness",
+      "title": "正确性",
+      "focus": "规则、引擎、导入、快照重算的判定是否正确、是否能复现",
+      "checks": [
+        "每条规则都能在条款库或外部依据里找到出处",
+        "判定阈值是否只有一处来源，视图里有没有魔法数字",
+        "快照载入后是否按当天重算，asOf 是否为数据截止日",
+        "同一个工作簿走导入、快照、云端三路，结果是否逐字段一致",
+        "日期、时区、溢出、空值有没有边界用例"
+      ],
+      "findings": [
+        {
+          "id": "F004",
+          "level": "red",
+          "title": "快照载入后按今天重算的逻辑一直空转",
+          "detail": "boot.js 把 tables 对象交给只收数组的 SZIngest.run，抛错被 catch 吞掉；data.js 的 today 实际冻结在构建日。",
+          "evidence": [
+            "node tools/test_boot_rebase.mjs",
+            "node tools/test_parity.mjs",
+            "git show 8a84ed9"
+          ],
+          "status": "fixed",
+          "date": "2026-12-06",
+          "fixedIn": "8a84ed9",
+          "fixedAt": "2026-12-06"
+        },
+        {
+          "id": "F005",
+          "level": "orange",
+          "title": "审班条款双真源，A08/A02/A17 三处分叉",
+          "detail": "audit-data.js 手写条款号，与 audit-kb.js 生成库对不上：A08 3.1.2 vs 2.4.1.1、A02 4.2.5 vs 4.2、A17 6 vs 2.3.1；页面「查看原文」按 KB 跳，点不到手写的那条。",
+          "evidence": [
+            "node tools/test_audit_rules.mjs",
+            "git show 29a8cca"
+          ],
+          "status": "fixed",
+          "date": "2026-12-06",
+          "fixedIn": "29a8cca",
+          "fixedAt": "2026-12-06"
+        },
+        {
+          "id": "F006",
+          "level": "orange",
+          "title": "本机导入 5 分钟后被 data.js 顶掉",
+          "detail": "runImport 写缓存时 src 缺 local:true，boot 视为过期、回退 data.js，用户刚导入的工作簿静默消失。",
+          "evidence": [
+            "node tools/test_boot_cloud.mjs",
+            "git show 042ff0e"
+          ],
+          "status": "fixed",
+          "date": "2026-12-06",
+          "fixedIn": "042ff0e",
+          "fixedAt": "2026-12-06"
+        },
+        {
+          "id": "F007",
+          "level": "orange",
+          "title": "日期基准用 UTC，东八区 0–8 点会算错一天",
+          "detail": "engine.js 用 toISOString 取日期，00:00–08:00 的东八区会退回前一天，预警、晋升、有效期全部差一天。",
+          "evidence": [
+            "node tools/test_lifecycle.mjs",
+            "git show 49deee8"
+          ],
+          "status": "fixed",
+          "date": "2026-12-06",
+          "fixedIn": "49deee8",
+          "fixedAt": "2026-12-06"
+        }
+      ]
+    },
+    {
+      "key": "architecture",
+      "title": "架构",
+      "focus": "单一真源、模块依赖、启动顺序、缓存与版本号",
+      "checks": [
+        "同一份数据是否只有一个真源，视图层有没有绕过它",
+        "脚本加载顺序依赖是否显式，缺文件时是否白屏",
+        "Service Worker 预缓存清单是否与 index.html 一致",
+        "静态资源版本号是否随内容变化，缓存名是否随外壳变化",
+        "启动依赖、全局对象是否有自检或声明"
+      ],
+      "findings": [
+        {
+          "id": "F008",
+          "level": "orange",
+          "title": "39 个脚本只靠加载顺序，缺一个就白屏",
+          "detail": "index.html 里脚本无依赖声明、无启动自检；改动顺序或漏一个文件，页面只剩背景，控制台报 undefined。",
+          "evidence": [
+            "node tools/test_boot_selfcheck.mjs",
+            "git show 3740791"
+          ],
+          "status": "fixed",
+          "date": "2026-12-06",
+          "fixedIn": "3740791",
+          "fixedAt": "2026-12-06"
+        },
+        {
+          "id": "F009",
+          "level": "orange",
+          "title": "Service Worker 预缓存漏 theme.css、版本号对不上",
+          "detail": "SHELL 不含 theme.css；文件全是不带 ?v= 的名字，而页面请求带版本号，断网匹配不上；缺资源时还把 index.html 当 JS 返回。",
+          "evidence": [
+            "node tools/test_sw_shell.mjs",
+            "git show 8507e24"
+          ],
+          "status": "fixed",
+          "date": "2026-12-06",
+          "fixedIn": "8507e24",
+          "fixedAt": "2026-12-06"
+        }
+      ]
+    },
+    {
+      "key": "data",
+      "title": "数据",
+      "focus": "数据模型、敏感字段、离线缓存、导入/云端/本地三路一致",
+      "checks": [
+        "身份、住址、联系方式等敏感列是否入库即剔",
+        "数据文件与工作簿是否仍在仓库边界之外",
+        "离线缓存是否只存页面需要的字段",
+        "导入、云端、快照三路的人数、预警、缺口是否一致",
+        "数据更新日与计算基准日是否分开显示"
+      ],
+      "findings": []
+    },
+    {
+      "key": "delivery",
+      "title": "交付",
+      "focus": "构建、CI、隔离发布、版本号、目录与文档漂移",
+      "checks": [
+        "干净 clone 能否跑通全量回归",
+        "CI 是否在 push/PR 自动跑门禁，缺数据时是否 SKIP 而不是 FAIL",
+        "发布是否隔离（部署副本不含数据文件）",
+        "README 目录、命令、测试清单是否与代码一致",
+        "版本号与缓存名是否由脚本生成"
+      ],
+      "findings": [
+        {
+          "id": "F010",
+          "level": "orange",
+          "title": "没有 CI 测试工作流，且缺数据时门禁直接 FAIL",
+          "detail": "仓库只有数据边界 workflow；本地门禁在干净 clone 上 FAIL 4 项，因为依赖 data/work/dump.json 与 data/build/data.js。",
+          "evidence": [
+            ".github/workflows/ci.yml",
+            "node tools/regress.mjs",
+            "git show b29a754"
+          ],
+          "status": "fixed",
+          "date": "2026-12-06",
+          "fixedIn": "b29a754",
+          "fixedAt": "2026-12-06"
+        },
+        {
+          "id": "F011",
+          "level": "yellow",
+          "title": "README 目录段手写，已经与代码漂移",
+          "detail": "缺 theme.css、gate_test.mjs、.github、.agents，且仍写着「无临时目录」。",
+          "evidence": [
+            "node tools/readme_tree.mjs --check",
+            "git show f59dd8b"
+          ],
+          "status": "fixed",
+          "date": "2026-12-06",
+          "fixedIn": "f59dd8b",
+          "fixedAt": "2026-12-06"
+        }
+      ]
+    },
+    {
+      "key": "maintainability",
+      "title": "可维护性",
+      "focus": "门禁与回归、临时产物、规则入库、文档与代码同步",
+      "checks": [
+        "每个修复是否都有对应的门禁测试",
+        "临时产物是否只在 .tmp/，收尾是否清理",
+        "规则、约定、审计记录是否入库",
+        "文档示例与真实代码是否对得上",
+        "同一份说明是否抄了多份、改一处漏一处"
+      ],
+      "findings": [
+        {
+          "id": "F012",
+          "level": "yellow",
+          "title": "门禁误报：sync_check 3 条 FAIL、test_rules 29 项 FAIL",
+          "detail": "条款校验不认识外部依据白名单，把 data.js 里 source 字段的 docs/ 路径当引用；测试白名单缺 exp 类型。",
+          "evidence": [
+            "node tools/kb/sync_check.js",
+            "node tools/test_rules.mjs",
+            "git show 6d78bda"
+          ],
+          "status": "fixed",
+          "date": "2026-12-06",
+          "fixedIn": "6d78bda",
+          "fixedAt": "2026-12-06",
+          "note": "误报修复分两次提交：200fe98 修 sync_check，6d78bda 修 test_rules/test_ingest。"
+        }
+      ]
+    }
+  ]
+}

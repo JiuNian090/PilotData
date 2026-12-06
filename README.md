@@ -73,6 +73,7 @@ tools/          本机脚本（不进网页，全部可提交）
     探针.js      只读自检：表头/行数/主键是否齐
     推送快照.js  整份快照 → POST /api/ingest（DRY_RUN 可先干跑）
   更新台账.ps1             一键：云端或本地 xlsx → dump → data.js
+  audit_init.mjs           新建审计批次骨架并登记总账（--date/--name）
   build_cred_template.py   生成 docs/资质到期模板.xlsx
   build_training_kb.py     A320 训练大纲 PDF → web/assets/training-kb.js
   build-dump.js            从 xlsx 生成 data/work/dump.json（导入链路的中间产物）
@@ -89,6 +90,8 @@ tools/          本机脚本（不进网页，全部可提交）
   pull-cloud.ps1           云端分页拉取（只读）
   readme_tree.mjs          README 目录段生成/检查（--write / --check）
   regress.mjs              全量回归入口：门禁 + 信息型自测，末行 PASS n/n
+  release_check.mjs        发布物版本号：按内容重写 index.html 的 ?v= 与 sw.js 的 CACHE（--write / --check）
+  test_audit_archive.mjs   审计归档校验：骨架/字段/总账三方一致
   test_audit_rules.mjs     审班规则条款单一来源：条款号只从 audit-kb.js 取（不再手写分叉）
   test_boot_cloud.mjs      云端刷新 / 5 分钟自动同步 / 本地模式不轮询（vm 造环境，不启浏览器）
   test_boot_rebase.mjs     快照重算：data.js 的 tables 载入后按今天重算，asOf 保留（vm 造环境）
@@ -191,6 +194,9 @@ node tools\gate_test.mjs          # 密码门与 /api 路由用例
 node tools\test_ledger_api.mjs    # 云端台账接口：内存 KV 往返
 node tools\kb\clause_check.js     # 代码里的条款号是否真在手册正文
 node tools\kb\sync_check.js       # 知识库与网页发布物是否一致（部署前必跑）
+node tools\release_check.mjs --check # 静态资源 ?v= 与 sw.js CACHE 是否随内容更新（--write 自动重写）
+node tools\audit_init.mjs --date 2026-12-06 --name "全面审计"  # 新建审计批次骨架（docs/audit/<日期>/）
+node tools\test_audit_archive.mjs  # 审计归档字段与总账校验（回归里也跑）
 node tools\readme_tree.mjs --check # README 目录段是否与仓库文件一致
 
 # 2. 手册条款查询（规则写进代码前先查原文）

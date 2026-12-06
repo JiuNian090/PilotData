@@ -153,7 +153,14 @@
     "tools/hooks/pre-commit": "拦截 data/ 与导出文件入库",
     "tools/icons/make-icons.py": "生成 web/assets 下的图标",
     "tools/test_cred_expiry.mjs": "资质到期口径回归：有效/缺数据/未登记三态",
-    "tools/test_rules.mjs": "规则引擎回归：条数、条款依据、预警分级、触发/沉默"
+    "tools/test_rules.mjs": "规则引擎回归：条数、条款依据、预警分级、触发/沉默",
+    "tools/release_check.mjs": "发布物版本号：按内容重写 index.html 的 ?v= 与 sw.js 的 CACHE（--write / --check）",
+    "docs/audit/README.md": "审计归档说明：六章节、字段规范、一次审计怎么走",
+    "docs/audit/audit-log.json": "审计总账：批次、日期、HEAD、开放/关闭",
+    "docs/audit/templates/sections.json": "审计章节骨架（六章）",
+    "docs/audit/templates/finding.json": "单条问题的字段规范",
+    "tools/audit_init.mjs": "新建审计批次骨架并登记总账（--date/--name）",
+    "tools/test_audit_archive.mjs": "审计归档校验：骨架/字段/总账三方一致"
   },
   "groups": [
     {
