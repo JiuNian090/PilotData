@@ -111,6 +111,7 @@ tools/            本机脚本（不进网页，全部可提交）
   test_training_kb.mjs               P24 知识库：480 页/39 章/检索/节点页码
   test_boot_cloud.mjs   云端刷新 / 5 分钟自动同步 / 本地模式不轮询（vm 造环境，不启浏览器）
   test_logout.mjs       退出登录清本机缓存与离线页面 / 正常进入不误清（vm 造环境）
+  test_audit_rules.mjs  审班规则条款单一来源：条款号只从 audit-kb.js 取（不再手写分叉）
   test_ledger_api.mjs  云端台账接口自测（内存 KV，不联网）
   gate_test.mjs  密码门与数据接口路由自测
   ego-p5.mjs / ego-p6.mjs   浏览器验收：四屏回归 / 打印、URL 筛选、手机卡片、空态（需 Full Access）

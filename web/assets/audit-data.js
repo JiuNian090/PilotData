@@ -31,6 +31,16 @@
   const REQ3 = /三人制|55\s*岁|C 类机长|4 段|国际|19:00/;
 
   function s(v) { return v === null || v === undefined ? "" : String(v).trim(); }
+  /* 条款号只有一个来源：audit-kb.js（由 docs/kb/audit 的 JSON 生成）。
+     以前这里每个 add() 还各带一个手写条款号（A08 写 3.1.2、A02 写 4.2.5），
+     与知识库（A08=2.4.1.1、A02=4.2）分叉，页面上“条款 3.1.2”和“查看原文 2.4.1.1”对不上。 */
+  function clauseOf(rule) {
+    const KB = root.SZAUDIT_KB;
+    const list = (KB && KB.rules) || [];
+    for (let i = 0; i < list.length; i++) if (list[i].id === rule) return list[i].clause || "";
+    return "";
+  }
+
   function rankName(code) { return RANK_NAME[code] || code || "等级未知"; }
   function rankShort(code) {
     const r = code || "";
@@ -264,57 +274,57 @@
   function evaluate(flights) {
     flights.forEach((f) => {
       const risks = [];
-      const add = (level, text, rule, clause) => risks.push({ level: level, text: text, rule: rule, clause: clause });
+      const add = (level, text, rule) => risks.push({ level: level, text: text, rule: rule, clause: clauseOf(rule) });
       const crew = f.crew;
       const caps = crew.filter((c) => /^(CAP|CAT)/.test(c.rank || ""));
       const fos = crew.filter((c) => /^FO/.test(c.rank || ""));
       const zkCrew = crew.filter((c) => c.zk);
 
       if (!f.backup) {
-        if (zkCrew.length >= 2) add("red", "同组 " + zkCrew.length + " 名关注人员，超过每套机组最多 1 名", "A01", "4.2");
+        if (zkCrew.length >= 2) add("red", "同组 " + zkCrew.length + " 名关注人员，超过每套机组最多 1 名", "A01");
         zkCrew.forEach((c) => {
-          add("amber", c.name + "·" + c.zk.cat + "·" + (c.zk.level || "未定级") + "，关注人员搭组，需核对", "A02", "4.2.5");
+          add("amber", c.name + "·" + c.zk.cat + "·" + (c.zk.level || "未定级") + "，关注人员搭组，需核对", "A02");
         });
         crew.filter((c) => c.star && !c.zk).forEach((c) => {
-          add("amber", c.name + " 排班表标★关注人员（未匹配到台账级别）", "A03", "4.2");
+          add("amber", c.name + " 排班表标★关注人员（未匹配到台账级别）", "A03");
         });
 
         caps.filter((c) => c.is55).forEach((cap) => {
           const bad = fos.filter((fo) => (FO_LEVEL[fo.rank] || 0) < 3);
-          bad.forEach((fo) => add("red", "55 岁以上机长 " + cap.name + " 搭配非 B 类以上副驾 " + fo.name, "A08", "3.1.2"));
-          add("amber", cap.name + " 55 岁以上机长，需三人制且一副 B 类以上", "A08", "3.1.2");
+          bad.forEach((fo) => add("red", "55 岁以上机长 " + cap.name + " 搭配非 B 类以上副驾 " + fo.name, "A08"));
+          add("amber", cap.name + " 55 岁以上机长，需三人制且一副 B 类以上", "A08");
         });
 
         caps.forEach((cap) => {
           if (cap.rank === "CAPC") {
             fos.filter((fo) => fo.rank === "FOB").forEach((fo) => {
-              add("amber", "C 类机长 " + cap.name + " + B 类副驾 " + fo.name + "，需三人制", "A13", "3.1.2");
+              add("amber", "C 类机长 " + cap.name + " + B 类副驾 " + fo.name + "，需三人制", "A13");
             });
           }
         });
-        if (f.segs >= 4) add("amber", f.segs + " 段航班，尽量三人制", "A11", "3.1.2");
-        if (f.intl) add("yellow", "国际/地区航线，尽量三人制", "A10", "3.1.2");
-        if (f.special.length) add("yellow", "特殊机场航线（" + f.special.join("、") + "），尽量三人制", "A09", "3.1.2");
-        if (f.dep && f.dep >= "18:00") add("yellow", f.dep + " 后起飞，人员富裕时优先三人制", "A15", "3.1.3");
-        if (f.arr && f.arr < "06:00") add("yellow", f.arr + " 落地，人员富裕时优先三人制", "A15", "3.1.3");
+        if (f.segs >= 4) add("amber", f.segs + " 段航班，尽量三人制", "A11");
+        if (f.intl) add("yellow", "国际/地区航线，尽量三人制", "A10");
+        if (f.special.length) add("yellow", "特殊机场航线（" + f.special.join("、") + "），尽量三人制", "A09");
+        if (f.dep && f.dep >= "18:00") add("yellow", f.dep + " 后起飞，人员富裕时优先三人制", "A15");
+        if (f.arr && f.arr < "06:00") add("yellow", f.arr + " 落地，人员富裕时优先三人制", "A15");
 
         (f.watchAps || []).forEach((ap) => {
           const cap = caps[0];
           const lv = cap ? (CAP_LEVEL[cap.rank] || 0) : 0;
           if (lv < ap.min) {
-            add("red", ap.name + " 需 " + (ap.min >= 5 ? "E" : "D") + " 类以上机长，当前 " + (cap ? cap.name + " 为 " + rankName(cap.rank) : "未识别机长"), "A16", "3.1.1");
+            add("red", ap.name + " 需 " + (ap.min >= 5 ? "E" : "D") + " 类以上机长，当前 " + (cap ? cap.name + " 为 " + rankName(cap.rank) : "未识别机长"), "A16");
           } else {
-            add("yellow", ap.name + " 受关注航线，机长需 " + (ap.min >= 5 ? "E" : "D") + " 类以上", "A16", "3.1.1");
+            add("yellow", ap.name + " 受关注航线，机长需 " + (ap.min >= 5 ? "E" : "D") + " 类以上", "A16");
           }
         });
 
         const ids = {};
         crew.forEach((c) => {
-          if (ids[c.id]) add("red", "同一航班出现重复机组 " + c.name, "A14", "3.1.2");
+          if (ids[c.id]) add("red", "同一航班出现重复机组 " + c.name, "A14");
           ids[c.id] = 1;
         });
         crew.filter((c) => c.days180).forEach((c) => {
-          add("amber", c.name + " 180 天未飞 " + c.days180 + "，需提示", "A17", "6");
+          add("amber", c.name + " 180 天未飞 " + c.days180 + "，需提示", "A17");
         });
       }
 
@@ -354,18 +364,18 @@
   /* ---------- 两人提示 ---------- */
   function evaluatePair(a, b) {
     if (!a || !b) return { level: "unknown", tag: "数据不足", title: "请选择两名机组", reasons: [] };
-    if (a.id && a.id === b.id) return { level: "red", tag: "不建议同飞", title: "同一人不能重复上组", reasons: [{ text: "员工号相同：" + a.name, clause: "3.1.2" }] };
+    if (a.id && a.id === b.id) return { level: "red", tag: "不建议同飞", title: "同一人不能重复上组", reasons: [{ text: "员工号相同：" + a.name, clause: clauseOf("A14") }] };
     const reasons = [];
     const cap = /^(CAP|CAT)/.test(a.rank || "") ? a : (/^(CAP|CAT)/.test(b.rank || "") ? b : null);
     const fo = cap === a ? b : a;
-    if (a.zk && b.zk) reasons.push({ level: "red", text: "同组 2 名关注人员，超过每套机组最多 1 名", clause: "4.2" });
+    if (a.zk && b.zk) reasons.push({ level: "red", text: "同组 2 名关注人员，超过每套机组最多 1 名", clause: clauseOf("A01") });
     if (cap && cap.is55 && fo && /^FO/.test(fo.rank || "") && (FO_LEVEL[fo.rank] || 0) < 3) {
-      reasons.push({ level: "red", text: "55 岁以上机长需一副 B 类以上；" + fo.name + " 为 " + rankName(fo.rank), clause: "3.1.2" });
+      reasons.push({ level: "red", text: "55 岁以上机长需一副 B 类以上；" + fo.name + " 为 " + rankName(fo.rank), clause: clauseOf("A08") });
     }
-    if (cap && cap.rank === "CAPC" && fo && fo.rank === "FOB") reasons.push({ level: "amber", text: "C 类机长 + B 类副驾，需三人制", clause: "3.1.2" });
-    if (cap && cap.zk) reasons.push({ level: "amber", text: cap.name + "·" + cap.zk.cat + "·" + (cap.zk.level || "未定级") + "，关注人员搭组", clause: "4.2.5" });
-    if (!cap && fo && fo.zk) reasons.push({ level: "amber", text: fo.name + " 为关注人员，需核对与机长的搭配", clause: "4.2.5" });
-    if (cap && cap.is55) reasons.push({ level: "amber", text: "55 岁以上机长，需三人制且一副 B 类以上", clause: "3.1.2" });
+    if (cap && cap.rank === "CAPC" && fo && fo.rank === "FOB") reasons.push({ level: "amber", text: "C 类机长 + B 类副驾，需三人制", clause: clauseOf("A13") });
+    if (cap && cap.zk) reasons.push({ level: "amber", text: cap.name + "·" + cap.zk.cat + "·" + (cap.zk.level || "未定级") + "，关注人员搭组", clause: clauseOf("A02") });
+    if (!cap && fo && fo.zk) reasons.push({ level: "amber", text: fo.name + " 为关注人员，需核对与机长的搭配", clause: clauseOf("A02") });
+    if (cap && cap.is55) reasons.push({ level: "amber", text: "55 岁以上机长，需三人制且一副 B 类以上", clause: clauseOf("A08") });
     const red = reasons.some((r) => r.level === "red");
     const amber = reasons.some((r) => r.level === "amber");
     return {
@@ -482,7 +492,7 @@
     load: load, save: save, clear: clear,
     pullCloud: pullCloud, pushCloud: pushCloud, clearCloud: clearCloud,
     pullAcks: pullAcks, pushAck: pushAck,
-    rankName: rankName, rankShort: rankShort, weekdayCn: weekdayCn, nowStamp: nowStamp
+    rankName: rankName, rankShort: rankShort, clauseOf: clauseOf, evaluate: evaluate, weekdayCn: weekdayCn, nowStamp: nowStamp
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.SZAuditData = api;
