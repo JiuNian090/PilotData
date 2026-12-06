@@ -55,11 +55,11 @@ powershell -ExecutionPolicy Bypass -File .\tools\更新台账.ps1
 functions/      Pages 版适配器：_middleware.js 把请求转发给 worker/gate.js
   _middleware.js  Pages 适配：把请求转发给 worker/gate.js
 tools/          本机脚本（不进网页，全部可提交）
-  hooks/                   git 钩子
+  hooks/                    git 钩子
     pre-commit  拦截 data/ 与导出文件入库
-  icons/                   PWA 图标生成
+  icons/                    PWA 图标生成
     make-icons.py  生成 web/assets 下的图标
-  kb/                      手册 → 知识库抽取管线 + 规则库生成 + 条款/同步回查
+  kb/                       手册 → 知识库抽取管线 + 规则库生成 + 条款/同步回查
     anchors2.py          手册 PDF：定位条款在正文中的页码/锚点
     build_kb4.py         手册 PDF → docs/kb 的 JSON（条款/章节/索引）
     clause_check.js      代码里引用的条款号是否真在手册正文
@@ -69,52 +69,53 @@ tools/          本机脚本（不进网页，全部可提交）
     gen_rules_json.py    规则表 md → rules-v2.json
     sync_check.js        发布物与知识库一致性 + 体积预算 + docs/ 引用检查（部署前必跑）
     tocparse.py          手册目录解析（标题层级/页码）
-  wps-airscript/           WPS 侧脚本（粘到多维表格 AirScript 里运行）
+  wps-airscript/            WPS 侧脚本（粘到多维表格 AirScript 里运行）
     探针.js      只读自检：表头/行数/主键是否齐
     推送快照.js  整份快照 → POST /api/ingest（DRY_RUN 可先干跑）
-  更新台账.ps1             一键：云端或本地 xlsx → dump → data.js
-  audit_init.mjs           新建审计批次骨架并登记总账（--date/--name）
-  build_cred_template.py   生成 docs/资质到期模板.xlsx
-  build_training_kb.py     A320 训练大纲 PDF → web/assets/training-kb.js
-  build-dump.js            从 xlsx 生成 data/work/dump.json（导入链路的中间产物）
-  check-nav-scroll.mjs     导航点击后侧栏/整页回顶检查（Headless 截图对照）
-  ego-*.mjs                浏览器验收脚本（四屏/打印/大纲/预警/规则出处/字段字典/冒烟，需 Full Access）
-  gate_test.mjs            密码门与数据接口路由自测
-  gen_schema.py            从 live-schema.json 重新生成 web/assets/schema.js
-  gen.js                   从云端 dump 生成 data/build/data.js（旧入口，保留兼容）
-  kb.py                    条款查询：python tools\kb.py 3.4.4.8
-  live-schema.json         48 表字段字典的源数据（schema.js 的输入）
-  local-config.ps1         本地配置：工作簿路径、dump/data.js 位置
-  make_datajs.cjs          从整份 xlsx 重新生成 data/build/data.js
-  parse.js                 旧版解析脚本（历史，保留）
-  pull-cloud.ps1           云端分页拉取（只读）
-  readme_tree.mjs          README 目录段生成/检查（--write / --check）
-  regress.mjs              全量回归入口：门禁 + 信息型自测，末行 PASS n/n
-  release_check.mjs        发布物版本号：按内容重写 index.html 的 ?v= 与 sw.js 的 CACHE（--write / --check）
-  test_audit_archive.mjs   审计归档校验：骨架/字段/总账三方一致
-  test_audit_rules.mjs     审班规则条款单一来源：条款号只从 audit-kb.js 取（不再手写分叉）
-  test_boot_cloud.mjs      云端刷新 / 5 分钟自动同步 / 本地模式不轮询（vm 造环境，不启浏览器）
-  test_boot_rebase.mjs     快照重算：data.js 的 tables 载入后按今天重算，asOf 保留（vm 造环境）
-  test_boot_selfcheck.mjs  启动自检：缺脚本时点名文件，不再留白屏（vm 造环境）
-  test_clauses.mjs         规则出处审计：50 条规则条款均在库或外部依据，节选 ≤320 字
-  test_cred_expiry.mjs     资质到期口径回归：有效/缺数据/未登记三态
-  test_cycle.mjs           P10 回归：跨表资质回退、飞行经历、54 项要求完整性
-  test_focus_split.mjs     P21 回归：重点人员关注在“人员”组、队伍事务不重复
-  test_gitignore.mjs       仓库边界：AGENTS.md/.agents/rules 入库，data/、.tmp/、.dsh/ 仍忽略
-  test_ingest.mjs          导入与规则回归（末行 PASS 才算过；没有私有工作簿时 test_ingest 打印 SKIP）
-  test_ledger_api.mjs      云端台账接口自测（内存 KV，不联网）
-  test_lifecycle.mjs       P8 回归：阶段映射、规划状态优先级、动作排序、engine 接入
-  test_logout.mjs          退出登录清本机缓存与离线页面 / 正常进入不误清（vm 造环境）
-  test_no_qual.mjs         P20 回归：无资质不产生到期预警；有等级无日期只报数据缺口
-  test_p12.mjs             P12 回归：标准化数据层实体/查询/统计
-  test_p7.mjs              P7 回归：身份解析、资质长表、事件归属、规则覆盖度
-  test_parity.mjs          三路对拍：data.js / 导入页 / 云端算出的 people 逐字段一致（需工作簿，缺则 SKIP）
-  test_rule_coverage.mjs   P12 规则覆盖审计：54 项要求 → 规则/手工，禁止缺规则
-  test_rules.mjs           规则引擎回归：条数、条款依据、预警分级、触发/沉默
-  test_sw_shell.mjs        SW 外壳：预缓存清单对齐 index.html、离线不拿 HTML 冒充脚本（vm 造环境）
-  test_training_kb.mjs     P24 知识库：480 页/39 章/检索/节点页码
-  test_training.mjs        A320 训练大纲审计：9 个节点页码/节选、6 条规则参考映射
-  tree.json                目录说明文字与分组（readme_tree.mjs 的输入）
+  更新台账.ps1              一键：云端或本地 xlsx → dump → data.js
+  audit_init.mjs            新建审计批次骨架并登记总账（--date/--name）
+  build_cred_template.py    生成 docs/资质到期模板.xlsx
+  build_training_kb.py      A320 训练大纲 PDF → web/assets/training-kb.js
+  build-dump.js             从 xlsx 生成 data/work/dump.json（导入链路的中间产物）
+  check-nav-scroll.mjs      导航点击后侧栏/整页回顶检查（Headless 截图对照）
+  ego-*.mjs                 浏览器验收脚本（四屏/打印/大纲/预警/规则出处/字段字典/冒烟，需 Full Access）
+  gate_test.mjs             密码门与数据接口路由自测
+  gen_schema.py             从 live-schema.json 重新生成 web/assets/schema.js
+  gen.js                    从云端 dump 生成 data/build/data.js（旧入口，保留兼容）
+  kb.py                     条款查询：python tools\kb.py 3.4.4.8
+  live-schema.json          48 表字段字典的源数据（schema.js 的输入）
+  local-config.ps1          本地配置：工作簿路径、dump/data.js 位置
+  make_datajs.cjs           从整份 xlsx 重新生成 data/build/data.js
+  parse.js                  旧版解析脚本（历史，保留）
+  pull-cloud.ps1            云端分页拉取（只读）
+  readme_tree.mjs           README 目录段生成/检查（--write / --check）
+  regress.mjs               全量回归入口：门禁 + 信息型自测，末行 PASS n/n
+  release_check.mjs         发布物版本号：按内容重写 index.html 的 ?v= 与 sw.js 的 CACHE（--write / --check）
+  test_audit_archive.mjs    审计归档校验：骨架/字段/总账三方一致
+  test_audit_rules.mjs      审班规则条款单一来源：条款号只从 audit-kb.js 取（不再手写分叉）
+  test_boot_cloud.mjs       云端刷新 / 5 分钟自动同步 / 本地模式不轮询（vm 造环境，不启浏览器）
+  test_boot_rebase.mjs      快照重算：data.js 的 tables 载入后按今天重算，asOf 保留（vm 造环境）
+  test_boot_selfcheck.mjs   启动自检：缺脚本时点名文件，不再留白屏（vm 造环境）
+  test_cache_sensitive.mjs
+  test_clauses.mjs          规则出处审计：50 条规则条款均在库或外部依据，节选 ≤320 字
+  test_cred_expiry.mjs      资质到期口径回归：有效/缺数据/未登记三态
+  test_cycle.mjs            P10 回归：跨表资质回退、飞行经历、54 项要求完整性
+  test_focus_split.mjs      P21 回归：重点人员关注在“人员”组、队伍事务不重复
+  test_gitignore.mjs        仓库边界：AGENTS.md/.agents/rules 入库，data/、.tmp/、.dsh/ 仍忽略
+  test_ingest.mjs           导入与规则回归（末行 PASS 才算过；没有私有工作簿时 test_ingest 打印 SKIP）
+  test_ledger_api.mjs       云端台账接口自测（内存 KV，不联网）
+  test_lifecycle.mjs        P8 回归：阶段映射、规划状态优先级、动作排序、engine 接入
+  test_logout.mjs           退出登录清本机缓存与离线页面 / 正常进入不误清（vm 造环境）
+  test_no_qual.mjs          P20 回归：无资质不产生到期预警；有等级无日期只报数据缺口
+  test_p12.mjs              P12 回归：标准化数据层实体/查询/统计
+  test_p7.mjs               P7 回归：身份解析、资质长表、事件归属、规则覆盖度
+  test_parity.mjs           三路对拍：data.js / 导入页 / 云端算出的 people 逐字段一致（需工作簿，缺则 SKIP）
+  test_rule_coverage.mjs    P12 规则覆盖审计：54 项要求 → 规则/手工，禁止缺规则
+  test_rules.mjs            规则引擎回归：条数、条款依据、预警分级、触发/沉默
+  test_sw_shell.mjs         SW 外壳：预缓存清单对齐 index.html、离线不拿 HTML 冒充脚本（vm 造环境）
+  test_training_kb.mjs      P24 知识库：480 页/39 章/检索/节点页码
+  test_training.mjs         A320 训练大纲审计：9 个节点页码/节选、6 条规则参考映射
+  tree.json                 目录说明文字与分组（readme_tree.mjs 的输入）
 web/            发布物（可直接静态托管）
   assets/               页面、引擎与样式（全部纯静态）
     views/                18 个页面视图（每个一个入口）

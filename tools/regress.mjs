@@ -23,6 +23,7 @@ const SUITE = [
   ["测试：SW 外壳", "tools/test_sw_shell.mjs", "pass"],
   ["测试：退出清缓存", "tools/test_logout.mjs", "pass"],
   ["测试：三路对拍", "tools/test_parity.mjs", "passskip"],
+  ["测试：缓存脱敏", "tools/test_cache_sensitive.mjs", "pass"],
   ["测试：审班条款", "tools/test_audit_rules.mjs", "pass"],
   ["测试：规则条款覆盖", "tools/test_clauses.mjs", "pass"],
   ["测试：规则覆盖", "tools/test_rule_coverage.mjs", "pass"],

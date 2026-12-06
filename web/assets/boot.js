@@ -28,8 +28,53 @@
       return s ? JSON.parse(s) : null;
     } catch (e) { return null; }
   }
+  /* 本机缓存不存身份/联系方式列：与 worker/ledger-api.js 的 SENSITIVE_COL 是同一套口径，
+     改一边要改另一边（tools/test_cache_sensitive.mjs 会比对两处的正则）。
+     只剔表头命中列名的整列，表头与每行同步删，列序不变；引擎不依赖这些列（对拍见 test_parity）。 */
+  const SENSITIVE_COL = /身份证|证件号|手机号|电话|现住址|联系方式|微信号?|QQ|邮箱|银行卡|工资|薪酬|家庭住址|紧急联系人/i;
+
+  function stripSensitive(tables) {
+    const src = tables && typeof tables === "object" ? tables : {};
+    const out = {};
+    let removed = 0;
+    Object.keys(src).forEach(function (name) {
+      const rows = src[name];
+      if (!Array.isArray(rows) || !rows.length) { out[name] = rows; return; }
+      const head = Array.isArray(rows[0]) ? rows[0] : [];
+      const drop = head
+        .map(function (h, i) { return SENSITIVE_COL.test(String(h)) ? i : -1; })
+        .filter(function (i) { return i >= 0; });
+      if (!drop.length) { out[name] = rows; return; }
+      removed += drop.length;
+      out[name] = rows.map(function (row) {
+        return Array.isArray(row)
+          ? row.filter(function (_, i) { return drop.indexOf(i) < 0; })
+          : row;
+      });
+    });
+    return { tables: out, removed: removed };
+  }
+
+  function cachePayload(data) {
+    const payload = Object.assign({}, data);
+    let removed = 0;
+    if (data && data.tables) {
+      const s = stripSensitive(data.tables);
+      payload.tables = s.tables;
+      removed += s.removed;
+    }
+    // raw 是「原文抽样」表，同样会带身份列；实测 data.js 的 raw 里人员表就含身份证号
+    if (data && data.raw) {
+      const r = stripSensitive(data.raw);
+      payload.raw = r.tables;
+      removed += r.removed;
+    }
+    if (removed) payload.meta = Object.assign({}, data.meta, { cacheRedacted: removed });
+    return payload;
+  }
+
   function writeCache(data, src) {
-    localStorage.setItem(DATA_KEY, JSON.stringify(data));
+    localStorage.setItem(DATA_KEY, JSON.stringify(cachePayload(data)));
     if (src) localStorage.setItem(SRC_KEY, JSON.stringify(src));
   }
   function readSrc() {
@@ -150,7 +195,11 @@
     selfCheck: selfCheck,
     reportMissing: reportMissing,
     // 退出登录：先清本机缓存与离线页面，再离开页面（app2 的退出按钮走这里）
-    logout: function () { purgeLocal(); return purgeCaches(); }
+    logout: function () { purgeLocal(); return purgeCaches(); },
+    // 缓存脱敏口径（tools/test_cache_sensitive.mjs 用它验证：本机缓存与云端接口剔的是同一批列）
+    sensitiveRe: SENSITIVE_COL,
+    stripSensitive: stripSensitive,
+    cachePayload: cachePayload
   };
 
   // 直接打开 /?logout=1（file:// 或未配密码门的部署，服务器不会下发登录页）：这里兜底清干净
