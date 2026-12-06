@@ -13,14 +13,16 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-/* pass: 末行必须像 PASS；info: 只要求退出码 0 */
+/* pass: 末行必须像 PASS；passskip: 末行 PASS 或 SKIP；info: 只要求退出码 0 */
 const SUITE = [
   ["测试：密码门与路由", "tools/gate_test.mjs", "pass"],
   ["测试：台账接口", "tools/test_ledger_api.mjs", "pass"],
   ["测试：云端刷新", "tools/test_boot_cloud.mjs", "pass"],
+  ["测试：快照重算", "tools/test_boot_rebase.mjs", "pass"],
   ["测试：启动自检", "tools/test_boot_selfcheck.mjs", "pass"],
   ["测试：SW 外壳", "tools/test_sw_shell.mjs", "pass"],
   ["测试：退出清缓存", "tools/test_logout.mjs", "pass"],
+  ["测试：三路对拍", "tools/test_parity.mjs", "passskip"],
   ["测试：审班条款", "tools/test_audit_rules.mjs", "pass"],
   ["测试：规则条款覆盖", "tools/test_clauses.mjs", "pass"],
   ["测试：规则覆盖", "tools/test_rule_coverage.mjs", "pass"],
@@ -52,7 +54,10 @@ for (const [label, rel, kind] of SUITE) {
   const out = (r.stdout || "").trim().split(/\r?\n/).filter(Boolean);
   const tail = out.length ? out[out.length - 1] : "";
   const codeOk = r.status === 0;
-  const passOk = kind === "info" ? true : /PASS|全部通过/.test(tail);
+  const passOk =
+    kind === "info" ? true :
+    kind === "passskip" ? /PASS|SKIP|全部通过/.test(tail) :
+    /PASS|全部通过/.test(tail);
   const ok = codeOk && passOk;
   results.push({ label, rel, ok, why: ok ? "" : `exit ${r.status}${passOk ? "" : " / 末行无 PASS"}`, tail, ms });
   console.log((ok ? "  ✓ " : "  ✗ ") + label + "  (" + ms + "ms)" + (ok ? "" : "  → " + tail));
