@@ -305,6 +305,9 @@ const NAV_FLAT = [];
     st.textContent = isLocalFile
       ? "本地打开，无登录验证，数据仅保存在本机。"
       : "切换数据源、清除本机数据、退出登录都会清空本机缓存；云端表格不受影响。";
+    if (root.__GATE_KV__ === false) {
+      st.textContent += " 当前部署未绑定 KV：登录限流与本地票据只能按单实例近似，完整形态需绑定 LEDGER（见 docs/部署-密码门.md）。";
+    }
 
     bar.appendChild(sw);
     bar.appendChild(cl);

@@ -62,6 +62,7 @@ function makeEnv(opts) {
       return Promise.resolve({
         status: 200,
         ok: true,
+        headers: { get: () => null },
         json: () => Promise.resolve(payload),
       });
     },

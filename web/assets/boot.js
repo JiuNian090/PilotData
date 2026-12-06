@@ -382,6 +382,9 @@
         }, function () { return null; });
       }
       if (!r.ok) throw new Error("HTTP " + r.status);
+      // 部署形态提示：没有 KV 时后端只能按单实例近似限流、票据退化为短时效
+      const kv = r.headers.get("X-Gate-KV");
+      if (kv === "0" || kv === "1") root.__GATE_KV__ = kv === "1";
       return r.json();
     });
   }

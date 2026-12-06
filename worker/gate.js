@@ -116,6 +116,7 @@ export default {
         const h = new Headers();
         h.set("Location", "/?entry=local&t=" + ticket);
         h.set("Cache-Control", "no-store");
+        h.set("X-Gate-KV", kvHeader(env)["X-Gate-KV"]);
         return new Response(null, { status: 303, headers: h });
       }
       if (await sameSecret(given, expected)) {
@@ -228,19 +229,27 @@ async function rateHit(env, bucket, ip, limit, windowSec) {
   return n + 1 <= limit;
 }
 
+/* 部署形态提示：绑了 KV 才是完整形态（限流跨实例、票据真一次性）。
+   这里把状态用响应头告诉前端，数据源页据此显示降级提示。 */
+function kvHeader(env) {
+  return { "X-Gate-KV": env && env.LEDGER ? "1" : "0" };
+}
+
 async function serveLedger(request, env) {
   const limit = Number(env.RATE_LEDGER_MAX) || RATE_LEDGER_MAX;
   if (!(await rateHit(env, "ledger", ipOf(request), limit, RATE_LEDGER_WINDOW))) {
     return new Response(JSON.stringify({ ok: false, error: "rate_limited" }), {
       status: 429,
-      headers: {
+      headers: Object.assign({
         "Content-Type": "application/json; charset=utf-8",
         "Cache-Control": "no-store",
         "Retry-After": String(RATE_LEDGER_WINDOW),
-      },
+      }, kvHeader(env)),
     });
   }
-  return handleLedger(request, env);
+  const res = await handleLedger(request, env);
+  try { res.headers.set("X-Gate-KV", kvHeader(env)["X-Gate-KV"]); } catch {}
+  return res;
 }
 
 export function __resetRate() {

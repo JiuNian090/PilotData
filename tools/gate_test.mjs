@@ -375,5 +375,34 @@ async function login(password) {
   __resetRate();
 }
 
+/* 16. 部署形态头：X-Gate-KV 反映是否绑了 KV（前端数据源页据此提示降级） */
+{
+  const e0 = { SITE_PASSWORD: "S3cret-123", ASSETS };
+  const lr = await worker.fetch(
+    req("/__gate", {
+      method: "POST",
+      body: new URLSearchParams({ password: "S3cret-123" }),
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    }),
+    e0,
+  );
+  const ck = (lr.headers.get("set-cookie") || "").match(/szx_gate=([^;]+)/)[1];
+  const r = await worker.fetch(req("/api/ledger", { headers: { Cookie: "szx_gate=" + ck } }), e0);
+  ok(r.headers.get("x-gate-kv") === "0", "没绑 KV：/api/ledger 带 X-Gate-KV: 0");
+
+  const e1 = { SITE_PASSWORD: "S3cret-123", ASSETS, LEDGER: { get: async () => null, put: async () => {}, delete: async () => {} } };
+  const lr2 = await worker.fetch(
+    req("/__gate", {
+      method: "POST",
+      body: new URLSearchParams({ password: "S3cret-123" }),
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    }),
+    e1,
+  );
+  const ck2 = (lr2.headers.get("set-cookie") || "").match(/szx_gate=([^;]+)/)[1];
+  const r2 = await worker.fetch(req("/api/ledger", { headers: { Cookie: "szx_gate=" + ck2 } }), e1);
+  ok(r2.headers.get("x-gate-kv") === "1", "绑了 KV：/api/ledger 带 X-Gate-KV: 1");
+}
+
 console.log(fail === 0 ? "\nPASS 密码门用例全部通过" : `\nFAIL ${fail} 项未通过`);
 process.exit(fail === 0 ? 0 : 1);
