@@ -115,6 +115,7 @@ tools/          本机脚本（不进网页，全部可提交）
   test_p12.mjs              P12 回归：标准化数据层实体/查询/统计
   test_p7.mjs               P7 回归：身份解析、资质长表、事件归属、规则覆盖度
   test_parity.mjs           三路对拍：data.js / 导入页 / 云端算出的 people 逐字段一致（需工作簿，缺则 SKIP）
+  test_raw_cols.mjs         门禁：raw 列选取——关键列（关注类别等）不被列上限截掉（模拟 WPS 表尾新列）
   test_rule_coverage.mjs    P12 规则覆盖审计：54 项要求 → 规则/手工，禁止缺规则
   test_rules.mjs            规则引擎回归：条数、条款依据、预警分级、触发/沉默
   test_sw_shell.mjs         SW 外壳：预缓存清单对齐 index.html、离线不拿 HTML 冒充脚本（vm 造环境）

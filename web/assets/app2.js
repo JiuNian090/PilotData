@@ -395,7 +395,7 @@ const NAV_FLAT = [];
 
   function side(view) {
     const el = U.el("aside", "side");
-    el.innerHTML = '<div class="brand"><div class="mk">飞</div><div><b>飞行技术台账</b><small>' + U.esc(docLabel()) + '</small></div></div>';
+    el.innerHTML = '<div class="brand"><div class="mk"><img src="./assets/icon-192.png" alt="" width="38" height="38"></div><div><b>飞行技术台账</b><small>' + U.esc(docLabel()) + '</small></div></div>';
     const pin = auditPin(view);
     if (pin) el.appendChild(pin);
     const tree = navTree(view);

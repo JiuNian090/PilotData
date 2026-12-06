@@ -67,26 +67,28 @@ html, body{
 .side .brand, .mnav .brand{
   display:flex;
   align-items:center;
-  gap:10px;
-  padding:16px 16px 14px;
+  gap:11px;
+  padding:0 16px;
+  box-sizing:border-box;
+  flex:0 0 auto;
   border-bottom:1px solid rgba(255,255,255,.08);
 }
 .side .brand .mk, .mnav .brand .mk{
   width:38px; height:38px;
-  border-radius:8px;
-  background:#fff;
-  color:#2F3E53;
-  font:600 13px/38px var(--font);
-  letter-spacing:.5px;
-  text-align:center;
+  border-radius:9px;
+  overflow:hidden;
+  background:#1B4E8F;
   flex:none;
+}
+.side .brand .mk img, .mnav .brand .mk img{
+  display:block; width:100%; height:100%; object-fit:cover;
 }
 .side .brand b, .mnav .brand b{ font-size:14.5px; font-weight:600; color:#fff; }
 .side .brand small, .mnav .brand small{ font-size:11.5px; color:rgba(255,255,255,.55); display:block; margin-top:1px; }
 .side .brand .tline, .mnav .brand .tline{ min-width:0; }
 .side .brand .tline b, .mnav .brand .tline b{ display:block; line-height:1.3; }
 
-.side .navgroups, .mnav .navgroups{ padding:4px 0 8px; }
+.side .navgroups, .mnav .navgroups{ padding:8px 0 8px; }
 .side .ng, .mnav .ng{ margin:0; }
 .side .ngh, .mnav .ngh{
   display:flex; align-items:center; gap:6px;
@@ -325,9 +327,9 @@ html, body{
 
 /* ---------- 顶栏与侧栏头部严格对齐 ---------- */
 :root{ --head-h:72px; }
-.side{ padding-top:0; }
+.side{ padding-top:16px; }
 .side .brand{
-  height:var(--head-h); padding:0 16px; margin:0 -10px;
+  height:calc(var(--head-h) - 16px); padding:0 16px; margin:0 -10px;
   display:flex; align-items:center; gap:10px;
   border-bottom:0;
 }
@@ -345,7 +347,8 @@ html, body{
 .topbar .sub{ font-size:11.5px; line-height:16px; margin-top:1px; }
 @media (max-width:900px){
   :root{ --head-h:60px; }
-  .side .brand{ height:var(--head-h); }
+  .side{ padding-top:8px; }
+  .side .brand{ height:calc(var(--head-h) - 8px); }
   .topbar{ height:var(--head-h); min-height:var(--head-h); padding:0 14px; flex-wrap:nowrap; gap:8px; }
   .topbar .crumb{ display:none; }
   /* 窄屏顶栏固定 60px 高：标题超长时省略，右侧胶囊/按钮不压缩，避免折行后溢出压在内容上 */
