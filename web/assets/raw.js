@@ -15,6 +15,9 @@
   ];
   const MAX_ROWS = 120;
   const MAX_COLS = 14;
+  /* 关键列优先保留：WPS 多维表格里后加的字段会排在表尾，若只按原顺序取前 14 列，
+     「关注类别」这类后加列会被截掉（关注级别在中间不受影响，于是表现为“只有级别没有类别”）。 */
+  const KEY_COL = /姓名|员工号|关注类别|关注级别|管控措施|符合情形|具体原因|进入时间|最早退出时间|退出时间|结论|状态|日期|时间/;
   // 表单/系统列：对业务无意义，不进 raw
   const DROP = /^(提交时间|答题时间.*|提交人|填写人|答题人|填写ID|填写人ID|数据源|来源链接|创建时间|更新时间|修改时间|记录ID|序号|ID)$/;
 
@@ -32,10 +35,14 @@
       if (!rows || rows.length < 2) return;
       const head = (rows[0] || []).map(function (h) { return cell(h).replace(/\s+/g, " ").trim(); });
       const idx = [];
+      const rest = [];
       head.forEach(function (h, i) {
         if (!h || DROP.test(h)) return;
-        if (idx.length < MAX_COLS) idx.push(i);
+        if (idx.length < MAX_COLS && KEY_COL.test(h)) idx.push(i);
+        else rest.push(i);
       });
+      rest.forEach(function (i) { if (idx.length < MAX_COLS) idx.push(i); });
+      idx.sort(function (a, b) { return a - b; });
       if (!idx.length) return;
       const body = [];
       for (let r = 1; r < rows.length && body.length < MAX_ROWS; r++) {

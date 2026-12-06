@@ -177,6 +177,10 @@
       if (S.tab === FOCUS[0]) {
         const fs = focusSummary();
         if (fs) wrap.appendChild(fs);
+        else if (data.rows.length) {
+          const hint = U.el("div", "note", "当前快照的「重点人员管控」表没有「关注类别」列，分类无法显示。请在工作簿补上该列后重新推送整份快照；本地导入不受影响。");
+          wrap.appendChild(hint);
+        }
       }
 
       const card = U.el("div", "card");
