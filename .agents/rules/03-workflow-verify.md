@@ -12,7 +12,7 @@ $node = 'C:\Users\Jiunian\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\nod
 改 `engine.js / rules.js / ingest` 还要跑回归：
 
 ```powershell
-node tools/regress.mjs   # 末行必须 PASS
+node tools/regress.mjs   # 全量门禁，末行必须是 PASS n/n（失败会列出哪条）
 ```
 
 ## 2. 真机渲染

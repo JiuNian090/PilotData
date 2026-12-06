@@ -115,6 +115,7 @@ tools/            本机脚本（不进网页，全部可提交）
   test_boot_selfcheck.mjs 启动自检：缺脚本时点名文件，不再留白屏（vm 造环境）
   test_sw_shell.mjs     SW 外壳：预缓存清单对齐 index.html、离线不拿 HTML 冒充脚本（vm 造环境）
   test_gitignore.mjs    仓库边界：AGENTS.md/.agents/rules 入库，data/、.tmp/、.dsh/ 仍忽略
+  regress.mjs           全量回归入口：一条命令跑完上面所有门禁与信息型自测，末行 PASS n/n
   test_ledger_api.mjs  云端台账接口自测（内存 KV，不联网）
   gate_test.mjs  密码门与数据接口路由自测
   ego-p5.mjs / ego-p6.mjs   浏览器验收：四屏回归 / 打印、URL 筛选、手机卡片、空态（需 Full Access）
