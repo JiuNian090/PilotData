@@ -1,11 +1,13 @@
 /* 只缓存“页面骨架”。人员数据从不进来：它要么来自 /api/ledger 的云端快照
    （只进 localStorage，不进 CacheStorage），要么由使用者在浏览器里手动导入后存 localStorage。 */
-const CACHE = "szc-ledger-v2026-12-31q";
+const CACHE = "szc-ledger-v2026-12-31r";
 const SHELL = [
   "./",
   "./index.html",
   "./assets/v2.css",
   "./assets/print.css",
+  "./assets/audit.css",
+  "./assets/theme.css",
   "./assets/xlsx.js",
   "./assets/schema.js",
   "./assets/ingest.js",
@@ -56,8 +58,11 @@ const SHELL = [
 ];
 
 self.addEventListener("install", (e) => {
+  // 逐个加而不是 addAll：某个文件暂时 404 时，其余骨架照常进缓存（addAll 会整批失败）
   e.waitUntil(
-    caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting())
+    caches.open(CACHE)
+      .then((c) => Promise.all(SHELL.map((u) => c.add(u).catch(() => {}))))
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -77,6 +82,21 @@ self.addEventListener("fetch", (e) => {
   if (url.pathname.startsWith("/api/")) return;    // 数据接口直连，绝不进 CacheStorage
   if (url.pathname.endsWith("/data/build/data.js")) return;  // 数据文件不进缓存
 
+  // 断网兜底：先按完整 URL 找，再忽略 ?v= 找（预缓存的是不带版本号的文件名），
+  // 导航请求回 index.html；JS/CSS/图片找不到就明确回 504，绝不拿 HTML 冒充脚本。
+  function offlineFallback() {
+    return caches.match(req)
+      .then((hit) => hit || caches.match(req, { ignoreSearch: true }))
+      .then((hit) => {
+        if (hit) return hit;
+        if (req.mode === "navigate") return caches.match("./index.html");
+        return new Response("离线：这张资源还没缓存，请先联网打开一次。", {
+          status: 504,
+          headers: { "Content-Type": "text/plain; charset=utf-8" }
+        });
+      });
+  }
+
   // 网络优先：线上改了什么，刷新就拿到什么；断网才回落缓存
   e.respondWith(
     fetch(req)
@@ -93,6 +113,6 @@ self.addEventListener("fetch", (e) => {
         }
         return res;
       })
-      .catch(() => caches.match(req).then((hit) => hit || caches.match("./index.html")))
+      .catch(() => offlineFallback())
   );
 });
