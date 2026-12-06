@@ -21,7 +21,18 @@ const WEB = path.join(ROOT, "web");
 const INDEX = path.join(WEB, "index.html");
 const SW = path.join(WEB, "sw.js");
 
-const sha = (buf) => crypto.createHash("sha1").update(buf).digest("hex").slice(0, 8);
+// 计算哈希前把 CRLF 归一成 LF：git 在 Windows 上会把文本文件检出成 CRLF，
+// 不归一的话同一份提交在本机与干净 clone 会算出两个版本号。
+const norm = (buf) => {
+  const b = Buffer.isBuffer(buf) ? buf : Buffer.from(String(buf), "utf8");
+  const out = [];
+  for (let i = 0; i < b.length; i += 1) {
+    if (b[i] === 13 && b[i + 1] === 10) continue;
+    out.push(b[i]);
+  }
+  return Buffer.from(out);
+};
+const sha = (buf) => crypto.createHash("sha1").update(norm(buf)).digest("hex").slice(0, 8);
 const h1 = (newVersion) => `?v=${newVersion}`;
 
 function readIndex() {
