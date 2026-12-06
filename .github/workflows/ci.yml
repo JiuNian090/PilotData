@@ -1,10 +1,11 @@
 name: ci
 
 # 一键回归跑在 GitHub 侧：push / PR 都会跑 tools/regress.mjs。
-# 仓库里不放人员数据（data/** 被 .gitignore 忽略），所以依赖工作簿的几条
-# （规则实跑、导入链路、三路对拍、真实 dump 剔列）在 CI 上输出 SKIP；
-# regress 对它们用 passskip 口径：PASS 或 SKIP 都算通过，FAIL 仍标红。
-# 本机有工作簿时是同样的命令，只是这几条会变成真跑。
+# 仓库里不放人员数据（data/** 被 .gitignore 忽略），所以「规则实跑」和「三路对拍」
+# 默认会 SKIP。这里设 SZ_FIXTURE 指向合成小台账（tools/fixtures/mini-ledger.json，
+# 全虚构，不含任何真实人员），让判定链路在 CI 上真跑而不是永远跳过。
+# 「导入链路」仍要求真实工作簿（断言 48 表/100+ 人），在 CI 上保持 SKIP；
+# 「台账接口」的敏感列断言也依赖真实 dump，同样 SKIP。
 on:
   push:
   pull_request:
@@ -19,5 +20,7 @@ jobs:
         with:
           node-version: "24"
 
-      - name: 一键回归（门禁 + 信息型自测）
+      - name: 一键回归（门禁 + 自测）
+        env:
+          SZ_FIXTURE: tools/fixtures/mini-ledger.json
         run: node tools/regress.mjs

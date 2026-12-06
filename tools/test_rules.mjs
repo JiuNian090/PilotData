@@ -7,13 +7,29 @@ import { fileURLToPath } from "node:url";
 const require = createRequire(import.meta.url);
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-if (!fs.existsSync(join(ROOT, "data/work/dump.json"))) {
-  // 仓库里不放人员数据（data/** 被忽略），干净检出或 CI 上没有 dump 是正常的
-  console.log("  · 没有 data/work/dump.json（干净检出/CI），规则实跑跳过；本机先跑 tools\\更新台账.ps1 生成。");
-  console.log("RESULT: SKIP");
-  process.exit(0);
+/* 规则实跑的数据源：SZ_FIXTURE（干净检出/CI 用合成样本，不碰真实人员数据）优先，
+   否则用本机 data/work/dump.json；两者都没有才 SKIP。 */
+const FIX = process.env.SZ_FIXTURE || "";
+const DUMP = join(ROOT, "data/work/dump.json");
+let eng, source;
+if (FIX) {
+  const fx = /^[A-Za-z]:[\\/]|^\//.test(FIX) ? FIX : join(ROOT, FIX);
+  if (!fs.existsSync(fx)) { console.log("RESULT: FAIL 1 项\n  - SZ_FIXTURE 指向的文件不存在：" + fx); process.exit(1); }
+  const fixture = JSON.parse(fs.readFileSync(fx, "utf8"));
+  const { computeEngine } = require(join(ROOT, "web/assets/engine.js"));
+  eng = computeEngine(fixture.tables || {});
+  source = "合成样本 " + fx.split(/[\\/]/).pop();
+} else {
+  if (!fs.existsSync(DUMP)) {
+    // 仓库里不放人员数据（data/** 被忽略），干净检出或 CI 上没有 dump 是正常的
+    console.log("  · 没有 data/work/dump.json（干净检出/CI），规则实跑跳过；本机先跑 tools\\更新台账.ps1 生成。");
+    console.log("RESULT: SKIP");
+    process.exit(0);
+  }
+  const { computeEngine } = require(join(ROOT, "web/assets/engine.js"));
+  eng = computeEngine(JSON.parse(fs.readFileSync(DUMP, "utf8")).data);
+  source = "data/work/dump.json";
 }
-const { computeEngine } = require(join(ROOT, "web/assets/engine.js"));
 const SZRules = require(join(ROOT, "web/assets/rules.js"));
 // 外部依据白名单（与页面抽屉同源：clause-util.js 的 EXTERNAL）
 const CU = require(join(ROOT, "web/assets/clause-util.js"));
@@ -21,11 +37,9 @@ const kb = JSON.parse(fs.readFileSync(join(ROOT, "docs/kb/clauses.json"), "utf8"
 const clauseIds = new Set();
 kb.sections.forEach((s) => (s.clauses || []).forEach((c) => clauseIds.add(String(c.id))));
 
-const dump = JSON.parse(fs.readFileSync(join(ROOT, "data/work/dump.json"), "utf8"));
-const eng = computeEngine(dump.data);
-
 const fail = [];
 const ok = (cond, msg) => { if (!cond) fail.push(msg); };
+console.log("数据源        " + source);
 
 /* 1. 结构 */
 ok(SZRules.RULE_COUNT >= 40, `规则数 ${SZRules.RULE_COUNT} < 40`);

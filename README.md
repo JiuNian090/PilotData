@@ -55,6 +55,8 @@ powershell -ExecutionPolicy Bypass -File .\tools\更新台账.ps1
 functions/      Pages 版适配器：_middleware.js 把请求转发给 worker/gate.js
   _middleware.js  Pages 适配：把请求转发给 worker/gate.js
 tools/          本机脚本（不进网页，全部可提交）
+  fixtures/
+    mini-ledger.json
   hooks/                    git 钩子
     pre-commit  拦截 data/ 与导出文件入库
   icons/                    PWA 图标生成
@@ -89,7 +91,7 @@ tools/          本机脚本（不进网页，全部可提交）
   parse.js                  旧版解析脚本（历史，保留）
   pull-cloud.ps1            云端分页拉取（只读）
   readme_tree.mjs           README 目录段生成/检查（--write / --check）
-  regress.mjs               全量回归入口：28 条门禁/自测，末行 PASS n/n
+  regress.mjs               全量回归入口：门禁 + 自测，末行 PASS n/n
   release_check.mjs         发布物版本号：按内容重写 index.html 的 ?v= 与 sw.js 的 CACHE（--write / --check）
   test_audit_archive.mjs    审计归档校验：骨架/字段/总账三方一致
   test_audit_rules.mjs      审班规则条款单一来源：条款号只从 audit-kb.js 取（不再手写分叉）

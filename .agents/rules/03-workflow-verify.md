@@ -15,7 +15,7 @@ $node = 'C:\Users\Jiunian\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\nod
 node tools/regress.mjs   # 全量门禁，末行必须是 PASS n/n（失败会列出哪条）
 ```
 
-推送前想先看 CI 会怎么判：同一条命令在干净检出里跑（没有 `data/`、没有 `data/build/data.js`），
+推送前想先看 CI 会怎么判：同一条命令在干净检出里跑（没有 `data/`、没有 `data/build/data.js`）；CI 设 `SZ_FIXTURE=tools/fixtures/mini-ledger.json`，规则/导入/对拍会用合成样本真跑，
 依赖工作簿的门禁应输出 `SKIP` 而不是 FAIL：
 
 ```powershell

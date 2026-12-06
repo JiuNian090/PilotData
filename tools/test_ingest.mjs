@@ -13,25 +13,42 @@ const SZXlsx = require(path.join(ROOT, 'web/assets/xlsx.js'));
 const Ingest = require(path.join(ROOT, 'web/assets/ingest.js'));
 const Engine = require(path.join(ROOT, 'web/assets/engine.js'));
 
-const xlsxPath = process.argv[2] || [
+/* 数据源：优先参数指定的文件（.xlsx 或 .json 合成样本）；否则找本机工作簿；
+   都没有时看 SZ_FIXTURE（CI 用），再没有才 SKIP。 */
+const argPath = process.argv[2];
+const fixtureEnv = process.env.SZ_FIXTURE || "";
+const xlsxPath = argPath || [
   path.join(ROOT, 'data/raw/深圳飞行五分部.xlsx'),
   path.join(ROOT, 'data/深圳飞行五分部.xlsx')
 ].find((p) => fs.existsSync(p));
-if (!xlsxPath || !fs.existsSync(xlsxPath)) {
-  console.log('SKIP 本机没有工作簿（含人员数据，不入库），跳过导入回归');
+const srcPath = xlsxPath && fs.existsSync(xlsxPath)
+  ? xlsxPath
+  : (fixtureEnv ? (path.isAbsolute(fixtureEnv) ? fixtureEnv : path.join(ROOT, fixtureEnv)) : "");
+if (!srcPath || !fs.existsSync(srcPath)) {
+  console.log('SKIP 本机没有工作簿（含人员数据，不入库），跳过导入回归；CI 请设 SZ_FIXTURE');
   console.log('RESULT: SKIP');
   process.exit(0);
 }
-const buf = fs.readFileSync(xlsxPath);
-const file = {
-  name: path.basename(xlsxPath),
-  arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength)
-};
+const isFixture = /\.json$/i.test(srcPath);
 
 const t0 = Date.now();
-const wb = await SZXlsx.readSheets(file);
-const res = Ingest.run(wb.list);
-const ms = Date.now() - t0;
+let res, ms;
+if (isFixture) {
+  const fx = JSON.parse(fs.readFileSync(srcPath, 'utf8'));
+  const list = Object.entries(fx.tables || {}).map(([name, rows]) => ({ name, rows }));
+  res = Ingest.run(list);
+  ms = Date.now() - t0;
+  console.log('数据源 合成样本', path.basename(srcPath), '（不含真实人员数据）');
+} else {
+  const buf = fs.readFileSync(srcPath);
+  const file = {
+    name: path.basename(srcPath),
+    arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength)
+  };
+  const wb = await SZXlsx.readSheets(file);
+  res = Ingest.run(wb.list);
+  ms = Date.now() - t0;
+}
 
 const s = res.stats;
 console.log('解析耗时', ms, 'ms');
@@ -52,8 +69,15 @@ const byStage = {};
 for (const p of data.people) byStage[p.stage] = (byStage[p.stage] || 0) + 1;
 console.log('阶段分布', JSON.stringify(byStage));
 
-// 断言
-const checks = [
+// 断言：真实工作簿查历史坑（序列号/DISPIMG/模板行/公式泄漏）；合成样本只查管线不炸、出人、无 error
+const checks = isFixture ? [
+  ['工作表 ≥ 3', s.sheetsIn >= 3],
+  ['人数 ≥ 3', s.people >= 3],
+  ['引擎出人', data.people.length >= 3],
+  ['引擎出预警/缺口结构', Array.isArray(data.alertsAll) && Array.isArray(data.gaps)],
+  ['无 error 级问题', s.byLevel.error === 0],
+  ['问题都有 code', res.issues.every(i => !!i.code)]
+] : [
   ['工作表 48 张', s.sheetsIn >= 47],
   ['人数 100~140', s.people >= 100 && s.people <= 140],
   ['空表 ≥ 5', s.sheetsEmpty >= 5],
