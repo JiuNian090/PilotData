@@ -269,7 +269,7 @@
     const u = unitFlights(A).length, b = baseFlights(A).length;
     const box = U.el("div", "au-topscope");
     box.innerHTML = '<span class="lb">视角</span>' +
-      '<button type="button" data-top-scope="unit" class="' + (cur === "unit" ? "on" : "") + '">五分部 <b>' + u + "</b></button>" +
+      '<button type="button" data-top-scope="unit" class="' + (cur === "unit" ? "on" : "") + '">本单位 <b>' + u + "</b></button>" +
       '<button type="button" data-top-scope="base" class="' + (cur === "base" ? "on" : "") + '">全基地 <b>' + b + "</b></button>";
     box.querySelectorAll("button").forEach((btn) => {
       btn.onclick = function () {
@@ -285,11 +285,11 @@
     const n = stats.flights, ppl = stats.stars;
     return '<div class="au-band"><div>' +
       '<div class="d">' + U.esc(A.date || "日期未识别") + "<small>" + U.esc(A.weekday || "") + "</small></div>" +
-      '<div class="sub"><b>深圳基地 320/330</b><span>·</span><b>' + (scope === "unit" ? "五分部视角" : "全基地视角") + "</b>" +
+      '<div class="sub"><b>本基地 320/330</b><span>·</span><b>' + (scope === "unit" ? "本单位视角" : "全基地视角") + "</b>" +
       "<span>·</span>" + n + " 班 / " + stats.crew + " 人<span>·</span>任务表 " + U.esc(A.importedAt || "已导入") +
       '<span class="ro">只读 · 仅提示</span></div>' +
       "</div>" +
-      '<div class="right"><div class="t">制度时限 19:00（参考）</div><div class="v">' + (scope === "unit" ? "五分部" : "全基地") +
+      '<div class="right"><div class="t">制度时限 19:00（参考）</div><div class="v">' + (scope === "unit" ? "本单位" : "全基地") +
       '</div><div class="n">' + U.esc(A.source || "") + "</div></div>" +
       "</div>";
   }
@@ -317,12 +317,12 @@
     } else {
       const br = effCount(A, "base", "red");
       sub = (red ? "请优先处理红线；" : "") + amb + " 班需核对，" + ppl + " 名重点人员。" + (ack ? "已阅 " + ack + " 班。" : "") +
-        (br ? "全基地另有 <b>" + br + "</b> 条红线，均未匹配到五分部机组；" : "全基地红线均未匹配到五分部机组；") +
+        (br ? "全基地另有 <b>" + br + "</b> 条红线，均未匹配到本单位机组；" : "全基地红线均未匹配到本单位机组；") +
         '<button type="button" class="link" data-goto-scope="base">查看全基地</button>';
     }
     return '<div class="au-banner ' + tone + '">' +
       '<span class="seal">' + (red ? "!" : "✓") + '</span>' +
-      '<div class="bmain"><div class="hd"><span class="scope">' + (base ? "全基地" : "五分部视角") + '</span>' +
+      '<div class="bmain"><div class="hd"><span class="scope">' + (base ? "全基地" : "本单位视角") + '</span>' +
       '<span class="num">' + red + '</span><span class="u">条红线</span><span class="flights">' + n + ' 班</span></div>' +
       '<div class="sub">' + sub + '</div></div>' +
       '<button type="button" class="x" aria-label="收起">×</button></div>';
@@ -360,15 +360,15 @@
     return '<aside class="au-rail">' +
       '<section class="au-card"><header><h4>审班时限参考</h4><span class="hint">参考</span></header><div class="body"><div class="au-time" id="auTimeBody">' +
       timeBody(A) + "</div></div></section>" +
-      '<section class="au-card"><header><h4>' + (scope === "unit" ? "五分部重点人员" : "今日重点人员") + '</h4><span class="hint">' + stars(A, scope).length + " 人</span></header><div class=\"body\">" + peopleHtml(A, scope) + "</div></section>" +
+      '<section class="au-card"><header><h4>' + (scope === "unit" ? "本单位重点人员" : "今日重点人员") + '</h4><span class="hint">' + stars(A, scope).length + " 人</span></header><div class=\"body\">" + peopleHtml(A, scope) + "</div></section>" +
       '<section class="au-card"><header><h4>数据体检</h4><span class="hint">任务表校验</span></header><div class="body"><div class="au-health">' +
       '<div class="row"><span>任务表日期</span><b>' + U.esc(A.date || "—") + "</b></div>" +
-      '<div class="row"><span>全基地 / 五分部</span><b>' + (st.flights || 0) + " 班 / " + unitN + " 班</b></div>" +
-      '<div class="row"><span>全基地 / 五分部机组</span><b>' + allCrew + " / " + unitCrew + " 人</b></div>" +
+      '<div class="row"><span>全基地 / 本单位</span><b>' + (st.flights || 0) + " 班 / " + unitN + " 班</b></div>" +
+      '<div class="row"><span>全基地 / 本单位机组</span><b>' + allCrew + " / " + unitCrew + " 人</b></div>" +
       '<div class="row"><span>台账命中</span><b>' + matched + " / " + allCrew + "</b></div>" +
       '<div class="row"><span>未建档</span><b>' + (st.unmatched || 0) + "</b></div>" +
       '<div class="row"><span>180 天名单</span><b>' + ((A.sheet2 || []).length) + " 人</b></div>" +
-      '<div class="note">五分部按姓名与员工号匹配台账；未建档人员仅适用排班表通用规则，不判断关注级别与三新。审班数据独立存储，不参与台账预警。</div>' +
+      '<div class="note">本单位按姓名与员工号匹配台账；未建档人员仅适用排班表通用规则，不判断关注级别与三新。审班数据独立存储，不参与台账预警。</div>' +
       "</div></div></section></aside>";
   }
 
@@ -415,7 +415,7 @@
     if (!A) {
       const box = U.el("div", "au-blank");
       const waitText = "正在检查云端审班表…";
-      const emptyText = "请先在「数据源」页的「审班数据源」导入深圳基地 320/330 飞行任务表（.xlsx）。文件仅在本机解析，可同步至云端；不影响人员台账、预警与晋升数据。";
+      const emptyText = "请先在「数据源」页的「审班数据源」导入本基地 320/330 飞行任务表（.xlsx）。文件仅在本机解析，可同步至云端；不影响人员台账、预警与晋升数据。";
       box.innerHTML = '<h3>尚未导入审班任务表</h3>' +
         '<p>' + waitText + '</p>' +
         '<div class="acts"><button class="btn primary" id="auGoData">导入审班数据</button><button class="btn" id="auGoHome">返回运行总览</button></div>';
@@ -429,8 +429,17 @@
       return;
     }
     const scope = scopeNow();
+    // 云端旧快照可能没带「重点人员管控」工作表：按需从台账接口补一次，再重绘。
+    if (S && S.focusReady && S.ensureRaw && root.DATA && !S.focusReady(root.DATA) && !root.DATA.__focusTried) {
+      S.ensureRaw(root.DATA).then(function () { if (host.isConnected) render(host); });
+    }
     const page = U.el("div", "audit-page");
     page.innerHTML = todayHtml(A, scope);
+    if (root.DATA && root.DATA.__focusTried && S && S.focusReady && !S.focusReady(root.DATA)) {
+      const warn = U.el("div", "au-note");
+      warn.innerHTML = "<b>当前台账未包含「重点人员管控」表。</b>重点人员分类与其他分部人员搭组提示无法显示；请重新推送整份 WPS 快照，或导入整份工作簿。";
+      page.insertBefore(warn, page.firstChild);
+    }
     host.appendChild(page);
     bind(A, scope, page);
 
@@ -943,7 +952,7 @@
           (A ? '<button class="btn danger" data-a="clearCloud">清除云端</button>' : '') : "") +
         '<button class="btn primary" data-a="import">' + (A ? "重新导入" : "导入审班表") + "</button></div></div>" +
         (A ? '<div class="stats"><div class="st"><span>全基地</span><b>' + (st.flights || 0) + " 班</b></div>" +
-          '<div class="st"><span>五分部</span><b>' + unitStats() + "</b></div>" +
+          '<div class="st"><span>本单位</span><b>' + unitStats() + "</b></div>" +
           '<div class="st"><span>重点人员（全基地）</span><b>' + (st.stars || 0) + " 人</b></div>" +
           '<div class="st"><span>未建档</span><b>' + (st.unmatched || 0) + " 人</b></div></div>" : "") +
         '<div class="note">本机导入仅保存在本机；上传云端后所有登录者可查看。清除本地仅影响本机；清除云端不影响本机数据。</div>';

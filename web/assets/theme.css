@@ -1380,3 +1380,6 @@ html{ scroll-padding-top:calc(var(--top-h, 64px) + 12px); }
   padding:1px 5px;border-radius:4px}
 .boot-err .note{color:var(--ink-3);font-size:12px;margin-bottom:0}
 .boot-err .note code{font-size:11px}
+
+/* 导航目录不显示逐行小图标 */
+.side .navi .nic, .mnav .navi .nic{ display:none !important; }
