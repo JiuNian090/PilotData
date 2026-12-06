@@ -342,7 +342,7 @@ const NAV_FLAT = [];
     const asOf = root.DATA && root.DATA.meta && (root.DATA.meta.asOf || root.DATA.meta.today);
     if (asOf) {
       const pill = U.el("span", "pill asof");
-      pill.innerHTML = "数据截至 <b>" + U.esc(asOf) + "</b>";
+      pill.innerHTML = '<span class="lab">\u6570\u636e\u622a\u81f3 </span><span class="lab-s">\u622a\u81f3 </span><b>' + U.esc(asOf) + "</b>";
       pill.title = "工作簿数据的截止日期；阶段、缺口与预警按今天重新计算";
       bar.appendChild(pill);
     }

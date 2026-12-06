@@ -346,10 +346,25 @@ html, body{
 @media (max-width:900px){
   :root{ --head-h:60px; }
   .side .brand{ height:var(--head-h); }
-  .topbar{ height:var(--head-h); min-height:var(--head-h); padding:0 14px; }
+  .topbar{ height:var(--head-h); min-height:var(--head-h); padding:0 14px; flex-wrap:nowrap; gap:8px; }
   .topbar .crumb{ display:none; }
-  .topbar h1{ font-size:16px; line-height:22px; }
+  /* 窄屏顶栏固定 60px 高：标题超长时省略，右侧胶囊/按钮不压缩，避免折行后溢出压在内容上 */
+  .topbar h1{ font-size:16px; line-height:22px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .topbar .sub{ display:none; }
+  .topbar .ttl{ flex:0 1 auto; }
+  .topbar .pill,.topbar .btn,.topbar .mnav-btn{ flex:0 0 auto; }
+  .topbar .pill{ white-space:nowrap; }
+}
+/* 更窄的手机：先收起胶囊里的“数据”，再窄就整颗胶囊让位给标题与打印按钮 */
+.topbar .asof .lab-s{ display:none; }
+@media (max-width:420px){
+  .topbar .asof .lab{ display:none; }
+  .topbar .asof .lab-s{ display:inline; }
+  .topbar .asof{ font-size:10.5px; padding:2px 7px; }
+  .topbar .btn{ font-size:12px; padding:6px 10px; }
+}
+@media (max-width:340px){
+  .topbar .asof{ display:none; }
 }
 
 /* ---------- 卡片 ---------- */
