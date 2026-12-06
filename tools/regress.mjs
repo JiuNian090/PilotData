@@ -31,6 +31,7 @@ const SUITE = [
   ["测试：训练知识库", "tools/test_training_kb.mjs", "pass"],
   ["测试：仓库边界", "tools/test_gitignore.mjs", "pass"],
   ["门禁：发布物与知识库", "tools/kb/sync_check.js", "pass"],
+  ["门禁：README 目录", "tools/readme_tree.mjs", "pass"],
   ["门禁：规则引擎", "tools/test_rules.mjs", "passskip"],
   ["门禁：导入链路", "tools/test_ingest.mjs", "passskip"],
   ["信息：周期与课程", "tools/test_cycle.mjs", "info"],

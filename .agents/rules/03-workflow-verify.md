@@ -24,6 +24,15 @@ git clone . ..\tmp-ci; cd ..\tmp-ci; node tools/regress.mjs
 
 GitHub 侧的 `.github/workflows/ci.yml` 就是这条命令；`data/**` 不入库，所以 CI 上那几条是 SKIP。
 
+改目录结构（新增/删除/改名文件、加目录）后，README 的目录段要重新生成并检查：
+
+```powershell
+node tools/readme_tree.mjs --write   # 按 git 跟踪的文件重写 README 目录段
+node tools/readme_tree.mjs --check   # 只检查（回归里也跑，末行要 PASS）
+```
+
+目录段**不要手改**；新文件要写说明就往 `tools/tree.json` 的 `desc` 里加一行。
+
 ## 2. 真机渲染
 
 浏览器截图不要用会报错的会话内截屏；用无头 Chrome + CDP 脚本（放 `.tmp/`）：
