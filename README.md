@@ -114,6 +114,8 @@ tools/            本机脚本（不进网页，全部可提交）
   test_audit_rules.mjs  审班规则条款单一来源：条款号只从 audit-kb.js 取（不再手写分叉）
   test_boot_selfcheck.mjs 启动自检：缺脚本时点名文件，不再留白屏（vm 造环境）
   test_sw_shell.mjs     SW 外壳：预缓存清单对齐 index.html、离线不拿 HTML 冒充脚本（vm 造环境）
+  test_boot_rebase.mjs  快照重算：data.js 的 tables 载入后按今天重算，asOf 保留（vm 造环境）
+  test_parity.mjs      三路对拍：data.js / 导入页 / 云端算出的 people 逐字段一致（需工作簿，缺则 SKIP）
   test_gitignore.mjs    仓库边界：AGENTS.md/.agents/rules 入库，data/、.tmp/、.dsh/ 仍忽略
   regress.mjs           全量回归入口：一条命令跑完上面所有门禁与信息型自测，末行 PASS n/n
   test_ledger_api.mjs  云端台账接口自测（内存 KV，不联网）

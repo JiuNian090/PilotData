@@ -57,15 +57,15 @@
   /* 用 data.js 里留存的原始表重算看板：meta.today 是构建日，
      不重算的话“数据截至”和阶段/缺口/预警会永远钉在构建那天。
      原始数据截止日（meta.asOf）单独保留，只用于界面显示。 */
+  /* data.js 里留的是 ingest 输出的 tables（对象：表名 → 行数组），engine 吃的就是这份；
+     不要再喂给 SZIngest.run（它要的是 wb.list 数组），否则会静默失败、快照日期继续冻着 */
   function rebaseData(data) {
     if (!data || !data.tables) return data;
-    if (!root.SZIngest || !root.SZEngine) return data;
-    let res;
-    try { res = root.SZIngest.run(data.tables); } catch (e) { return data; }
-    if (!res || !res.ok) return data;
-    const fresh = root.SZEngine.computeEngine(res.tables);
+    if (!root.SZEngine) return data;
+    let fresh;
+    try { fresh = root.SZEngine.computeEngine(data.tables); } catch (e) { return data; }
     if (!fresh || !fresh.people || !fresh.people.length) return data;
-    if (root.SZRaw) fresh.raw = root.SZRaw.pick(res.tables);
+    if (root.SZRaw) { try { fresh.raw = root.SZRaw.pick(data.tables); } catch (e) {} }
     fresh.tables = data.tables;
     fresh.meta = fresh.meta || {};
     fresh.meta.asOf = (data.meta && (data.meta.asOf || data.meta.today)) || fresh.meta.today;
