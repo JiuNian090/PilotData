@@ -273,8 +273,11 @@
             "tools/regress.mjs",
             "tools/test_parity.mjs"
           ],
-          "status": "open",
-          "date": "2026-12-06"
+          "status": "fixed",
+          "date": "2026-12-06",
+          "fixedIn": "e6c79ab",
+          "fixedAt": "2026-12-06",
+          "note": "新增全虚构合成样本 tools/fixtures/mini-ledger.json（6 人 4 表），test_rules / test_ingest / test_parity 支持 SZ_FIXTURE，ci.yml 设 env SZ_FIXTURE；规则/导入/对拍在 CI 上真跑。导入链路对真实工作簿规模的断言仍 SKIP，台账接口的敏感列断言仍依赖真实 dump。"
         },
         {
           "id": "F017",

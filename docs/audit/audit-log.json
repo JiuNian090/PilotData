@@ -7,7 +7,10 @@
       "date": "2026-12-06",
       "gitHead": "f59dd8b",
       "status": "closed",
-      "closedAt": "2026-12-06"
+      "closedAt": "2026-12-06",
+      "findings": 18,
+      "open": 3,
+      "note": "关闭后按用户要求继续修开放项：F014（缓存剔身份列，93535d0）、F016（自测失败即红，937775f）、F015（CI 合成样本，e6c79ab）已固定；当前 open 3 条：F013、F017、F018。"
     }
   ],
   "closed": [
