@@ -59,7 +59,7 @@ for t in tables:
                 'records': t.get('records', 0), 'fields': fields,
                 'required': REQUIRED.get(name, [])})
 
-body = json.dumps({'tables': out, 'version': 'R08-28/2026-11-29', 'source': 'kdocs 深圳飞行五分部',
+body = json.dumps({'tables': out, 'version': 'R08-28/2026-11-29', 'source': 'kdocs 多维表格',
                    'fieldTypeMap': TMAP}, ensure_ascii=False, indent=1)
 js = '''/* 台账表结构（开发期由 _work/gen_schema.py 从云端 schema 生成，运行期只读本文件）。
    用途：导入器按表名/列名/列类型做归一化与校验；页面用同一份定义做字段标签。 */

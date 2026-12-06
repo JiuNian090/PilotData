@@ -232,6 +232,12 @@ const NAV_FLAT = [];
     return src && src.name ? src.name : "\u672a\u5bfc\u5165";
   }
 
+  /* 界面命名：取导入/云端文档名（去掉扩展名与路径）；没有数据时用通用名 */
+  function docLabel() {
+    const n = String(srcName() || "").replace(/^.*[\\/]/, "").replace(/\.(xlsx|xls|csv|dbt)$/i, "").trim();
+    return n && n !== "未导入" ? n : "飞行员资质台账";
+  }
+
   /* 打印页眉的时间戳（本机时区，精确到分钟） */
   function stamp() {
     const d = new Date();
@@ -389,7 +395,7 @@ const NAV_FLAT = [];
 
   function side(view) {
     const el = U.el("aside", "side");
-    el.innerHTML = '<div class="brand"><div class="mk">SZ</div><div><b>飞行技术台账</b><small>深圳飞行五分部</small></div></div>';
+    el.innerHTML = '<div class="brand"><div class="mk">飞</div><div><b>飞行技术台账</b><small>' + U.esc(docLabel()) + '</small></div></div>';
     const pin = auditPin(view);
     if (pin) el.appendChild(pin);
     const tree = navTree(view);
@@ -420,7 +426,7 @@ const NAV_FLAT = [];
     mmaskEl.onclick = closeMNav;
     mnavEl = U.el("aside", "mnav");
     const head = U.el("div", "mh");
-    head.innerHTML = '<div><b>飞行技术台账</b><div style="font-size:11.5px;opacity:.75;margin-top:2px">深圳飞行五分部</div></div>';
+    head.innerHTML = '<div><b>飞行技术台账</b><div style="font-size:11.5px;opacity:.75;margin-top:2px">' + U.esc(docLabel()) + '</div></div>';
     const x = U.el("button", "mx", "\u00d7");
     x.setAttribute("aria-label", "\u5173\u95ed\u5bfc\u822a");
     x.onclick = closeMNav;
@@ -674,7 +680,7 @@ const NAV_FLAT = [];
 
     /* 打印页眉：屏幕上是隐藏的，@media print 才显示；签字栏供经理手签后扫描 */
     const ph = U.el("div", "printhead");
-    ph.innerHTML = '<div class="ph-t">飞行技术台账 · 深圳飞行五分部</div>' +
+    ph.innerHTML = '<div class="ph-t">飞行技术台账 · ' + U.esc(docLabel()) + '</div>' +
       '<div class="ph-s"></div>' +
       '<div class="ph-sign">审核签字：____________________　　日期：____________________</div>';
     wrap.appendChild(ph);
@@ -688,7 +694,7 @@ const NAV_FLAT = [];
       if (U.a11y) U.a11y(main);
       app.appendChild(sideEl);
       app.appendChild(main);
-      document.title = "人员档案 · 飞行技术台账";
+      document.title = "人员档案 · " + docLabel();
       resetScroll();
       return;
     }
@@ -725,7 +731,7 @@ const NAV_FLAT = [];
     if (tb) document.documentElement.style.setProperty("--top-h", tb.offsetHeight + "px");
     if (U.adaptTables) U.adaptTables(document);
     if (U.a11y) U.a11y(document);
-    document.title = (TITLES[key] || TITLES.overview)[0] + " · 飞行技术台账";
+    document.title = (TITLES[key] || TITLES.overview)[0] + " · " + docLabel();
     resetScroll();
   }
 

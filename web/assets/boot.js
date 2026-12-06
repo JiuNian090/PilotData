@@ -269,8 +269,8 @@
     s = s.replace(/\s*[-–—|]\s*(WPS表格|WPS文字|WPS演示|WPS|金山文档|金山办公|Kdocs)\s*$/i, "");
     s = s.replace(/^(WPS表格|WPS文字|WPS演示|WPS|金山文档|金山办公|Kdocs)\s*[-–—|]\s*/i, "");
     s = s.replace(/\.(xlsx|xls|dbt|docx|doc)$/i, "");
-    if (/^(wps表格|wps文字|wps演示|wps|金山文档|kdocs|金山办公)$/i.test(s)) return "深圳飞行五分部台账";
-    return s || "深圳飞行五分部台账";
+    if (/^(wps表格|wps文字|wps演示|wps|金山文档|kdocs|金山办公)$/i.test(s)) return "多维表格台账";
+    return s || "多维表格台账";
   }
 
   /** 导入缓存里的 at 形如 "2026-12-03 12:24"：只认最近 5 分钟的导入 */

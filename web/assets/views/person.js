@@ -265,7 +265,7 @@
       '<div class="dcard"><h5 class="dsub">数据</h5><div class="dform one">' +
       frow("最后修改", dash(p.modifiedAt)) +
       frow("修改人", dash(p.modifiedBy)) +
-      frow("来源", esc((D.meta || {}).source || "深圳飞行五分部.xlsx")) +
+      frow("来源", esc((D.meta || {}).source || "本机数据")) +
       "</div></div></aside>";
 
     const html = '<section class="detail">' +
@@ -285,7 +285,7 @@
       if (!sec) return;
       document.title = p.name + " · " + p.stageLabel + " · 台账";
       const ph = document.querySelector(".printhead .ph-s");
-      if (ph) ph.textContent = p.name + " · " + p.stageLabel + " · 数据源 " + ((D.meta || {}).source || "深圳飞行五分部.xlsx");
+      if (ph) ph.textContent = p.name + " · " + p.stageLabel + " · 数据源 " + ((D.meta || {}).source || "本机数据");
       sec.querySelector(".dback").onclick = function () {
         if (root.__backHash) location.hash = root.__backHash;
         else location.hash = "#/people";

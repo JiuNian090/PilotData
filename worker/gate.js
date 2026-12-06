@@ -552,7 +552,7 @@ function loginPage(message, status) {
 
 <main class="box">
   <h1>飞行技术台账</h1>
-  <p class="sub">深圳飞行五分部 · 内部使用</p>
+  <p class="sub">飞行员资质台账 · 内部使用</p>
   ${message ? '<div class="err">' + escapeHtml(message) + "</div>" : ""}
 
   <div class="way">
