@@ -91,7 +91,7 @@ tools/          本机脚本（不进网页，全部可提交）
   parse.js                  旧版解析脚本（历史，保留）
   pull-cloud.ps1            云端分页拉取（只读）
   readme_tree.mjs           README 目录段生成/检查（--write / --check）
-  regress.mjs               全量回归入口：门禁 + 自测，末行 PASS n/n
+  regress.mjs               全量回归入口：门禁 + 信息型自测，末行 PASS n/n
   release_check.mjs         发布物版本号：按内容重写 index.html 的 ?v= 与 sw.js 的 CACHE（--write / --check）
   test_audit_archive.mjs    审计归档校验：骨架/字段/总账三方一致
   test_audit_rules.mjs      审班规则条款单一来源：条款号只从 audit-kb.js 取（不再手写分叉）
@@ -102,6 +102,7 @@ tools/          本机脚本（不进网页，全部可提交）
   test_clauses.mjs          规则出处审计：50 条规则条款均在库或外部依据，节选 ≤320 字
   test_cred_expiry.mjs      资质到期口径回归：有效/缺数据/未登记三态
   test_cycle.mjs            P10 回归：跨表资质回退、飞行经历、54 项要求完整性
+  test_docs.mjs
   test_focus_split.mjs      P21 回归：重点人员关注在“人员”组、队伍事务不重复
   test_gitignore.mjs        仓库边界：AGENTS.md/.agents/rules 入库，data/、.tmp/、.dsh/ 仍忽略
   test_ingest.mjs           导入与规则回归（末行 PASS 才算过；没有私有工作簿时 test_ingest 打印 SKIP）
@@ -303,7 +304,7 @@ npx wrangler deploy
 | `docs/架构-v2-确认.md` | **当前架构基准**：分层、数据契约、规则层、6 屏 IA、设计系统、路线图、待拍板项 |
 | `docs/数据解剖与字段映射-v1.md` | 48 表角色判定、实体字段映射、规范化规则、导入契约 |
 | `docs/P2-导入引擎-实现说明.md` | 导入器分层、17 类校验码、实测数据、已知限制 |
-| `docs/P3-规则层-实现说明.md` | 规则对象、40 条规则分布、实测计数、沉默原因、回归命令 |
+| `docs/P3-规则层-实现说明.md` | 规则对象、规则分布、实测计数、沉默原因、回归命令 |
 | `docs/P4-骨架与驾驶舱-实现说明.md` | 六屏外壳、驾驶舱/预警中心、数据流、视觉规范、实测与已知问题 |
 | `docs/P5-四屏-实现说明.md` | 人员名册/晋升通道/资质矩阵/队伍与事务：数据流、每屏实现、实测、限制 |
 | `docs/P7-资质与事件-实现说明.md` | 资质长表、身份解析、9 条死规则修复、规则覆盖度、验收与下一步 |

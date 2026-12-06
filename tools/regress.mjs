@@ -35,6 +35,7 @@ const SUITE = [
   ["门禁：README 目录", "tools/readme_tree.mjs", "pass"],
   ["门禁：发布物版本号", "tools/release_check.mjs", "pass"],
   ["门禁：审计归档", "tools/test_audit_archive.mjs", "pass"],
+  ["门禁：文档数字", "tools/test_docs.mjs", "pass"],
   ["门禁：规则引擎", "tools/test_rules.mjs", "passskip"],
   ["门禁：导入链路", "tools/test_ingest.mjs", "passskip"],
   ["测试：周期与课程", "tools/test_cycle.mjs", "pass"],
