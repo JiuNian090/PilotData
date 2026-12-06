@@ -1,19 +1,25 @@
 // 导入管线自测：用真实工作簿跑一遍，断言关键数字。 node tools/test_ingest.mjs
-// 工作簿含人员数据、不入库；本机没有 data/深圳飞行五分部.xlsx 时会打印 SKIP 并正常退出。
+// 工作簿含人员数据、不入库；本机找不到时会依次尝试 data/raw/ 与 data/，
+// 都没有才打印 SKIP 并正常退出（脚本位置有误不再冒充 SKIP）。
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const ROOT = path.resolve(process.cwd());
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 globalThis.SZSchema = require(path.join(ROOT, 'web/assets/schema.js'));
 const SZXlsx = require(path.join(ROOT, 'web/assets/xlsx.js'));
 const Ingest = require(path.join(ROOT, 'web/assets/ingest.js'));
 const Engine = require(path.join(ROOT, 'web/assets/engine.js'));
 
-const xlsxPath = path.join(ROOT, 'data/深圳飞行五分部.xlsx');
-if (!fs.existsSync(xlsxPath)) {
-  console.log('SKIP 本机没有 ' + xlsxPath + '（含人员数据，不入库），跳过导入回归');
+const xlsxPath = process.argv[2] || [
+  path.join(ROOT, 'data/raw/深圳飞行五分部.xlsx'),
+  path.join(ROOT, 'data/深圳飞行五分部.xlsx')
+].find((p) => fs.existsSync(p));
+if (!xlsxPath || !fs.existsSync(xlsxPath)) {
+  console.log('SKIP 本机没有工作簿（含人员数据，不入库），跳过导入回归');
+  console.log('RESULT: SKIP');
   process.exit(0);
 }
 const buf = fs.readFileSync(xlsxPath);
@@ -61,5 +67,5 @@ const checks = [
 ];
 let bad = 0;
 for (const [name, ok] of checks) { if (!ok) bad++; console.log((ok ? '✓' : '✗') + ' ' + name); }
-console.log(bad ? 'FAIL ' + bad : 'PASS');
+console.log(bad ? 'RESULT: FAIL ' + bad + ' 项' : 'RESULT: PASS');
 process.exit(bad ? 1 : 0);

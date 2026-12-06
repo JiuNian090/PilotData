@@ -13,6 +13,8 @@ if (!fs.existsSync(join(ROOT, "data/work/dump.json"))) {
 }
 const { computeEngine } = require(join(ROOT, "web/assets/engine.js"));
 const SZRules = require(join(ROOT, "web/assets/rules.js"));
+// 外部依据白名单（与页面抽屉同源：clause-util.js 的 EXTERNAL）
+const CU = require(join(ROOT, "web/assets/clause-util.js"));
 const kb = JSON.parse(fs.readFileSync(join(ROOT, "docs/kb/clauses.json"), "utf8"));
 const clauseIds = new Set();
 kb.sections.forEach((s) => (s.clauses || []).forEach((c) => clauseIds.add(String(c.id))));
@@ -27,13 +29,14 @@ const ok = (cond, msg) => { if (!cond) fail.push(msg); };
 ok(SZRules.RULE_COUNT >= 40, `规则数 ${SZRules.RULE_COUNT} < 40`);
 const ids = SZRules.RULES.map((r) => r.id);
 ok(new Set(ids).size === ids.length, "规则 id 有重复");
-const KINDS = new Set(["training", "qual", "check", "risk", "quality"]);
+const KINDS = new Set(["training", "qual", "check", "risk", "quality", "exp"]);
 SZRules.RULES.forEach((r) => {
   ok(!!r.id && !!r.clause && !!r.topic, `规则 ${r.id} 缺字段`);
   ok(KINDS.has(r.kind), `规则 ${r.id} kind=${r.kind} 非法`);
   ok(typeof r.check === "function", `规则 ${r.id} 没有 check()`);
   ok(!!r.action, `规则 ${r.id} 没有 action`);
-  ok(clauseIds.has(r.clause), `规则 ${r.id} 条款 ${r.clause} 不在 clauses.json`);
+  /* 条款必须在手册原文里，或显式登记为外部依据（不伪造原文，抽屉显示来源） */
+  ok(clauseIds.has(r.clause) || !!CU.EXTERNAL[r.clause], `规则 ${r.id} 条款 ${r.clause} 既不在 clauses.json 也没登记为外部依据`);
 });
 
 /* 2. 判定 */
@@ -56,7 +59,9 @@ const perRule = {};
 alerts.forEach((a) => (perRule[a.ruleId] = (perRule[a.ruleId] || 0) + 1));
 
 console.log("规则数        " + SZRules.RULE_COUNT);
-console.log("条款全部命中  " + (SZRules.RULES.length - fail.filter((m) => m.includes("不在 clauses.json")).length) + "/" + SZRules.RULES.length);
+const clauseOk = SZRules.RULES.filter((r) => clauseIds.has(r.clause) || !!CU.EXTERNAL[r.clause]).length;
+const extCount = SZRules.RULES.filter((r) => !clauseIds.has(r.clause) && !!CU.EXTERNAL[r.clause]).length;
+console.log("条款依据可查  " + clauseOk + "/" + SZRules.RULES.length + "（手册原文 " + (clauseOk - extCount) + " / 外部依据 " + extCount + "）");
 console.log("人 / 预警     " + eng.people.length + " / " + alerts.length);
 console.log("预警（红橙黄） " + sum.hot + " 条，涉及 " + sum.people + " 人");
 console.log("数据缺口（灰） " + sum.quality + " 条，涉及 " + sum.qualityPeople + " 人");
@@ -68,8 +73,8 @@ console.log("沉默规则      " + silent.length + " 条：" + silent.join(","))
 console.log("人均预警      " + (sum.hot / eng.people.length).toFixed(2));
 
 if (fail.length) {
-  console.log("\nFAIL " + fail.length + " 项");
+  console.log("\nRESULT: FAIL " + fail.length + " 项");
   fail.slice(0, 20).forEach((m) => console.log("  - " + m));
   process.exit(1);
 }
-console.log("\nPASS");
+console.log("\nRESULT: PASS");
