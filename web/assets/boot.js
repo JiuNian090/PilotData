@@ -110,7 +110,13 @@
     let fresh;
     try { fresh = root.SZEngine.computeEngine(data.tables); } catch (e) { return data; }
     if (!fresh || !fresh.people || !fresh.people.length) return data;
-    if (root.SZRaw) { try { fresh.raw = root.SZRaw.pick(data.tables); } catch (e) {} }
+    if (data.raw) fresh.raw = data.raw;
+    if (root.SZRaw) {
+      try {
+        const picked = root.SZRaw.pick(data.tables);
+        if (picked && Object.keys(picked).length) fresh.raw = picked;
+      } catch (e) {}
+    }
     fresh.tables = data.tables;
     fresh.meta = fresh.meta || {};
     fresh.meta.asOf = (data.meta && (data.meta.asOf || data.meta.today)) || fresh.meta.today;

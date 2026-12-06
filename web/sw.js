@@ -1,6 +1,6 @@
 /* 只缓存“页面骨架”。人员数据从不进来：它要么来自 /api/ledger 的云端快照
    （只进 localStorage，不进 CacheStorage），要么由使用者在浏览器里手动导入后存 localStorage。 */
-const CACHE = "szc-ledger-e9a14006";
+const CACHE = "szc-ledger-6c463f33";
 const SHELL = [
   "./",
   "./index.html",
