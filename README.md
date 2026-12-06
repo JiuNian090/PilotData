@@ -118,6 +118,7 @@ tools/            本机脚本（不进网页，全部可提交）
   test_parity.mjs      三路对拍：data.js / 导入页 / 云端算出的 people 逐字段一致（需工作簿，缺则 SKIP）
   test_gitignore.mjs    仓库边界：AGENTS.md/.agents/rules 入库，data/、.tmp/、.dsh/ 仍忽略
   regress.mjs           全量回归入口：一条命令跑完上面所有门禁与信息型自测，末行 PASS n/n
+  .github/workflows/ci.yml  CI：push/PR 自动跑 node tools/regress.mjs（数据门禁缺工作簿时 SKIP）
   test_ledger_api.mjs  云端台账接口自测（内存 KV，不联网）
   gate_test.mjs  密码门与数据接口路由自测
   ego-p5.mjs / ego-p6.mjs   浏览器验收：四屏回归 / 打印、URL 筛选、手机卡片、空态（需 Full Access）

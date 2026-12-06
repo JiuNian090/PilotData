@@ -61,14 +61,21 @@ const tl = LC.plan(Object.assign({}, base, {
 assert.ok(tl.length >= 2);
 assert.ok(String(tl[0].date) >= String(tl[1].date));
 
-/* 4) 旧快照：每个人都能生成 plan，组合统计守恒 */
+/* 4) 旧快照：每个人都能生成 plan，组合统计守恒（data/build/data.js 被忽略，干净检出时跳过） */
 globalThis.window = globalThis;
-await import("../data/build/data.js");
-const people = globalThis.DATA.people;
-const withPlan = people.map((p) => Object.assign({}, p, { plan: LC.plan(p) }));
-const stats = LC.portfolio(withPlan);
-assert.equal(stats.total, people.length);
-assert.equal(Object.values(stats.byStatus).reduce((a, b) => a + b, 0), people.length);
+let stats = null;
+try {
+  await import("../data/build/data.js");
+} catch (e) {
+  console.log("  · 没有 data/build/data.js（干净检出/CI），旧快照这一段跳过");
+}
+const people = globalThis.DATA && globalThis.DATA.people;
+if (people && people.length) {
+  const withPlan = people.map((p) => Object.assign({}, p, { plan: LC.plan(p) }));
+  stats = LC.portfolio(withPlan);
+  assert.equal(stats.total, people.length);
+  assert.equal(Object.values(stats.byStatus).reduce((a, b) => a + b, 0), people.length);
+}
 
 /* 5) engine 接入：最小合成表也要产出 p.plan / planStats */
 const rows = [["员工号", "姓名", "技术等级"], ["100001", "张三", "A1类副驾驶"]];
@@ -79,7 +86,7 @@ assert.equal(out.planStats.total, 1);
 assert.equal(out.planStats.byStage.CP_A1, 1);
 
 console.log("P8 OK:", {
-  people: stats.total,
-  byStatus: stats.byStatus,
+  people: stats ? stats.total : 0,
+  byStatus: stats ? stats.byStatus : {},
   stageNext: LC.stageOf("A2类副驾驶").key + "→" + risk.next + " " + risk.nextLabel
 });

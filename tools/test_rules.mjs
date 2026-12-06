@@ -8,8 +8,10 @@ const require = createRequire(import.meta.url);
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 if (!fs.existsSync(join(ROOT, "data/work/dump.json"))) {
-  console.error("缺少 data/work/dump.json —— 先跑 tools\\更新台账.ps1 生成，或跑 node tools\\test_ingest.mjs 做管线级校验。");
-  process.exit(2);
+  // 仓库里不放人员数据（data/** 被忽略），干净检出或 CI 上没有 dump 是正常的
+  console.log("  · 没有 data/work/dump.json（干净检出/CI），规则实跑跳过；本机先跑 tools\\更新台账.ps1 生成。");
+  console.log("RESULT: SKIP");
+  process.exit(0);
 }
 const { computeEngine } = require(join(ROOT, "web/assets/engine.js"));
 const SZRules = require(join(ROOT, "web/assets/rules.js"));

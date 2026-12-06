@@ -175,7 +175,9 @@ console.log("10) 身份住址列入库即剔、读回也没有，护照有效期
 }
 
 console.log("11) 真实 dump 快照里身份住址列全部消失、表数不变");
-{
+if (!fs.existsSync("data/work/dump.json")) {
+  console.log("  · 没有 data/work/dump.json（干净检出/CI），这一段跳过");
+} else {
   const res = await post({ sheets });
   assert.equal(res.status, 200);
   const out = await bodyOf(res);
@@ -191,5 +193,6 @@ console.log("11) 真实 dump 快照里身份住址列全部消失、表数不变
   }
   assert.deepEqual(bad, [], "快照内无身份住址列");
 }
+
 
 console.log("\n全部通过 ✓");

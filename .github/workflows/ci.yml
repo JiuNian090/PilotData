@@ -1,0 +1,23 @@
+name: ci
+
+# 一键回归跑在 GitHub 侧：push / PR 都会跑 tools/regress.mjs。
+# 仓库里不放人员数据（data/** 被 .gitignore 忽略），所以依赖工作簿的几条
+# （规则实跑、导入链路、三路对拍、真实 dump 剔列）在 CI 上输出 SKIP；
+# regress 对它们用 passskip 口径：PASS 或 SKIP 都算通过，FAIL 仍标红。
+# 本机有工作簿时是同样的命令，只是这几条会变成真跑。
+on:
+  push:
+  pull_request:
+
+jobs:
+  regress:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: 一键回归（门禁 + 信息型自测）
+        run: node tools/regress.mjs

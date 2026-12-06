@@ -15,6 +15,15 @@ $node = 'C:\Users\Jiunian\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\nod
 node tools/regress.mjs   # 全量门禁，末行必须是 PASS n/n（失败会列出哪条）
 ```
 
+推送前想先看 CI 会怎么判：同一条命令在干净检出里跑（没有 `data/`、没有 `data/build/data.js`），
+依赖工作簿的门禁应输出 `SKIP` 而不是 FAIL：
+
+```powershell
+git clone . ..\tmp-ci; cd ..\tmp-ci; node tools/regress.mjs
+```
+
+GitHub 侧的 `.github/workflows/ci.yml` 就是这条命令；`data/**` 不入库，所以 CI 上那几条是 SKIP。
+
 ## 2. 真机渲染
 
 浏览器截图不要用会报错的会话内截屏；用无头 Chrome + CDP 脚本（放 `.tmp/`）：
