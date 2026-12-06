@@ -210,10 +210,15 @@
           "evidence": [
             "web/assets/boot.js:31-33",
             "web/assets/boot.js:190",
-            "data/build/data.js"
+            "data/build/data.js",
+            "tools/test_cache_sensitive.mjs",
+            "web/assets/boot.js:33-74"
           ],
-          "status": "open",
-          "date": "2026-12-06"
+          "status": "fixed",
+          "date": "2026-12-06",
+          "fixedIn": "93535d0",
+          "fixedAt": "2026-12-06",
+          "note": "writeCache 改为 cachePayload：tables 与 raw 都按 SENSITIVE_COL 剔列（实测 18 列），meta.cacheRedacted 记录；缓存 1627284→1621437 字节、不再含身份证号/现住址；引擎对剔列前后对拍 people 123/alerts 40/gaps 8、逐人 0 差异（tools/test_cache_sensitive.mjs）。"
         }
       ]
     },
