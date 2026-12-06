@@ -1368,3 +1368,15 @@ html{ scroll-padding-top:calc(var(--top-h, 64px) + 12px); }
 .scard{ display:flex; flex-direction:column; }
 .scard .more{ margin-top:auto; align-self:flex-start; }
 @media (max-width:1100px){ .ovsplit{ grid-template-columns:1fr; } }
+
+/* 启动自检失败：缺脚本时替代整页白屏 */
+.boot-err{max-width:560px;margin:12vh auto;padding:26px 28px;background:var(--card);border:1px solid var(--line);
+  border-radius:var(--r);box-shadow:var(--sh-2);color:var(--ink);line-height:1.7}
+.boot-err h2{font-size:18px;margin:0 0 10px}
+.boot-err p{margin:0 0 12px;color:var(--ink-2);font-size:13px}
+.boot-err ul{margin:0 0 12px;padding-left:20px;font-size:13px}
+.boot-err li{margin:4px 0}
+.boot-err code{font-family:Consolas,"Courier New",monospace;font-size:12px;background:var(--line-2);
+  padding:1px 5px;border-radius:4px}
+.boot-err .note{color:var(--ink-3);font-size:12px;margin-bottom:0}
+.boot-err .note code{font-size:11px}

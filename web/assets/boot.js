@@ -73,6 +73,72 @@
     return fresh;
   }
 
+  /* 启动自检：index.html 的脚本只靠书写顺序，缺一个（文件丢了、路径写错、缓存只拿到一半）
+     页面就只剩白屏，控制台报的是 .LEVEL / .qs 这类看不懂的错。这里只查“在不在”，
+     把缺的模块和对应文件直接写给人看；模块内部是否可用仍由各视图自己负责。 */
+  const REQUIRED_MODULES = [
+    ["SZUI", "ui.js"],
+    ["SZEngine", "engine.js"],
+    ["SZRules", "rules.js"],
+    ["SZRuleCatalog", "rules-catalog.js"],
+    ["SZClauseText", "clauses-lite.js"],
+    ["SZClauseUtil", "clause-util.js"],
+    ["SZLifecycle", "lifecycle.js"],
+    ["SZCycle", "cycle.js"],
+    ["SZDB", "db.js"],
+    ["SZSchema", "schema.js"],
+    ["SZRaw", "raw.js"],
+    ["SZXlsx", "xlsx.js"],
+    ["SZIdentity", "identity.js"],
+    ["SZIngest", "ingest.js"],
+    ["SZTrainingText", "training-lite.js"],
+    ["SZTrainingKB", "training-kb.js"],
+    ["SZTrainingUtil", "training-util.js"],
+    ["SZAuditData", "audit-data.js"],
+    ["SZAUDIT_KB", "audit-kb.js"],
+    ["SZAlerts", "views/alerts.js"],
+    ["SZCockpit", "views/cockpit.js"],
+    ["SZRoster", "views/roster.js"],
+    ["SZChannel", "views/channel.js"],
+    ["SZPromotion", "views/promotion.js"],
+    ["SZPerson", "views/person.js"],
+    ["SZMatrix", "views/matrix.js"],
+    ["SZTeam", "views/team.js"],
+    ["SZHealth", "views/health.js"],
+    ["SZCredential", "views/credential.js"],
+    ["SZQuality", "views/quality.js"],
+    ["SZStageBoard", "views/stage-board.js"],
+    ["SZLifecycleView", "views/lifecycle.js"],
+    ["SZCycleView", "views/cycle.js"],
+    ["SZTrainingView", "views/training.js"],
+    ["SZEvents", "views/events.js"],
+    ["SZDirectory", "views/directory.js"],
+    ["SZAuditView", "views/audit.js"]
+  ];
+
+  function selfCheck() {
+    const missing = [];
+    REQUIRED_MODULES.forEach(function (m) {
+      if (!root[m[0]]) missing.push({ id: m[0], file: m[1] });
+    });
+    return missing;
+  }
+
+  function reportMissing(missing) {
+    try {
+      const wrap = document.createElement("div");
+      wrap.className = "boot-err";
+      wrap.innerHTML = "<h2>页面没有加载完整</h2>" +
+        "<p>有 " + missing.length + " 个脚本没出现在页面上，所以界面起不来。常见原因：文件缺失、路径写错、或缓存只拿到一半。</p>" +
+        "<ul>" + missing.map(function (m) {
+          return "<li><code>" + m.id + "</code> · " + m.file + "</li>";
+        }).join("") + "</ul>" +
+        "<p class=\"note\">先刷新一次；仍然这样，请核对 web/index.html 的脚本清单，以及 web/assets/ 下对应文件是否存在。</p>";
+      document.body.innerHTML = "";
+      document.body.appendChild(wrap);
+    } catch (e) {}
+  }
+
   // 无论当前有没有数据，都要暴露这个口子：配置页的「换一份数据」靠它清缓存
   root.SZBoot = {
     DATA_KEY: DATA_KEY,
@@ -80,6 +146,9 @@
     src: readSrc,
     hasData: () => !!readCache(),
     refresh: function () { return refreshCloudNow(); },
+    // 启动自检：app2 在首屏渲染前调用；缺模块时给一张能看懂的卡片，而不是白屏
+    selfCheck: selfCheck,
+    reportMissing: reportMissing,
     // 退出登录：先清本机缓存与离线页面，再离开页面（app2 的退出按钮走这里）
     logout: function () { purgeLocal(); return purgeCaches(); }
   };

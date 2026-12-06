@@ -807,6 +807,11 @@ const NAV_FLAT = [];
   }
 
   function start() {
+    // 先自检：脚本没凑齐时给一张写清缺了谁的卡片，避免只留白屏 + .LEVEL/.qs 这类天书报错
+    if (root.SZBoot && root.SZBoot.selfCheck) {
+      const missing = root.SZBoot.selfCheck();
+      if (missing.length) { root.SZBoot.reportMissing(missing); return; }
+    }
     if (!hasData()) {
       skeleton();
       if (location.protocol === "file:") needDataGate();
