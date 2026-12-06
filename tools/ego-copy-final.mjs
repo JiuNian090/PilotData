@@ -1,3 +1,4 @@
+// 文案终检：扫描页面可见文案的错别字/多余空格/英文小标
 const { join } = await import("node:path");
 const ROOT = "E:/Code/CSNcode/SZXPilotData";
 const PAGE = "file:///" + join(ROOT, "web/index.html").replace(/\\/g, "/");

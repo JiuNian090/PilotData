@@ -81,6 +81,7 @@ tools/          本机脚本（不进网页，全部可提交）
   build-dump.js             从 xlsx 生成 data/work/dump.json（导入链路的中间产物）
   check-nav-scroll.mjs      导航点击后侧栏/整页回顶检查（Headless 截图对照）
   ego-*.mjs                 浏览器验收脚本（四屏/打印/大纲/预警/规则出处/字段字典/冒烟，需 Full Access）
+  ego-registry.md           ego 验收脚本登记：每个脚本验什么、前置条件、维护约定
   gate_test.mjs             密码门与数据接口路由自测
   gen_schema.py             从 live-schema.json 重新生成 web/assets/schema.js
   gen.js                    从云端 dump 生成 data/build/data.js（旧入口，保留兼容）
@@ -102,7 +103,8 @@ tools/          本机脚本（不进网页，全部可提交）
   test_clauses.mjs          规则出处审计：50 条规则条款均在库或外部依据，节选 ≤320 字
   test_cred_expiry.mjs      资质到期口径回归：有效/缺数据/未登记三态
   test_cycle.mjs            P10 回归：跨表资质回退、飞行经历、54 项要求完整性
-  test_docs.mjs
+  test_docs.mjs             门禁：文档里的规则条数与 rules.js 实际条数一致
+  test_ego_registry.mjs     门禁：ego-*.mjs 与登记表一一对应，且每个脚本首行写明验什么
   test_focus_split.mjs      P21 回归：重点人员关注在“人员”组、队伍事务不重复
   test_gitignore.mjs        仓库边界：AGENTS.md/.agents/rules 入库，data/、.tmp/、.dsh/ 仍忽略
   test_ingest.mjs           导入与规则回归（末行 PASS 才算过；没有私有工作簿时 test_ingest 打印 SKIP）

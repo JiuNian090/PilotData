@@ -1,3 +1,4 @@
+// 全站冒烟：主要路由能打开、无 JS 报错、关键 KPI 有值
 const fs = await import("node:fs/promises");
 const { dirname, join } = await import("node:path");
 const { fileURLToPath } = await import("node:url");

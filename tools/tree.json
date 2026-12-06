@@ -160,7 +160,10 @@
     "docs/audit/templates/sections.json": "审计章节骨架（六章）",
     "docs/audit/templates/finding.json": "单条问题的字段规范",
     "tools/audit_init.mjs": "新建审计批次骨架并登记总账（--date/--name）",
-    "tools/test_audit_archive.mjs": "审计归档校验：骨架/字段/总账三方一致"
+    "tools/test_audit_archive.mjs": "审计归档校验：骨架/字段/总账三方一致",
+    "tools/ego-registry.md": "ego 验收脚本登记：每个脚本验什么、前置条件、维护约定",
+    "tools/test_ego_registry.mjs": "门禁：ego-*.mjs 与登记表一一对应，且每个脚本首行写明验什么",
+    "tools/test_docs.mjs": "门禁：文档里的规则条数与 rules.js 实际条数一致"
   },
   "groups": [
     {
