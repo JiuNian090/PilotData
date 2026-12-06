@@ -1,6 +1,6 @@
 # 规则 04 · 临时产物与清理
 
-适用：任何会产生截图、脚本、导出、测试数据的任务。本文件即完整说明（本机维护，不入库）。
+适用：任何会产生截图、脚本、导出、测试数据的任务。完整约定见 `docs/开发约定-临时产物.md`（随仓库发布，冲突时以它为准）；本文件只列要点，供本机会话快速读取。
 
 ## 唯一临时目录
 
@@ -17,7 +17,8 @@
 
 ```powershell
 Get-ChildItem .tmp -Recurse -File | Measure-Object Length -Sum   # 看体量
-Remove-Item .tmp -Recurse -Force -ErrorAction SilentlyContinue   # 清空
+pwsh -NoProfile -File C:\Users\Jiunian\.dsh\tools\recycle.ps1 -Path .tmp   # 进回收站，可恢复
+# 回收站不可写（workspace-write 沙箱）时：同上加 -Permanent
 ```
 
 写在 `$env:TEMP` 下的同样要删，不要留在机器上。
