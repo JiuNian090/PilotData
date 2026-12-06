@@ -41,6 +41,19 @@
       localStorage.removeItem("szw5_import_report_v1");
     } catch (e) {}
   }
+  /* 退出登录要一起清掉：本机台账缓存、同步标记、离线页面缓存。
+     共用机上“A 退出后 B 断网还能看到健康/谈心/重点管控”的漏洞，
+     根因就是注销只清了 cookie，缓存还在，boot 照样渲染。 */
+  function purgeLocal() {
+    clearCache();
+    try { sessionStorage.removeItem(SYNCED_KEY); } catch (e) {}
+  }
+  function purgeCaches() {
+    if (!root.caches || !root.caches.keys) return Promise.resolve();
+    return root.caches.keys().then(function (keys) {
+      return Promise.all(keys.map(function (k) { return root.caches.delete(k); }));
+    }).catch(function () {});
+  }
   /* 用 data.js 里留存的原始表重算看板：meta.today 是构建日，
      不重算的话“数据截至”和阶段/缺口/预警会永远钉在构建那天。
      原始数据截止日（meta.asOf）单独保留，只用于界面显示。 */
@@ -66,8 +79,16 @@
     clear: clearCache,
     src: readSrc,
     hasData: () => !!readCache(),
-    refresh: function () { return refreshCloudNow(); }
+    refresh: function () { return refreshCloudNow(); },
+    // 退出登录：先清本机缓存与离线页面，再离开页面（app2 的退出按钮走这里）
+    logout: function () { purgeLocal(); return purgeCaches(); }
   };
+
+  // 直接打开 /?logout=1（file:// 或未配密码门的部署，服务器不会下发登录页）：这里兜底清干净
+  if (/[?&]logout=1(?:&|$)/.test(location.search)) {
+    purgeLocal();
+    purgeCaches();
+  }
 
   /* ---------- 1/2/3. 已有数据 + 云端快照 ---------- */
   let cached = readCache();

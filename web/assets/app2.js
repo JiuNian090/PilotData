@@ -240,6 +240,22 @@ const NAV_FLAT = [];
       p(d.getHours()) + ":" + p(d.getMinutes());
   }
 
+  /* 清本机数据并离开：优先走 SZBoot.logout —— 它会连离线页面缓存一起清掉，
+     共用机上退出后断网也翻不出上一个人的数据 */
+  function wipeAndLeave(label, title, desc) {
+    U.ask({
+      title: title,
+      desc: desc,
+      options: [{ label: label, value: "ok", kind: "danger" }],
+    }).then(function (v) {
+      if (v !== "ok") return;
+      const after = function () { if (isLocalFile) location.reload(); else location.href = "/?logout=1"; };
+      if (root.SZBoot && root.SZBoot.logout) { root.SZBoot.logout().then(after, after); return; }
+      clearLocalData();
+      after();
+    });
+  }
+
   /* 数据源操作条：切换数据源 / 清除本机数据 / 退出登录 */
   function dataActions() {
     const bar = U.el("div", "dsacts");
@@ -247,34 +263,24 @@ const NAV_FLAT = [];
     const sw = U.el("button", "btn", "切换数据源");
     sw.title = "返回登录页，重新选择进入方式";
     sw.onclick = function () {
-      U.ask({
-        title: "切换数据源",
-        desc: isLocalFile
+      wipeAndLeave(
+        isLocalFile ? "清空并重新载入" : "清空并回到登录页",
+        "切换数据源",
+        isLocalFile
           ? "将清空本机已保存的台账数据并重新载入页面，然后选择新的工作簿。"
-          : "将清空本机台账数据并退出登录，返回登录页重新选择进入方式。云端表格不受影响。",
-        options: [{ label: isLocalFile ? "清空并重新载入" : "清空并回到登录页", value: "ok", kind: "danger" }],
-      }).then(function (v) {
-        if (v !== "ok") return;
-        clearLocalData();
-        if (isLocalFile) location.reload();
-        else location.href = "/?logout=1";
-      });
+          : "将清空本机台账数据并退出登录，返回登录页重新选择进入方式。云端表格不受影响。"
+      );
     };
 
     const cl = U.el("button", "btn ghost danger-outline", "清除本机数据");
     cl.onclick = function () {
-      U.ask({
-        title: "清除本机数据并退出",
-        desc: isLocalFile
+      wipeAndLeave(
+        isLocalFile ? "清除并重新载入" : "清除并回到登录页",
+        "清除本机数据并退出",
+        isLocalFile
           ? "将清空本机已保存的台账数据并重新载入页面。"
-          : "将清除本浏览器中的台账缓存并退出登录。云端表格不受影响。",
-        options: [{ label: isLocalFile ? "清除并重新载入" : "清除并回到登录页", value: "ok", kind: "danger" }],
-      }).then(function (v) {
-        if (v !== "ok") return;
-        clearLocalData();
-        if (isLocalFile) location.reload();
-        else location.href = "/?logout=1";
-      });
+          : "将清除本浏览器中的台账缓存并退出登录。云端表格不受影响。"
+      );
     };
 
     const out = U.el("button", "btn ghost", "退出登录");
@@ -285,18 +291,11 @@ const NAV_FLAT = [];
       out.style.cursor = "not-allowed";
     } else {
       out.onclick = function () {
-        U.ask({
-          title: "退出登录",
-          desc: "退出后需重新选择进入方式；密码登录需重新输入密码。是否同时清空本机台账数据？",
-          options: [
-            { label: "保留数据，退出", value: "keep", kind: "primary" },
-            { label: "清空数据，退出", value: "clear", kind: "danger" },
-          ],
-        }).then(function (v) {
-          if (!v) return;
-          if (v === "clear") clearLocalData();
-          location.href = "/?logout=1";
-        });
+        wipeAndLeave(
+          "退出并清空本机数据",
+          "退出登录",
+          "退出会清空本浏览器里的台账缓存与离线页面（云端表格不受影响），下次进入需重新选择进入方式。共用电脑上请务必这样退出。"
+        );
       };
     }
 
@@ -305,7 +304,7 @@ const NAV_FLAT = [];
     st.style.marginTop = "8px";
     st.textContent = isLocalFile
       ? "本地打开，无登录验证，数据仅保存在本机。"
-      : "切换数据源将退出登录并清空本机数据；退出登录不影响云端表格。";
+      : "切换数据源、清除本机数据、退出登录都会清空本机缓存；云端表格不受影响。";
 
     bar.appendChild(sw);
     bar.appendChild(cl);
