@@ -13,7 +13,7 @@
 
 - `data/**` 全部 gitignore；原始工作簿在 `data/raw/`，构建产物是 `data/build/data.js`（`tools/make_datajs.cjs` 生成）。
 - 数据不出本机：解析与计算都在浏览器；云端快照只进使用者自己的 Cloudflare KV。
-- 台账只覆盖五分部 123 人；审班表里其他分部机组 `inLedger:false` 属正常，不是导入错误。
+- 台账只覆盖本单位 123 人；审班表里其他分部机组 `inLedger:false` 属正常，不是导入错误。
 
 ## 规则与判定
 

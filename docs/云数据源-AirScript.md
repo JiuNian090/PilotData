@@ -144,7 +144,7 @@ WPS 各版本入口略有差异；如果找不到「执行 AirScript 脚本」�
 - 云端 404（没配置）→ 回到原来的「导入 Excel」引导页，不报错。
 - 云端 500/断网 → 继续用缓存；没有缓存才显示错误 + 引导页。
 
-缓存里的 `src` 会记录 `{kind:"cloud", doc, at, runId, fetchedAt}`，登录页「切换数据源」会一并清掉。快照里的 `doc` 来自 AirScript 的 `CFG.DOC_NAME`（默认「深圳飞行五分部台账」），显示在数据源卡片上。
+缓存里的 `src` 会记录 `{kind:"cloud", doc, at, runId, fetchedAt}`，登录页「切换数据源」会一并清掉。快照里的 `doc` 来自 AirScript 的 `CFG.DOC_NAME`（`DOC_NAME` 留空时自动读取文档名），显示在数据源卡片上。
 
 ---
 

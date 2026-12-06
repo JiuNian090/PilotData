@@ -1,6 +1,6 @@
 # SZXPilotData 只读审计与改造计划
 
-- 项目：`E:\Code\CSNcode\SZXPilotData`（深圳飞行五分部 飞行员资质台账 / 搭组核查）
+- 项目：`E:\Code\CSNcode\SZXPilotData`（飞行员资质台账 / 搭组核查）
 - 日期：2026-12-06
 - 方式：四路并行只读子审计（架构 / 正确性 / 安全 / 可维护性）+ 主审复核关键结论
 - 边界：**未修改项目任何文件**；所有命令只读，输出存于本工作区 `drafts/szxpd-audit/`
@@ -29,7 +29,7 @@
 | P0-2 | **内置快照的"今天"冻结在构建日** | `data/build/data.js` `meta.today=2026-12-04`；`web/assets/boot.js:79-82` 原样采用；全仓 `computeEngine` 只在 `app2.js:589`、`boot.js:292/308` 调用 | 双击打开永远显示 12-04 的剩余天数；"已到期"迟迟不出现（或反之） | 启动时用当前日期重算 days/plan，或至少顶部常驻"数据截至 X"并重算规则 |
 | P0-3 | **本地导入 5 分钟后被静默回退** | `app2.js:594` 写 `szw5_data_src_v1` 缺 `local:true`；`boot.js:73-78` 只认 `local===true` 或 5 分钟内；`boot.js:79-82` 超时后用 `data.js` 覆盖（`boot.js:295` 的 `applyLocalFile` 是对的，导入路径没走它） | 导入成功 → 过几分钟刷新 → 回到旧数据，用户以为存住了 | 导入统一走 `applyLocalFile` 或写入持久 `local:true` |
 | P0-4 | **发布检查自己 FAIL** | `node tools/kb/sync_check.js` exit=1：`RULE_COUNT=40` 而实际 50；8 条规则的条款不在 `clauses-lite.js`（`CP_A2_450D`、`CP_A2_24M`、`CP_B_540D`、`CP_B_210D`、`CP_C_540D`、`CP_D_540D`、`CP_E_540D`、`EN_EXP`）；`training-kb.js` 的 `docs/` 是数据字段误报 | CI 的 kb-sync 一直红 → 没人再信发布门 | 基线改 50 / 补 8 条条款 / 跳过数据字段；验收：exit 0 |
-| P0-5 | **回归门不绿** | `node tools/test_rules.mjs` exit=1（29 项：27 条只挂 EXTERNAL、2 条 `kind="exp"` 不在白名单）；`test_ingest` 末行 SKIP（`:14` 查 `data/深圳五分部.xlsx`，实际在 `data/raw/`）；16 个测试末行不统一 | 改规则不知道有没有改坏 | 二选一：条款 id 指向真实条款，或白名单显式化；统一 `RESULT: PASS/FAIL` 末行；CI 跑 |
+| P0-5 | **回归门不绿** | `node tools/test_rules.mjs` exit=1（29 项：27 条只挂 EXTERNAL、2 条 `kind="exp"` 不在白名单）；`test_ingest` 末行 SKIP（`:14` 查 `data/<台账>.xlsx`，实际在 `data/raw/`）；16 个测试末行不统一 | 改规则不知道有没有改坏 | 二选一：条款 id 指向真实条款，或白名单显式化；统一 `RESULT: PASS/FAIL` 末行；CI 跑 |
 
 ---
 

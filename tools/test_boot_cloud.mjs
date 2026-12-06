@@ -26,7 +26,7 @@ function makeEnv(opts) {
   const fetchCalls = [];
   let reloads = 0;
   let interval = null;
-  const payload = { at: opts.at || "2026-12-04T20:00:00.000Z", doc: "深圳飞行五分部台账", sheets: [{}] };
+  const payload = { at: opts.at || "2026-12-04T20:00:00.000Z", doc: "飞行员台账", sheets: [{}] };
   const ctx = {
     console,
     URLSearchParams,

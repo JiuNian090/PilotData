@@ -1,5 +1,6 @@
-// 用 data/raw/深圳飞行五分部.xlsx 重新生成 data/build/data.js（页面默认快照）
+// 用 data/raw/ 下的整份台账工作簿重新生成 data/build/data.js（页面默认快照）
 // 走与浏览器完全相同的 ingest → engine 管线，保证页面默认数字与 Excel 一致。
+// 用法：node tools/make_datajs.cjs [工作簿路径]；不给路径时自动取 data/raw/ 下唯一的台账工作簿。
 const fs = require("fs");
 const path = require("path");
 const ROOT = path.join(__dirname, "..");
@@ -9,7 +10,22 @@ const ENG = require(path.join(ROOT, "web", "assets", "engine.js"));
 const RAW = require(path.join(ROOT, "web", "assets", "raw.js"));
 const SCHEMA = require(path.join(ROOT, "web", "assets", "schema.js"));
 
-const src = process.argv[2] || path.join(ROOT, "data", "raw", "深圳飞行五分部.xlsx");
+/* 找 data/raw/ 下的台账工作簿：排除航班任务表，只认“整份台账”那一份 */
+function pickSource() {
+  if (process.argv[2]) return process.argv[2];
+  const dir = path.join(ROOT, "data", "raw");
+  const cands = fs.existsSync(dir)
+    ? fs.readdirSync(dir).filter((f) => /\.xlsx$/i.test(f) && !/航班|任务表/.test(f))
+    : [];
+  if (cands.length === 1) return path.join(dir, cands[0]);
+  if (!cands.length) {
+    console.error("没找到台账工作簿：把整份台账放进 data/raw/，或显式传路径");
+    process.exit(1);
+  }
+  console.error("data/raw/ 下有多份候选工作簿，请显式传路径：" + cands.join("、"));
+  process.exit(1);
+}
+const src = pickSource();
 const out = path.join(ROOT, "data", "build", "data.js");
 const dumpOut = path.join(ROOT, "data", "work", "dump.json");
 

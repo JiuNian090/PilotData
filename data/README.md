@@ -7,7 +7,7 @@
 | 子目录 | 放什么 | 谁生成 | 进 Git |
 |---|---|---|---|
 | `local.json` | 本地配置：云端表链接 `{"cloudUrl": "..."}` | 手工复制 `local.example.json` 后填 | 否 |
-| `raw/` | 原始输入表：从多维表格导出的整份工作簿（如 `深圳飞行五分部.xlsx`，48 张表） | 人工 / 云端导出 | 否 |
+| `raw/` | 原始输入表：从多维表格导出的整份工作簿（如 `<专项台账>.xlsx`，48 张表） | 人工 / 云端导出 | 否 |
 | `work/` | 中间产物：`dump.json`、`schema.json`、云端分页 `cloud/*.json`、本地模式解包的 `unz/` | `tools/更新台账.ps1` | 否 |
 | `build/` | 前端唯一读取的成品 `data.js`（`window.DATA = {...}`） | `tools/gen.js` | 否 |
 

@@ -1,5 +1,5 @@
 // 导入管线自测：用真实工作簿跑一遍，断言关键数字。 node tools/test_ingest.mjs
-// 工作簿含人员数据、不入库；本机找不到时会依次尝试 data/raw/ 与 data/，
+// 工作簿含人员数据、不入库；本机按 data/raw/ → data/ 顺序自动找台账工作簿（排除航班任务表），
 // 都没有才打印 SKIP 并正常退出（脚本位置有误不再冒充 SKIP）。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,14 +13,22 @@ const SZXlsx = require(path.join(ROOT, 'web/assets/xlsx.js'));
 const Ingest = require(path.join(ROOT, 'web/assets/ingest.js'));
 const Engine = require(path.join(ROOT, 'web/assets/engine.js'));
 
-/* 数据源：优先参数指定的文件（.xlsx 或 .json 合成样本）；否则找本机工作簿；
-   都没有时看 SZ_FIXTURE（CI 用），再没有才 SKIP。 */
+/* 数据源：优先参数指定的文件（.xlsx 或 .json 合成样本）；否则在 data/raw/、data/
+   下自动找台账工作簿（排除航班任务表，取最大的一份）；都没有时看 SZ_FIXTURE（CI 用），
+   再没有才 SKIP。 */
 const argPath = process.argv[2];
 const fixtureEnv = process.env.SZ_FIXTURE || "";
-const xlsxPath = argPath || [
-  path.join(ROOT, 'data/raw/深圳飞行五分部.xlsx'),
-  path.join(ROOT, 'data/深圳飞行五分部.xlsx')
-].find((p) => fs.existsSync(p));
+function findWorkbook() {
+  const found = [];
+  for (const dir of [path.join(ROOT, 'data/raw'), path.join(ROOT, 'data')]) {
+    if (!fs.existsSync(dir)) continue;
+    for (const f of fs.readdirSync(dir)) {
+      if (/\.xlsx$/i.test(f) && !/航班|任务表/.test(f)) found.push(path.join(dir, f));
+    }
+  }
+  return found.sort((a, b) => fs.statSync(b).size - fs.statSync(a).size)[0] || null;
+}
+const xlsxPath = argPath || findWorkbook();
 const srcPath = xlsxPath && fs.existsSync(xlsxPath)
   ? xlsxPath
   : (fixtureEnv ? (path.isAbsolute(fixtureEnv) ? fixtureEnv : path.join(ROOT, fixtureEnv)) : "");

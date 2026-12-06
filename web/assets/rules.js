@@ -252,7 +252,7 @@
   });
   rule({
     id: "MISS_BIRTH", clause: "数据质量要求", topic: "出生日期缺失",
-    kind: "quality", action: "从人员综合信息 / 深圳基地总经历表回填出生日期（允许派生回填）",
+    kind: "quality", action: "从人员综合信息 / 基地总经历表回填出生日期（允许派生回填）",
     check: function (env) {
       const p = env.p;
       if (p.birth) return null;

@@ -61,7 +61,7 @@ const NAV_FLAT = [];
     descOf: function (k) { return NAV_INDEX[k] ? NAV_INDEX[k].d : ""; }
   };
   const TITLES = {
-    audit: ["审班提示", "深圳基地 320/330 · 只读参考"],
+    audit: ["审班提示", "本基地 320/330 · 只读参考"],
     overview: ["运行总览", "人员、资质与预警概况"],
     alerts: ["预警管理", "按剩余天数分为四级 · 含判定依据"],
     people: ["人员名册", "全员档案查询与导出"],

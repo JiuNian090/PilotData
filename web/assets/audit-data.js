@@ -1,4 +1,4 @@
-/* 审班提示数据层：解析深圳基地 320/330 飞行任务表（打印版 Sheet1 + 180 天 Sheet2），
+/* 审班提示数据层：解析本基地 320/330 飞行任务表（打印版 Sheet1 + 180 天 Sheet2），
    结合人员台账与重点人员管控生成只读提示。纯浏览器、本机解析，不上传。
    本文件只做“数据 + 规则”，不做审批、不记录结论。 */
 (function (root) {
@@ -72,6 +72,25 @@
   }
 
   /* ---------- 台账上下文：人员 + 重点人员管控 ---------- */
+  function focusTable(D) {
+    const raw = D && D.raw && D.raw["重点人员管控"];
+    return raw && !Array.isArray(raw) && Array.isArray(raw.rows) ? raw : null;
+  }
+
+  function focusReady(D) {
+    const raw = focusTable(D);
+    if (!raw || !raw.rows.length) return false;
+    return (raw.cols || []).indexOf("关注类别") >= 0;
+  }
+
+  function zkOfPerson(p) {
+    if (!p) return null;
+    const r = p.risk || {};
+    const cat = s(r.focusCategory || p.focusCategory), level = s(r.focusLevel || p.focusLevel);
+    if (!cat && !level && !r.focusText && !p.focusText) return null;
+    return { cat: cat || "未分类", level: level || "未定级", reason: s(r.focusText || p.focusText), grade: s(p.gradeRaw) };
+  }
+
   function context(D) {
     const peopleById = new Map(), byName = new Map(), dupName = new Set();
     ((D && D.people) || []).forEach((p) => {
@@ -84,8 +103,8 @@
     dupName.forEach((n) => byName.delete(n));
 
     const zkById = new Map(), zkByName = new Map();
-    let raw = D && D.raw && D.raw["重点人员管控"];
-    if (raw && !Array.isArray(raw) && raw.rows) {
+    let raw = focusTable(D);
+    if (raw) {
       const cols = raw.cols || [];
       const idx = (name) => cols.indexOf(name);
       const iName = idx("姓名"), iId = idx("员工号"), iCat = idx("关注类别"), iLv = idx("关注级别");
@@ -106,6 +125,14 @@
         if (!zkByName.has(name)) zkByName.set(name, z);
       });
     }
+    // 云端旧快照可能没带工作表；人员模型里的关注字段可兜底分类。
+    peopleById.forEach((p, id) => {
+      const z = zkOfPerson(p);
+      if (!z) return;
+      if (!zkById.has(id)) zkById.set(id, z);
+      const n = s(p.name);
+      if (n && !zkByName.has(n)) zkByName.set(n, z);
+    });
     return { peopleById, byName, zkById, zkByName };
   }
 
@@ -117,7 +144,9 @@
 
   /* 云端/旧缓存里的 DATA 可能没带 raw 工作表；导入前按需从 /api/ledger 补齐。 */
   async function ensureRaw(D) {
-    if (!D || (D.raw && D.raw["重点人员管控"])) return D;
+    if (!D) return D;
+    D.__focusTried = true;
+    if (focusReady(D)) return D;
     try {
       if (typeof fetch !== "function" || !root.SZIngest || !root.SZRaw) return D;
       const res = await fetch("/api/ledger", { cache: "no-store", credentials: "same-origin" });
@@ -402,6 +431,15 @@
       if (!raw) return null;
       const d = JSON.parse(raw);
       if (!d || d.v !== VERSION || !Array.isArray(d.flights)) return null;
+      // 旧存档可能是在台账 raw 未就绪时解析的，按当前台账/人员模型补一次分类。
+      const ctx = context(root.DATA || {});
+      d.flights.forEach(function (f) {
+        (f.crew || []).forEach(function (c) {
+          if (c.zk && c.zk.cat && c.zk.cat !== "未分类") return;
+          const z = (c.id && ctx.zkById.get(String(c.id))) || (c.name && ctx.zkByName.get(c.name));
+          if (z) c.zk = z;
+        });
+      });
       return d;
     } catch (e) { return null; }
   }
@@ -488,7 +526,7 @@
   const api = {
     KEY: KEY, VERSION: VERSION,
     parseSheets: parseSheets, parseFile: parseFile, evaluatePair: evaluatePair,
-    uniqueCrew: uniqueCrew, stats: stats,
+    uniqueCrew: uniqueCrew, stats: stats, ensureRaw: ensureRaw, focusReady: focusReady,
     load: load, save: save, clear: clear,
     pullCloud: pullCloud, pushCloud: pushCloud, clearCloud: clearCloud,
     pullAcks: pullAcks, pushAck: pushAck,

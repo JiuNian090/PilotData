@@ -22,10 +22,17 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FIX = process.env.SZ_FIXTURE || "";
-const XLSX = process.argv[2] || [
-  path.join(ROOT, "data/raw/深圳飞行五分部.xlsx"),
-  path.join(ROOT, "data/深圳飞行五分部.xlsx"),
-].find((p) => fs.existsSync(p));
+function findWorkbook() {
+  const found = [];
+  for (const dir of [path.join(ROOT, "data/raw"), path.join(ROOT, "data")]) {
+    if (!fs.existsSync(dir)) continue;
+    for (const f of fs.readdirSync(dir)) {
+      if (/\.xlsx$/i.test(f) && !/航班|任务表/.test(f)) found.push(path.join(dir, f));
+    }
+  }
+  return found.sort((a, b) => fs.statSync(b).size - fs.statSync(a).size)[0] || null;
+}
+const XLSX = process.argv[2] || findWorkbook();
 
 let fail = 0;
 function ok(cond, name) {
@@ -58,7 +65,7 @@ if (FIX) {
   A = Engine.computeEngine(fixture.tables);
   B = Engine.computeEngine(Ingest.run(list).tables);
 } else {
-  if (!XLSX) skip("没找到工作簿（data/raw/深圳飞行五分部.xlsx），对拍跳过；CI 请设 SZ_FIXTURE");
+  if (!XLSX) skip("没找到工作簿（data/raw/ 下的整份台账），对拍跳过；CI 请设 SZ_FIXTURE");
   const DATAJS = path.join(ROOT, "data/build/data.js");
   if (!fs.existsSync(DATAJS)) skip("没找到 data/build/data.js，对拍跳过；CI 请设 SZ_FIXTURE");
   const SZXlsx = require(path.join(ROOT, "web/assets/xlsx.js"));
