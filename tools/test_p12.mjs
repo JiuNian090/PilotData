@@ -39,3 +39,5 @@ assert.equal(d.plansBy({ status: "risk" }).length, 1);
 assert.equal(d.gaps().d30, 1);
 
 console.log("P12 DB OK", d.stats);
+
+console.log("RESULT: PASS");

@@ -114,3 +114,5 @@ console.log("P7 OK:", {
   joins: out.joins.map((x) => x.table + " " + x.matched + "/" + x.rows).join(" · "),
   coverage: cov.reduce((m, r) => (m[r.status] = (m[r.status] || 0) + 1, m), {})
 });
+
+console.log("RESULT: PASS");

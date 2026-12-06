@@ -45,4 +45,4 @@ console.log("P25 OK:", {
   EN: { expires: en.expires }
 });
 
-
+console.log("RESULT: PASS");

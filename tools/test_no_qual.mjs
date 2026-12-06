@@ -36,3 +36,5 @@ console.log("P20 OK:", {
   noLevel: { state: a.credIndex.EN.state, missing: a.credMissing, alerts: enA.length },
   levelNoDate: { state: b.credIndex.EN.state, missing: b.credMissing, alerts: enB.map((x) => x.ruleId) }
 });
+
+console.log("RESULT: PASS");

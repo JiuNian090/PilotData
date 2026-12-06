@@ -90,3 +90,5 @@ console.log("P8 OK:", {
   byStatus: stats ? stats.byStatus : {},
   stageNext: LC.stageOf("A2类副驾驶").key + "→" + risk.next + " " + risk.nextLabel
 });
+
+console.log("RESULT: PASS");
