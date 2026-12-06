@@ -372,3 +372,17 @@
   .au-rail{display:none}
   .au-note{border:1px solid #999}
 }
+
+/* 重点人员基础表：完整名册（含今日未排班） */
+.au-allfocus{margin-top:8px;padding-top:8px;border-top:1px solid #EEF2F6}
+.au-allfocus summary{cursor:pointer;font-size:12px;color:var(--pri);padding:4px 0;list-style:none}
+.au-allfocus summary::-webkit-details-marker{display:none}
+.au-allfocus summary::before{content:"+";display:inline-block;width:14px;color:var(--muted)}
+.au-allfocus[open] summary::before{content:"−"}
+.au-flist{max-height:260px;overflow:auto;margin-top:4px}
+.au-frow{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #F2F5F8;font-size:12px}
+.au-frow:last-child{border-bottom:0}
+.au-frow b{flex:0 0 56px;font-weight:600}
+.au-frow .fc{flex:1;min-width:0;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.au-frow .fs{flex:0 0 auto;font-size:11px;color:var(--muted)}
+.au-frow .fs.on{color:var(--green);font-weight:600}

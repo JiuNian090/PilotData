@@ -91,6 +91,41 @@
     return { cat: cat || "未分类", level: level || "未定级", reason: s(r.focusText || p.focusText), grade: s(p.gradeRaw) };
   }
 
+  function focusList(D) {
+    const t = focusTable(D);
+    if (!t) return [];
+    const cols = t.cols || [];
+    const idx = (name) => cols.indexOf(name);
+    const iName = idx("姓名"), iId = idx("员工号"), iCat = idx("关注类别"), iLv = idx("关注级别");
+    const iReason = idx("具体原因"), iGrade = idx("技术等级"), iOut = idx("退出时间");
+    const peopleById = new Set(), peopleByName = new Set();
+    ((D && D.people) || []).forEach(function (p) {
+      if (!p) return;
+      if (p.id) peopleById.add(String(p.id));
+      if (p.name) peopleByName.add(String(p.name));
+    });
+    const seen = new Set(), out = [];
+    (t.rows || []).forEach(function (r) {
+      if (!Array.isArray(r)) return;
+      const name = s(r[iName]);
+      if (!name) return;
+      if (iOut >= 0 && s(r[iOut])) return;
+      const id = s(r[iId]);
+      const key = id || name;
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push({
+        id: id, name: name,
+        cat: s(r[iCat]) || "未分类",
+        level: s(r[iLv]) || "未定级",
+        reason: s(r[iReason]),
+        grade: s(r[iGrade]),
+        inLedger: !!(id && peopleById.has(id)) || peopleByName.has(name)
+      });
+    });
+    return out;
+  }
+
   function context(D) {
     const peopleById = new Map(), byName = new Map(), dupName = new Set();
     ((D && D.people) || []).forEach((p) => {
@@ -526,7 +561,7 @@
   const api = {
     KEY: KEY, VERSION: VERSION,
     parseSheets: parseSheets, parseFile: parseFile, evaluatePair: evaluatePair,
-    uniqueCrew: uniqueCrew, stats: stats, ensureRaw: ensureRaw, focusReady: focusReady,
+    uniqueCrew: uniqueCrew, stats: stats, ensureRaw: ensureRaw, focusReady: focusReady, focusList: focusList,
     load: load, save: save, clear: clear,
     pullCloud: pullCloud, pushCloud: pushCloud, clearCloud: clearCloud,
     pullAcks: pullAcks, pushAck: pushAck,

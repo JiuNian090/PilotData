@@ -328,19 +328,44 @@
       '<button type="button" class="x" aria-label="收起">×</button></div>';
   }
 
+  function baseFocus(A, scope) {
+    const S = root.SZAuditData;
+    const list = (S && S.focusList) ? S.focusList(root.DATA) : [];
+    if (scope === "unit") return list.filter(function (x) { return x.inLedger; });
+    return list;
+  }
+
   function peopleHtml(A, scope) {
     const list = stars(A, scope);
-    if (!list.length) return '<div class="au-empty" style="padding:18px">当前视角无重点人员</div>';
-    return '<div class="au-people">' + list.map((p) => {
-      const cls = p.zk && p.zk.level === "重点关注" ? "p1" : "p2";
-      const d = catOf(p), f = p.flight || {};
-      return '<div class="au-pcard ' + cls + ' c-' + d.key + '" data-prow="' + f.row + '">' +
-        '<div class="au-pav">' + U.esc(String(p.name || "").slice(-2)) + "</div>" +
-        '<div class="who"><b>' + U.esc(p.name) + '</b>' + catChip(p) +
-        '<div class="meta">' + U.esc(rankName(p)) + " · " + U.esc(fnoShort(f)) + " " + U.esc(f.dep || "") + " · " + (f.crew || []).length + " 人</div>" +
-        '<div class="sug">' + U.esc(p.zk ? (p.zk.level || "未定级") : "排班表标★，级别待核") + "</div>" +
-        "</div></div>";
-    }).join("") + "</div>";
+    const base = baseFocus(A, scope);
+    const onIds = new Set();
+    list.forEach(function (p) { if (p.id) onIds.add(String(p.id)); if (p.name) onIds.add(String(p.name)); });
+    const duty = function (x) { return onIds.has(String(x.id || x.name)); };
+    const head = list.length
+      ? '<div class="au-people">' + list.map((p) => {
+        const cls = p.zk && p.zk.level === "重点关注" ? "p1" : "p2";
+        const d = catOf(p), f = p.flight || {};
+        return '<div class="au-pcard ' + cls + ' c-' + d.key + '" data-prow="' + f.row + '">' +
+          '<div class="au-pav">' + U.esc(String(p.name || "").slice(-2)) + "</div>" +
+          '<div class="who"><b>' + U.esc(p.name) + '</b>' + catChip(p) +
+          '<div class="meta">' + U.esc(rankName(p)) + " · " + U.esc(fnoShort(f)) + " " + U.esc(f.dep || "") + " · " + (f.crew || []).length + " 人</div>" +
+          '<div class="sug">' + U.esc(p.zk ? (p.zk.level || "未定级") : "排班表标★，级别待核") + "</div>" +
+          "</div></div>";
+      }).join("") + "</div>"
+      : '<div class="au-empty" style="padding:18px">当前视角无重点人员</div>';
+    const rows = base.map(function (x) {
+      return '<div class="au-frow">' +
+        '<b>' + U.esc(x.name) + "</b>" +
+        '<span class="fc">' + U.esc(x.cat) + " · " + U.esc(x.level) + "</span>" +
+        '<span class="fs ' + (duty(x) ? "on" : "") + '">' + (duty(x) ? "今日在班" : "未排班") + "</span>" +
+        "</div>";
+    }).join("");
+    const detail = base.length
+      ? '<details class="au-allfocus"><summary>基础表全部 ' + base.length + ' 人（含今日未排班）</summary>' +
+        '<div class="au-flist">' + rows + "</div>" +
+        '<div class="note">来源：数据源「重点人员管控」；与审班任务表按员工号、姓名匹配。</div></details>'
+      : '<div class="note">未加载「重点人员管控」基础表。</div>';
+    return head + detail;
   }
 
   function catLegend(A, scope, cat) {
