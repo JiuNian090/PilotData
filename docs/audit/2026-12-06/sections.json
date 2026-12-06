@@ -72,8 +72,11 @@
             "worker/gate.js:212-228",
             "docs/部署-密码门.md"
           ],
-          "status": "open",
-          "date": "2026-12-06"
+          "status": "fixed",
+          "date": "2026-12-06",
+          "fixedIn": "b26b71b",
+          "fixedAt": "2026-12-06",
+          "note": "Worker 用 X-Gate-KV 响应头表明绑定形态；未绑 KV 时数据源页显式提示降级；docs/部署-密码门.md 给出完整/降级矩阵。"
         }
       ]
     },
@@ -288,8 +291,11 @@
             "docs/架构-v2-确认.md:201",
             "node tools/kb/sync_check.js"
           ],
-          "status": "open",
-          "date": "2026-12-06"
+          "status": "fixed",
+          "date": "2026-12-06",
+          "fixedIn": "bb48084",
+          "fixedAt": "2026-12-06",
+          "note": "架构文档与 P3 改为 50 条并拆分布；clause_check.js 认 clause-util 外部依据；新增 test_docs.mjs 把文档数字接进门禁。"
         }
       ]
     },
@@ -348,8 +354,11 @@
             "tools/tree.json",
             "README.md"
           ],
-          "status": "open",
-          "date": "2026-12-06"
+          "status": "fixed",
+          "date": "2026-12-06",
+          "fixedIn": "cb1b527",
+          "fixedAt": "2026-12-06",
+          "note": "新增 tools/ego-registry.md 登记 17 个脚本与入口约定；test_ego_registry.mjs 校验登记表与文件一一对应、首行说明。"
         }
       ]
     }
