@@ -604,7 +604,9 @@ const NAV_FLAT = [];
         " " + zz(now.getHours()) + ":" + zz(now.getMinutes());
       try {
         localStorage.setItem("szw5_data_v1", JSON.stringify(data));
-        localStorage.setItem("szw5_data_src_v1", JSON.stringify({ kind: "xlsx", name: f.name, at: at }));
+        /* local:true 是关键：没有它，boot.js 会把「刚导入的数据」当成超过 5 分钟的
+           老缓存，刷新后悄悄换回 data.js，用户以为导入丢了。 */
+        localStorage.setItem("szw5_data_src_v1", JSON.stringify({ kind: "xlsx", local: true, name: f.name, at: at }));
         localStorage.setItem("szw5_import_report_v1", JSON.stringify(root.SZIngest.report(res, { file: f.name })));
       } catch (e) { say("浏览器存储空间不足，无法保存（" + (e.message || e) + "）。", true); return; }
       say("已生成 " + data.people.length + " 人数据，正在打开…");
