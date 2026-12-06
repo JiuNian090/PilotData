@@ -25,6 +25,9 @@ const COOKIE_MAX_AGE = 60 * 60 * 24 * 7; // 7 天：按"最近一次打开"滚�
 const RENEW_AFTER = 60 * 60 * 6;         // 6 小时内的重复请求不再重发 cookie，避免每次加载都写
 const SCOPE = "szx-gate-v1";             // 改这个字符串 = 让所有已发出去的 cookie 立刻失效
 const LOCAL_SCOPE = "szx-local-v1";      // 本地 Excel 模式的 cookie：能看页面，读不到云端
+const LOCAL_TICKET_TTL = 120;            // 本地模式的一次性票据：2 分钟内必须兑换
+const LOCAL_SESSION_MAX_AGE = 60 * 60;   // 兑换后的本地会话：1 小时，不滚动续期
+const LOCAL_TICKET_KEY = "local-ticket:";
 
 // PWA 安装器（iOS 的“添加到主屏幕”、华为/小米浏览器）取图标和清单时不带 cookie。
 // 这些请求若被密码门拦成 401 HTML，系统就只能拿标题首字生成占位图（iPad 显示“飞”、
@@ -90,10 +93,25 @@ export default {
       } catch {
         given = "";
       }
-      // 本地模式：不发密码。只能看自己选的文件，/api/ledger 仍然要密码
+      // 本地模式：不发密码，只发一张一次性票据（不是 7 天 cookie）。
+      // 票据 2 分钟内兑换一次，换来的本地会话 1 小时、不滚动续期；
+      // 这样"匿名点一下选择 Excel"最多看到一次页面，不能长期把条款库当免密资源站。
+      // 绑了 LEDGER(KV) 时票据真正只能用一次（兑换即删）；没绑时靠 2 分钟短时效兜底。
       if (mode === "local") {
-        const token = await signToken(expected, nowSec(), LOCAL_SCOPE);
-        return redirectWithCookie(`/?entry=local`, LOCAL_COOKIE, token);
+        const nonce = randomNonce();
+        const ts = nowSec();
+        const ticket = await signLocalTicket(expected, ts, nonce);
+        if (env && env.LEDGER) {
+          try {
+            await env.LEDGER.put(LOCAL_TICKET_KEY + nonce, "1", { expirationTtl: LOCAL_TICKET_TTL });
+          } catch {
+            // KV 写失败就退化成"短时效票据"，不阻断进入
+          }
+        }
+        const h = new Headers();
+        h.set("Location", "/?entry=local&t=" + ticket);
+        h.set("Cache-Control", "no-store");
+        return new Response(null, { status: 303, headers: h });
       }
       if (await sameSecret(given, expected)) {
         const token = await signToken(expected, nowSec());
@@ -101,6 +119,17 @@ export default {
       }
       await sleep(400); // 让暴力尝试慢下来（真正的限流交给 Cloudflare 侧）
       return loginPage("密码错误，请检查大小写与空格。", 401);
+    }
+
+    // 本地模式票据兑换：GET /?entry=local&t=… → 换成 1 小时本地会话，并把 t 从地址里去掉。
+    // 兑换即失效（绑了 KV 时会删掉票据），所以同一个 t 不能反复用来续命。
+    if (url.pathname === "/" && url.searchParams.get("entry") === "local" && url.searchParams.get("t")) {
+      const hit = await verifyLocalTicket(url.searchParams.get("t"), expected);
+      if (!hit || !(await consumeTicket(env, hit.nonce))) {
+        return loginPage("本地模式票据已失效，请重新选择工作簿。", 401);
+      }
+      const token = await signToken(expected, nowSec(), LOCAL_SCOPE);
+      return redirectWithCookie("/?entry=local", LOCAL_COOKIE, token, LOCAL_SESSION_MAX_AGE);
     }
 
     // 图标与 manifest 免密（PWA 安装器不带 cookie），且不写任何 cookie。
@@ -130,9 +159,12 @@ export default {
       return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
     }
 
-    // 本地 Excel 模式：页面可以看，云端台账接口一律拒绝（要密码）
+    // 本地 Excel 模式：页面可以看，云端台账接口一律拒绝（要密码）。
+    // 本地会话 1 小时、不滚动续期：超时后要重新选工作簿，共用机上不会一留一星期。
     const localToken = readCookie(request.headers.get("Cookie"), LOCAL_COOKIE);
-    const localHit = localToken ? await verifyToken(localToken, expected, LOCAL_SCOPE) : null;
+    const localHit = localToken
+      ? await verifyToken(localToken, expected, LOCAL_SCOPE, LOCAL_SESSION_MAX_AGE)
+      : null;
     if (localHit) {
       if (url.pathname === "/api/ledger" || url.pathname === "/api/audit" || url.pathname === "/api/audit/acks") {
         return new Response(JSON.stringify({ ok: false, error: "cloud_locked" }), {
@@ -140,12 +172,7 @@ export default {
           headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
         });
       }
-      const res = await serve();
-      if (localHit.age <= RENEW_AFTER) return res;
-      const fresh = await signToken(expected, nowSec(), LOCAL_SCOPE);
-      const headers = new Headers(res.headers);
-      headers.append("Set-Cookie", cookieHeader(fresh, COOKIE_MAX_AGE, LOCAL_COOKIE));
-      return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+      return serve();
     }
 
     // 未登录：接口返回 JSON，其余一律给登录页（不泄露任何资源）
@@ -169,12 +196,52 @@ function cookieHeader(token, maxAge, name) {
   return `${name || COOKIE}=${token}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
 }
 
-function redirectWithCookie(location, name, token) {
+function redirectWithCookie(location, name, token, maxAge) {
   const h = new Headers();
   h.set("Location", location);
-  h.append("Set-Cookie", cookieHeader(token, COOKIE_MAX_AGE, name));
+  h.append("Set-Cookie", cookieHeader(token, maxAge || COOKIE_MAX_AGE, name));
   h.set("Cache-Control", "no-store");
   return new Response(null, { status: 303, headers: h });
+}
+
+/* ---------- 本地模式的一次性票据 ----------
+ * 票据 = 时间戳 + 随机串 + HMAC(密码, "scope|随机串"|时间戳)，
+ * 只用于把“选 Excel”那一下换成一次短会话；它不写进 cookie、不写进 localStorage，
+ * 2 分钟不兑换就作废。绑了 KV 时随机串同时落一份，兑换即删，做到真正一次性。
+ */
+function ticketScope(nonce) {
+  return "szx-local-ticket|" + nonce;
+}
+
+function randomNonce() {
+  const bytes = crypto.getRandomValues(new Uint8Array(12));
+  return b64url(bytes);
+}
+
+async function verifyLocalTicket(ticket, password) {
+  const parts = String(ticket || "").split(".");
+  if (parts.length !== 3) return null;
+  const raw = parts[0];
+  const nonce = parts[1];
+  const sig = parts[2];
+  if (!/^\d{10}$/.test(raw) || !/^[\w-]{8,40}$/.test(nonce)) return null;
+  const ts = Number(raw);
+  const age = nowSec() - ts;
+  if (age < -60 || age > LOCAL_TICKET_TTL) return null;
+  if (!(await sameSecret(sig, await sign(password, ts, ticketScope(nonce))))) return null;
+  return { ts, age, nonce };
+}
+
+async function consumeTicket(env, nonce) {
+  if (!env || !env.LEDGER) return true; // 没绑 KV：靠 2 分钟短时效兜底
+  try {
+    const seen = await env.LEDGER.get(LOCAL_TICKET_KEY + nonce);
+    if (!seen) return false;
+    await env.LEDGER.delete(LOCAL_TICKET_KEY + nonce);
+    return true;
+  } catch {
+    return true; // KV 故障不阻断进入，仍受 2 分钟时效限制
+  }
 }
 
 /**
@@ -187,7 +254,12 @@ export async function signToken(password, ts, scope) {
   return ts + "." + (await sign(password, ts, scope || SCOPE));
 }
 
-async function verifyToken(token, password, scope) {
+/* 本地模式一次性票据：ts.nonce.sig，sig = HMAC(密码, "szx-local-ticket|nonce"|ts) */
+export async function signLocalTicket(password, ts, nonce) {
+  return ts + "." + nonce + "." + (await sign(password, ts, ticketScope(nonce)));
+}
+
+async function verifyToken(token, password, scope, maxAge) {
   const dot = token.indexOf(".");
   if (dot <= 0) return null;
   const raw = token.slice(0, dot);
@@ -197,7 +269,7 @@ async function verifyToken(token, password, scope) {
   if (!(await sameSecret(sig, await sign(password, ts, scope || SCOPE)))) return null;
   const age = nowSec() - ts;
   if (age < -60) return null;              // 未来时间戳（时钟被改）不认
-  if (age > COOKIE_MAX_AGE) return null;   // 超过 7 天没打开
+  if (age > (maxAge || COOKIE_MAX_AGE)) return null; // 超过有效期没打开
   return { ts, age };
 }
 
@@ -460,16 +532,20 @@ function loginPage(message, status) {
         tx.objectStore("files").put(f, "pending");
         tx.oncomplete = function () {
           db.close();
-          fetch("/__gate", {
-            method: "POST",
-            body: new URLSearchParams({ mode: "local" }),
-            credentials: "same-origin",
-            redirect: "manual",
-          }).then(function () {
-            location.href = "/?entry=local";
-          }).catch(function () {
-            say("进入失败，请检查网络后重试");
-          });
+          // 用表单直接跳转，让浏览器跟着 303 走：服务器把一次性票据放进跳转地址，
+          // fetch 的 redirect:"manual" 拿不到 Location，只能让浏览器自己跳。
+          say("正在进入…");
+          var form = document.createElement("form");
+          form.method = "post";
+          form.action = "/__gate";
+          form.style.display = "none";
+          var hidden = document.createElement("input");
+          hidden.type = "hidden";
+          hidden.name = "mode";
+          hidden.value = "local";
+          form.appendChild(hidden);
+          document.body.appendChild(form);
+          form.submit();
         };
         tx.onerror = function () { say("暂存失败，请重试或更换浏览器"); };
       };

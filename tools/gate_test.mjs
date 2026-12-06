@@ -7,7 +7,7 @@
  *       /api/ingest 绕过密码门 / /api/ledger 在门内 / Pages 的 next 回调
  */
 
-import worker, { signToken } from "../worker/gate.js";
+import worker, { signToken, signLocalTicket } from "../worker/gate.js";
 
 let fail = 0;
 const ok = (cond, msg) => {
@@ -213,7 +213,7 @@ async function login(password) {
   ok(r3.status === 200 && (await r3.text()) === "NEXT" && called === 1, "Pages 的 next 回调被用作静态资源通道");
 }
 
-/* 13. 两种进入方式：密码进云端 / 免密码进本地 Excel */
+/* 13. 两种进入方式：密码进云端 / 本地 Excel 走一次性票据换短会话 */
 {
   const e = { SITE_PASSWORD: "S3cret-123", ASSETS };
 
@@ -225,25 +225,72 @@ async function login(password) {
     }),
     e,
   );
-  const lc = local.headers.get("set-cookie") || "";
+  const loc = local.headers.get("location") || "";
   ok(local.status === 303, "免密码进入本地模式 → 303");
-  ok(local.headers.get("location") === "/?entry=local", "本地模式跳转到 /?entry=local");
-  ok(/^szx_local=\d{10}\.[\w-]{20,}/.test(lc), "发出 szx_local cookie（不是 szx_gate）");
+  ok(/^\/\?entry=local&t=\d{10}\.[\w-]+\.[\w-]+$/.test(loc), "跳转地址带一次性票据 t（不再是直接发 cookie）");
+  ok(!local.headers.get("set-cookie"), "POST 本身不发 cookie：7 天免密口子关掉");
+
+  const ticket = new URL("https://x.test" + loc).searchParams.get("t");
+
+  const noTicket = await worker.fetch(req("/?entry=local"), e);
+  ok(noTicket.status === 401, "没有票据直接打开 ?entry=local → 401（不再白送本地会话）");
+
+  const ex = await worker.fetch(req("/?entry=local&t=" + ticket), e);
+  ok(ex.status === 303, "票据兑换 → 303");
+  ok(ex.headers.get("location") === "/?entry=local", "兑换后地址去掉 t，不留在历史里");
+  const lc = ex.headers.get("set-cookie") || "";
+  ok(/^szx_local=\d{10}\.[\w-]{20,}/.test(lc), "兑换后发 szx_local 会话 cookie（不是 szx_gate）");
+  ok(/Max-Age=3600/.test(lc), "本地会话 1 小时（原来的 7 天变成 1 小时）");
 
   const localTok = lc.match(/szx_local=([^;]+)/)[1];
   const r1 = await worker.fetch(req("/assets/rules.js", { headers: { Cookie: "szx_local=" + localTok } }), e);
-  ok(r1.status === 200, "本地 cookie 可读静态资源");
+  ok(r1.status === 200, "本地会话可读静态资源");
+  ok(!r1.headers.get("set-cookie"), "本地会话不滚动续期（不会一开就续成新的 1 小时）");
   const r2 = await worker.fetch(req("/api/ledger", { headers: { Cookie: "szx_local=" + localTok } }), e);
-  ok(r2.status === 401 && (await r2.text()).includes("cloud_locked"), "本地 cookie 读不到云端数据（401 cloud_locked）");
+  ok(r2.status === 401 && (await r2.text()).includes("cloud_locked"), "本地会话读不到云端数据（401 cloud_locked）");
+  const r2b = await worker.fetch(req("/api/audit", { headers: { Cookie: "szx_local=" + localTok } }), e);
+  ok(r2b.status === 401, "本地会话读不到审计接口");
 
-  const forged = (await signToken("S3cret-123", Math.floor(Date.now() / 1000))) .replace(/\.[\w-]+$/, "." + "A".repeat(43));
+  const forged = (await signToken("S3cret-123", Math.floor(Date.now() / 1000))).replace(/\.[\w-]+$/, "." + "A".repeat(43));
   const r3 = await worker.fetch(req("/assets/rules.js", { headers: { Cookie: "szx_local=" + forged } }), e);
   ok(r3.status === 401, "本地 cookie 不能拿云端密码签的令牌冒充");
+
+  // 票据 2 分钟过期：时间戳往前拨 5 分钟
+  const stale = await signLocalTicket("S3cret-123", Math.floor(Date.now() / 1000) - 300, "AbCdEf123456");
+  const rStale = await worker.fetch(req("/?entry=local&t=" + stale), e);
+  ok(rStale.status === 401, "过期票据（>2 分钟）→ 401");
 
   const cloud = await login("S3cret-123");
   ok(cloud.headers.get("location") === "/?entry=cloud", "密码进入跳转到 /?entry=cloud");
   const cc = cloud.headers.get("set-cookie") || "";
   ok(/szx_gate=/.test(cc) && !/szx_local=/.test(cc), "密码进入只发 szx_gate，不发 szx_local");
+}
+
+/* 13b. 绑了 KV：同一张票据只能用一次（兑换即删），重放打不开 */
+{
+  const store = new Map();
+  const e = {
+    SITE_PASSWORD: "S3cret-123",
+    ASSETS,
+    LEDGER: {
+      get: async (k) => (store.has(k) ? store.get(k) : null),
+      put: async (k, v) => { store.set(k, v); },
+      delete: async (k) => { store.delete(k); },
+    },
+  };
+  const local = await worker.fetch(
+    req("/__gate", { method: "POST", body: new URLSearchParams({ mode: "local" }), headers: { "Content-Type": "application/x-www-form-urlencoded" } }),
+    e,
+  );
+  ok(store.size === 1, "票据已写入 KV（2 分钟过期）");
+  const ticket = new URL("https://x.test" + local.headers.get("location")).searchParams.get("t");
+
+  const first = await worker.fetch(req("/?entry=local&t=" + ticket), e);
+  ok(first.status === 303 && first.headers.get("set-cookie"), "KV 模式：票据首次兑换成功");
+  ok(store.size === 0, "兑换后票据已从 KV 删除");
+
+  const replay = await worker.fetch(req("/?entry=local&t=" + ticket), e);
+  ok(replay.status === 401 && !replay.headers.get("set-cookie"), "KV 模式：同一张票据重放 → 401，不再发会话");
 }
 
 /* 图标与 manifest 免密：PWA 安装器取图时不带 cookie，拦成 401 就会退回标题首字占位图 */
