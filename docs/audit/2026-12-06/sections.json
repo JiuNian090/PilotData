@@ -61,6 +61,19 @@
           "date": "2026-12-06",
           "fixedIn": "8341fe8",
           "fixedAt": "2026-12-06"
+        },
+        {
+          "id": "F013",
+          "level": "yellow",
+          "title": "未绑 KV 时限流与票据都退化为单机内存",
+          "detail": "rateHit 绑 LEDGER 才跨实例计数，没绑时用模块内 rateMemo，多实例/冷启动可绕过 8 次试错与 60 次/分钟读台账；本地票据在 KV put 失败时也只是 2 分钟短时效，可在窗口内重复兑换。部署要求：绑 KV 才是完整形态。",
+          "evidence": [
+            "worker/gate.js:104-115",
+            "worker/gate.js:212-228",
+            "docs/部署-密码门.md"
+          ],
+          "status": "open",
+          "date": "2026-12-06"
         }
       ]
     },
@@ -188,7 +201,21 @@
         "导入、云端、快照三路的人数、预警、缺口是否一致",
         "数据更新日与计算基准日是否分开显示"
       ],
-      "findings": []
+      "findings": [
+        {
+          "id": "F014",
+          "level": "orange",
+          "title": "本机导入把含身份证/住址的工作簿表原样写进 localStorage",
+          "detail": "boot.js 的 writeCache 直接 JSON.stringify(DATA)；DATA 约 1.63MB，其中 tables 0.19MB，人员综合信息表头含身份证号 1-5/手机号/现住址/电话 等 17 个敏感列。接口 /api/ledger 已整列剔，但本机缓存没剔：共用电脑上退出前（或崩溃未退出）仍可从 DevTools 读到。修法方向：writeCache 前剔敏感列，确认引擎不依赖这些列。",
+          "evidence": [
+            "web/assets/boot.js:31-33",
+            "web/assets/boot.js:190",
+            "data/build/data.js"
+          ],
+          "status": "open",
+          "date": "2026-12-06"
+        }
+      ]
     },
     {
       "key": "delivery",
@@ -230,6 +257,31 @@
           "date": "2026-12-06",
           "fixedIn": "f59dd8b",
           "fixedAt": "2026-12-06"
+        },
+        {
+          "id": "F015",
+          "level": "yellow",
+          "title": "CI 上工作簿相关门禁永远 SKIP",
+          "detail": ".github/workflows/ci.yml 只 checkout 代码，data/** 不入库；规则引擎、导入链路、三路对拍、真实 dump 剔列在 Actions 上恒为 SKIP。判定逻辑在 CI 里没有覆盖，只有本机带工作簿时才真跑。",
+          "evidence": [
+            ".github/workflows/ci.yml",
+            "tools/regress.mjs",
+            "tools/test_parity.mjs"
+          ],
+          "status": "open",
+          "date": "2026-12-06"
+        },
+        {
+          "id": "F017",
+          "level": "yellow",
+          "title": "架构确认文档仍写 40 条可执行规则",
+          "detail": "docs/架构-v2-确认.md:201 写「可执行规则 40 条」，运行时是 50 条（sync_check 输出可证）；新读者按文档验收到 40 会误判。",
+          "evidence": [
+            "docs/架构-v2-确认.md:201",
+            "node tools/kb/sync_check.js"
+          ],
+          "status": "open",
+          "date": "2026-12-06"
         }
       ]
     },
@@ -260,6 +312,31 @@
           "fixedIn": "6d78bda",
           "fixedAt": "2026-12-06",
           "note": "误报修复分两次提交：200fe98 修 sync_check，6d78bda 修 test_rules/test_ingest。"
+        },
+        {
+          "id": "F016",
+          "level": "yellow",
+          "title": "6 个信息型测试失败也退出 0",
+          "detail": "test_cycle / test_lifecycle / test_p7 / test_no_qual / test_cred_expiry / test_p12 内没有 process.exit(1) 或 FAIL 行，regress 把它们归 info 只看退出码；断言写错或数字漂移不会让回归变红。",
+          "evidence": [
+            "tools/regress.mjs",
+            "tools/test_cycle.mjs",
+            "tools/test_p12.mjs"
+          ],
+          "status": "open",
+          "date": "2026-12-06"
+        },
+        {
+          "id": "F018",
+          "level": "yellow",
+          "title": "17 个 ego-*.mjs 验收脚本无说明、无统一入口",
+          "detail": "tools 下有 17 个 ego-*.mjs（浏览器真机验收/调试脚本），README 与 tree.json 都没有说明哪个是入口、各自验什么；下次接手只能逐个读。",
+          "evidence": [
+            "tools/tree.json",
+            "README.md"
+          ],
+          "status": "open",
+          "date": "2026-12-06"
         }
       ]
     }

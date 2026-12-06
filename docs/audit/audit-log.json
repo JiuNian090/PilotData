@@ -6,9 +6,17 @@
       "name": "台账改造复盘审计",
       "date": "2026-12-06",
       "gitHead": "f59dd8b",
-      "status": "open",
-      "closedAt": null
+      "status": "closed",
+      "closedAt": "2026-12-06"
     }
   ],
-  "closed": []
+  "closed": [
+    {
+      "batch": "2026-12-06",
+      "at": "2026-12-06",
+      "findings": 18,
+      "open": 6,
+      "note": "六章逐条核完：12 条已修（P0 五条、安全三条、架构两条、交付两条），6 条开放（1 橙 5 黄）。开放项留给下次审计/单独排期。"
+    }
+  ]
 }

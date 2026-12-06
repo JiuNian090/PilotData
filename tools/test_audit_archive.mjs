@@ -97,9 +97,17 @@ function main() {
 
   (log.batches || []).forEach((b) => {
     ok(!b.status || ["open", "closed"].includes(b.status), "批次 " + b.id + " 状态合法");
+    if (b.status === "closed") {
+      ok((log.closed || []).some((c) => (c.batch || c.id) === b.id), "批次 " + b.id + " 已关闭且有 closed 记录");
+    }
   });
   (log.closed || []).forEach((c) => {
-    if (!DATE.test(c.at || "")) bad.push("closed 记录缺日期：" + JSON.stringify(c));
+    const bid = c.batch || c.id;
+    ok(DATE.test(c.at || ""), "closed 记录有日期（" + bid + "）");
+    const b = (log.batches || []).find((x) => x.id === bid);
+    ok(!!b, "closed 记录对应已登记批次（" + bid + "）");
+    if (b) ok(b.status === "closed", "批次 " + bid + " 的总账状态是 closed");
+    ok(Number.isInteger(c.findings) && Number.isInteger(c.open), "closed 记录带 findings/open 计数（" + bid + "）");
   });
 
   console.log("");
