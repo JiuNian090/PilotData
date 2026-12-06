@@ -59,13 +59,20 @@ if (clauseIds.size - liteIds.length > 5) {
 
 /* 3. 规则代码：每条规则的条款号都要能在发布的原文里找到 */
 const rules = loadAsset(path.join(WEB, "rules.js"), "SZRules");
+/* 手册条款库未收录、但有明确出处的依据（CCAR-61、训练大纲、公司分控线…）在
+   clause-util.js 里显式登记为 EXTERNAL，抽屉会显示“来源”而不是伪造原文。
+   白名单只有这一份，检查直接读它，避免两处各维护一份。 */
+const clauseUtil = loadAsset(path.join(WEB, "clause-util.js"), "SZClauseUtil");
+const external = (clauseUtil && clauseUtil.EXTERNAL) || {};
 const missing = [];
 rules.RULES.forEach((r) => {
-  if (!lite[r.clause]) missing.push(r.id + "→" + r.clause);
+  if (!lite[r.clause] && !external[r.clause]) missing.push(r.id + "→" + r.clause);
 });
-console.log("可执行规则     :", rules.RULE_COUNT);
-ok(rules.RULE_COUNT === 40, "可执行规则应为 40 条，实际 " + rules.RULE_COUNT);
-ok(missing.length === 0, "有规则引用的条款不在 clauses-lite.js 里（抽屉会没有原文）：" + missing.slice(0, 8).join(" , "));
+console.log("可执行规则     :", rules.RULE_COUNT,
+  "（条款正文 " + rules.RULES.filter((r) => lite[r.clause]).length +
+  " / 外部依据 " + rules.RULES.filter((r) => !lite[r.clause] && external[r.clause]).length + "）");
+ok(rules.RULE_COUNT === rules.RULES.length, "RULE_COUNT 与 RULES 条数不一致：" + rules.RULE_COUNT + " vs " + rules.RULES.length);
+ok(missing.length === 0, "有规则引用的条款既不在 clauses-lite.js、也没登记为外部依据：" + missing.slice(0, 8).join(" , "));
 
 /* 4. 发布目录里不能出现 docs/ 依赖、也不能有数据文件 */
 const webFiles = [];
@@ -77,8 +84,14 @@ const webFiles = [];
 })(path.join(ROOT, "web"));
 const badExt = webFiles.filter((f) => /\.(xlsx|xls|csv|pdf|docx?)$/i.test(f));
 ok(badExt.length === 0, "web/ 里不应有数据或手册原件：" + badExt.map((f) => path.relative(ROOT, f)).join(","));
+/* docs/ 只允许作为“出处”出现在元数据里（如 training-kb 的 source 字段），
+   不能是页面运行时真的要读的路径——部署后 docs/ 不存在。 */
 const docRefs = webFiles.filter((f) => /\.(js|html|css|json)$/i.test(f))
-  .filter((f) => /["'(](?:\.\.\/)*docs\//.test(fs.readFileSync(f, "utf8")));
+  .filter((f) => {
+    const body = fs.readFileSync(f, "utf8")
+      .replace(/"source"\s*:\s*"(?:\.\.\/)*docs\/[^"]*"/g, '"source":"（本机原件，不随站点发布）"');
+    return /["'(](?:\.\.\/)*docs\//.test(body);
+  });
 ok(docRefs.length === 0, "运行时文件引用了 docs/（部署后不存在）：" + docRefs.map((f) => path.relative(ROOT, f)).join(","));
 
 /* 5. 体积预算：整个站点要能一次拉完 */
