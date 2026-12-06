@@ -18,6 +18,10 @@ const META_KEY = "ledger:meta";
 const MAX_BODY = 8 * 1024 * 1024; // 8MB，实测整份台账约 0.5–1MB
 const MAX_SHEETS = 80;
 
+/* 读接口只给页面需要的列：身份住址类字段一律不进 KV、不出网络。
+ * 护照有效期要留着——engine.js:552 的 PASS 规则要用它判断证件到期。 */
+const SENSITIVE_COL = /身份证|证件号|手机号|电话|现住址|联系方式|微信号?|QQ|邮箱|银行卡|工资|薪酬|家庭住址|紧急联系人/i;
+
 export async function handleIngest(request, env) {
   if (request.method !== "POST") return json({ ok: false, error: "method_not_allowed" }, 405);
   if (!env || !env.LEDGER) return json({ ok: false, error: "kv_not_bound" }, 503);
@@ -45,6 +49,8 @@ export async function handleIngest(request, env) {
   if (!cleaned.sheets.length) {
     return json({ ok: false, error: "no_sheets", detail: cleaned.rejected }, 400);
   }
+  // 入库前就剔掉身份住址类列：KV 里不留，响应里也不会有
+  const stripped = stripSensitive(cleaned.sheets);
 
   const snapshot = {
     v: 1,
@@ -52,7 +58,8 @@ export async function handleIngest(request, env) {
     runId: String((body && body.runId) || "").slice(0, 64),
     source: String((body && body.source) || "wps-airscript").slice(0, 64),
     doc: String((body && body.doc) || "").slice(0, 120),
-    sheets: cleaned.sheets,
+    sheets: stripped.sheets,
+    redacted: stripped.removed,
   };
   const text = JSON.stringify(snapshot);
   if (text.length > MAX_BODY) return json({ ok: false, error: "too_large" }, 413);
@@ -65,7 +72,8 @@ export async function handleIngest(request, env) {
     sheets: snapshot.sheets.length,
     rows: cleaned.rows,
     bytes: text.length,
-    hasPeople: cleaned.sheets.some((s) => s.name === "人员基础信息"),
+    redacted: stripped.removed.length,
+    hasPeople: stripped.sheets.some((s) => s.name === "人员基础信息"),
     rejected: cleaned.rejected,
   };
 
@@ -84,16 +92,46 @@ export async function handleLedger(request, env) {
   const raw = await env.LEDGER.get(SNAPSHOT_KEY);
   if (!raw) return json({ ok: false, error: "empty" }, 404);
 
-  return new Response(request.method === "HEAD" ? null : raw, {
+  let at = "";
+  let bodyText = raw;
+  try {
+    const snap = JSON.parse(raw);
+    at = snap.at || "";
+    // 旧快照可能还带着身份列：读的时候再剔一遍（新快照入库时已经剔过）
+    const stripped = stripSensitive(snap.sheets);
+    snap.sheets = stripped.sheets;
+    snap.redacted = [...new Set([...(snap.redacted || []), ...stripped.removed])];
+    bodyText = JSON.stringify(snap);
+  } catch (e) {
+    // 存量数据异常时按原样返回，至少不 500
+  }
+
+  return new Response(request.method === "HEAD" ? null : bodyText, {
     status: 200,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
-      "X-Ledger-At": (() => {
-        try { return JSON.parse(raw).at || ""; } catch (e) { return ""; }
-      })(),
+      "X-Ledger-At": at,
     },
   });
+}
+
+/* 把身份住址类列整列删掉，返回 {sheets, removed}；表头与每行同步过滤，列序不变。 */
+function stripSensitive(sheets) {
+  const removed = new Set();
+  if (!Array.isArray(sheets)) return { sheets: [], removed: [] };
+  const out = sheets.map((s) => {
+    const head = s && Array.isArray(s.rows) && s.rows[0];
+    if (!Array.isArray(head) || !head.length) return s;
+    const keep = head.map((h) => !SENSITIVE_COL.test(String(h)));
+    if (keep.every(Boolean)) return s;
+    head.forEach((h, i) => { if (!keep[i]) removed.add(String(h)); });
+    return {
+      ...s,
+      rows: s.rows.map((r) => (Array.isArray(r) ? r.filter((_, i) => keep[i]) : r)),
+    };
+  });
+  return { sheets: out, removed: [...removed] };
 }
 
 /* ---------------- 内部 ---------------- */

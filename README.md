@@ -178,7 +178,7 @@ pm`。
 
 `人员综合信息`、`健康信息收集_月度` 含身份证、家庭、健康等信息。页面默认遮蔽敏感字段，导出前弹确认；不要把这些数据发给外部工具或粘贴到网上。
 
-启用云端数据源后，整份快照（含上述敏感表）会存进你账号下的 Cloudflare KV（键 `ledger:current`），并由 `/api/ledger` 在密码门之后提供给浏览器。Cloudflare 账号请开 2FA；`INGEST_TOKEN` 只发给 WPS AirScript，泄露后立即轮换。不想上云就删掉 `LEDGER` 绑定，接口自动 404，网页回到手动导入。
+启用云端数据源后，快照会存进你账号下的 Cloudflare KV（键 `ledger:current`），并由 `/api/ledger` 在密码门之后提供给浏览器。**身份证号、手机号、住址、联系方式这类列在入库时就整列剔除**（护照有效期保留，PASS 规则要用），KV 里不留，响应里也不会有；`/api/ledger` 另有每 IP 每分钟 60 次的读取限流。Cloudflare 账号请开 2FA；`INGEST_TOKEN` 只发给 WPS AirScript，泄露后立即轮换。不想上云就删掉 `LEDGER` 绑定，接口自动 404，网页回到手动导入。
 
 ---
 

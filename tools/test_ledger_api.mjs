@@ -147,4 +147,49 @@ console.log("9) 数字/日期/附件数组都能转成字符串");
   assert.equal(row[3], "a.pdf、b.pdf");
 }
 
+console.log("10) 身份住址列入库即剔、读回也没有，护照有效期保留");
+{
+  const res = await post({
+    sheets: [{
+      name: "人员综合信息",
+      rows: [
+        ["姓名", "身份证号", "手机号1", "现住址", "护照有效期", "岗位"],
+        ["赵六", "440101199001011234", "13800000000", "深圳宝安", "2027-08-01", "机长"],
+      ],
+    }],
+  });
+  assert.equal(res.status, 200);
+  const ingestOut = await bodyOf(res);
+  assert.ok(ingestOut.redacted >= 3, "入库响应里的 redacted 计数");
+
+  const kvRaw = await kv.get("ledger:current");
+  assert.ok(!/440101199001011234/.test(kvRaw), "KV 里不再存身份证号值");
+  assert.ok(!/13800000000/.test(kvRaw), "KV 里不再存手机号值");
+
+  const snap = JSON.parse(await (await handleLedger(new Request("https://example.com/api/ledger"), env)).text());
+  const sheet = snap.sheets.find((s) => s.name === "人员综合信息");
+  assert.deepEqual(sheet.rows[0], ["姓名", "护照有效期", "岗位"], "表头只剩页面需要的列");
+  assert.deepEqual(sheet.rows[1], ["赵六", "2027-08-01", "机长"], "整行同步过滤，列不错位");
+  assert.ok(sheet.rows[0].every((h) => !/身份证|手机号|现住址/.test(h)), "身份住址列一个不剩");
+  assert.ok(snap.redacted.includes("身份证号") && snap.redacted.includes("手机号1"), "响应里列出被剔除的列名");
+}
+
+console.log("11) 真实 dump 快照里身份住址列全部消失、表数不变");
+{
+  const res = await post({ sheets });
+  assert.equal(res.status, 200);
+  const out = await bodyOf(res);
+  assert.ok(out.redacted >= 6, "dump 里至少 6 个身份住址列被剔除，实际 " + out.redacted);
+
+  const snap = JSON.parse(await (await handleLedger(new Request("https://example.com/api/ledger"), env)).text());
+  assert.equal(snap.sheets.length, sheets.length, "表数不变");
+  const bad = [];
+  for (const s of snap.sheets) {
+    for (const h of s.rows[0] || []) {
+      if (/身份证|手机号|现住址|联系方式/.test(String(h))) bad.push(s.name + "/" + h);
+    }
+  }
+  assert.deepEqual(bad, [], "快照内无身份住址列");
+}
+
 console.log("\n全部通过 ✓");

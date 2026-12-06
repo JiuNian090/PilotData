@@ -7,7 +7,7 @@
  *       /api/ingest 绕过密码门 / /api/ledger 在门内 / Pages 的 next 回调
  */
 
-import worker, { signToken, signLocalTicket } from "../worker/gate.js";
+import worker, { __resetRate, signToken, signLocalTicket } from "../worker/gate.js";
 
 let fail = 0;
 const ok = (cond, msg) => {
@@ -311,6 +311,68 @@ async function login(password) {
   ok((await legacy.text()) === "ASSET:/assets/apple-touch-icon.png", "根路径映射到真实图标文件");
   const clauses = await worker.fetch(req("/assets/clauses-lite.js"), env("S3cret-123"));
   ok(clauses.status === 401, "图标免密不放宽条款库（仍 401）");
+}
+
+/* 14. 登录试错限流：每个 IP 10 分钟最多 8 次（这里用 RATE_LOGIN_MAX=3 缩小） */
+{
+  __resetRate();
+  const e = { SITE_PASSWORD: "S3cret-123", ASSETS, RATE_LOGIN_MAX: "3" };
+  const bad = () =>
+    worker.fetch(
+      req("/__gate", {
+        method: "POST",
+        body: new URLSearchParams({ password: "not-the-password" }),
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      }),
+      e,
+    );
+  const got = [];
+  for (let i = 0; i < 4; i++) got.push((await bad()).status);
+  ok(JSON.stringify(got) === JSON.stringify([401, 401, 401, 429]), "第 4 次错误密码 → 429（前 3 次 401）：" + got.join(","));
+  ok((await bad()).status === 429, "超限后继续尝试仍 429");
+  const right = await worker.fetch(
+    req("/__gate", {
+      method: "POST",
+      body: new URLSearchParams({ password: "S3cret-123" }),
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    }),
+    e,
+  );
+  ok(right.status === 303, "正确密码不受错误计数影响（试对了就放行）");
+  __resetRate();
+}
+
+/* 15. /api/ledger 读取限流：每个 IP 每分钟 60 次（这里用 RATE_LEDGER_MAX=2 缩小） */
+{
+  __resetRate();
+  const store = new Map();
+  const e = {
+    SITE_PASSWORD: "S3cret-123",
+    ASSETS,
+    RATE_LEDGER_MAX: "2",
+    LEDGER: {
+      get: async (k) => (store.has(k) ? store.get(k) : null),
+      put: async (k, v) => { store.set(k, v); },
+      delete: async (k) => { store.delete(k); },
+    },
+  };
+  const loginRes = await worker.fetch(
+    req("/__gate", {
+      method: "POST",
+      body: new URLSearchParams({ password: "S3cret-123" }),
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    }),
+    e,
+  );
+  const cookie = (loginRes.headers.get("set-cookie") || "").match(/szx_gate=([^;]+)/)[1];
+  const got = [];
+  for (let i = 0; i < 3; i++) {
+    got.push((await worker.fetch(req("/api/ledger", { headers: { Cookie: "szx_gate=" + cookie } }), e)).status);
+  }
+  ok(JSON.stringify(got) === JSON.stringify([404, 404, 429]), "每分钟 2 次，第 3 次 429（无快照时前两次 404）：" + got.join(","));
+  const over = await worker.fetch(req("/api/ledger", { headers: { Cookie: "szx_gate=" + cookie } }), e);
+  ok(over.status === 429 && (await over.text()).includes("rate_limited"), "超限返回 JSON rate_limited");
+  __resetRate();
 }
 
 console.log(fail === 0 ? "\nPASS 密码门用例全部通过" : `\nFAIL ${fail} 项未通过`);

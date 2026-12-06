@@ -28,6 +28,11 @@ const LOCAL_SCOPE = "szx-local-v1";      // 本地 Excel 模式的 cookie：能�
 const LOCAL_TICKET_TTL = 120;            // 本地模式的一次性票据：2 分钟内必须兑换
 const LOCAL_SESSION_MAX_AGE = 60 * 60;   // 兑换后的本地会话：1 小时，不滚动续期
 const LOCAL_TICKET_KEY = "local-ticket:";
+const RATE_LOGIN_MAX = 8;        // 每个 IP 10 分钟能试错的次数
+const RATE_LOGIN_WINDOW = 600;
+const RATE_LEDGER_MAX = 60;      // 每个 IP 每分钟能读台账的次数
+const RATE_LEDGER_WINDOW = 60;
+const rateMemo = new Map();      // 没绑 KV 时的兜底计数（只在当前 isolate 内有效）
 
 // PWA 安装器（iOS 的“添加到主屏幕”、华为/小米浏览器）取图标和清单时不带 cookie。
 // 这些请求若被密码门拦成 401 HTML，系统就只能拿标题首字生成占位图（iPad 显示“飞”、
@@ -63,7 +68,7 @@ export default {
     const expected = env && env.SITE_PASSWORD;
     // 没配密码：完全放行（本机 wrangler dev、或不想设密码的部署）
     if (!expected) {
-      if (url.pathname === "/api/ledger") return handleLedger(request, env);
+      if (url.pathname === "/api/ledger") return serveLedger(request, env);
       if (url.pathname === "/api/audit/acks") return handleAuditAcks(request, env);
     if (url.pathname === "/api/audit") return handleAudit(request, env);
       return serve();
@@ -117,7 +122,12 @@ export default {
         const token = await signToken(expected, nowSec());
         return redirectWithCookie("/?entry=cloud", COOKIE, token);
       }
-      await sleep(400); // 让暴力尝试慢下来（真正的限流交给 Cloudflare 侧）
+      // 每个 IP 10 分钟最多试错 8 次（可用 env.RATE_LOGIN_MAX 调）；超了直接 429，不再 sleep 400ms 陪跑
+      const loginLimit = Number(env.RATE_LOGIN_MAX) || RATE_LOGIN_MAX;
+      if (!(await rateHit(env, "login", ipOf(request), loginLimit, RATE_LOGIN_WINDOW))) {
+        return loginPage("密码试错次数过多，请 10 分钟后再试。", 429);
+      }
+      await sleep(400); // 让暴力尝试慢下来（配合上面的计数限流）
       return loginPage("密码错误，请检查大小写与空格。", 401);
     }
 
@@ -148,7 +158,7 @@ export default {
     const token = readCookie(request.headers.get("Cookie"), COOKIE);
     const hit = token ? await verifyToken(token, expected) : null;
     if (hit) {
-      if (url.pathname === "/api/ledger") return handleLedger(request, env);
+      if (url.pathname === "/api/ledger") return serveLedger(request, env);
       if (url.pathname === "/api/audit/acks") return handleAuditAcks(request, env);
     if (url.pathname === "/api/audit") return handleAudit(request, env);
       const res = await serve();
@@ -190,6 +200,51 @@ export default {
 
 function nowSec() {
   return Math.floor(Date.now() / 1000);
+}
+
+/* ---------- 限流 ----------
+ * 固定窗口计数：绑了 KV 就存 KV（跨 isolate 也生效），没绑退化成模块内存 Map
+ * （只在同一个 isolate 内有效，重启即清零）。KV 故障时放行——限流不能变成单点故障。 */
+function ipOf(request) {
+  return (request.headers.get("CF-Connecting-IP") || "").trim() || "local";
+}
+
+async function rateHit(env, bucket, ip, limit, windowSec) {
+  const win = Math.floor(Date.now() / 1000 / windowSec);
+  const key = "rate:" + bucket + ":" + ip + ":" + win;
+  let n = 0;
+  if (env && env.LEDGER) {
+    try {
+      n = Number(await env.LEDGER.get(key)) || 0;
+      await env.LEDGER.put(key, String(n + 1), { expirationTtl: windowSec * 2 });
+    } catch (e) {
+      n = 0;
+    }
+  } else {
+    if (rateMemo.size > 4000) rateMemo.clear();
+    n = rateMemo.get(key) || 0;
+    rateMemo.set(key, n + 1);
+  }
+  return n + 1 <= limit;
+}
+
+async function serveLedger(request, env) {
+  const limit = Number(env.RATE_LEDGER_MAX) || RATE_LEDGER_MAX;
+  if (!(await rateHit(env, "ledger", ipOf(request), limit, RATE_LEDGER_WINDOW))) {
+    return new Response(JSON.stringify({ ok: false, error: "rate_limited" }), {
+      status: 429,
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Retry-After": String(RATE_LEDGER_WINDOW),
+      },
+    });
+  }
+  return handleLedger(request, env);
+}
+
+export function __resetRate() {
+  rateMemo.clear();
 }
 
 function cookieHeader(token, maxAge, name) {
