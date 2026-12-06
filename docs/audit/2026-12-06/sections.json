@@ -326,10 +326,15 @@
           "evidence": [
             "tools/regress.mjs",
             "tools/test_cycle.mjs",
-            "tools/test_p12.mjs"
+            "tools/test_p12.mjs",
+            "tools/regress.mjs:16-46",
+            "tools/test_p12.mjs:41"
           ],
-          "status": "open",
-          "date": "2026-12-06"
+          "status": "fixed",
+          "date": "2026-12-06",
+          "fixedIn": "937775f",
+          "fixedAt": "2026-12-06",
+          "note": "6 个自测末尾补 RESULT: PASS（断言失败时 assert 抛出、退出码 1、无 PASS 行）；tools/regress.mjs 删除 info 型，6 条改为 pass 门禁。实测坏断言 exit=1、好测试末行 RESULT: PASS；regress 28/28。"
         },
         {
           "id": "F018",
