@@ -222,7 +222,8 @@
   /* 身份和名单尽早开始问：普通用户只拿精简名单；本机 Excel 模式直接视作管理员。
      真正的拦截在 worker：普通用户即使改前端也拿不到完整名单、改不了云端。 */
   if (root.SZSession && root.SZSession.ensure) root.SZSession.ensure();
-  if (root.SZFocusData && root.SZFocusData.ensure) root.SZFocusData.ensure();
+  // 名单强制拉云端：本机缓存可能过期甚至是「空名单」，不强制的话会一直被旧缓存挡住
+  if (root.SZFocusData && root.SZFocusData.ensure) root.SZFocusData.ensure(true);
 
   /* ---------- 1/2/3. 已有数据 + 云端快照 ---------- */
   let cached = readCache();

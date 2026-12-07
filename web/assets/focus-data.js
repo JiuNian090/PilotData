@@ -251,13 +251,37 @@
   }
 
   /* ---------- 云端 ---------- */
+  var lastError = "";
+
+  function httpErr(status, j) {
+    if (status === 401) return "登录已失效，请重新登录";
+    if (status === 403) return "当前不是管理员会话，请用管理员密码重新登录";
+    if (status === 503) return "云端 KV 未绑定，请检查 Pages 的 KV 绑定";
+    if (status === 404) return "云端还没有名单";
+    return (j && (j.message || j.error)) || ("云端返回 " + status);
+  }
+
   async function pullCloud(silent) {
-    if (typeof fetch !== "function" || isFile()) return null;
+    lastError = "";
+    if (typeof fetch !== "function" || isFile()) { lastError = "local"; return null; }
     try {
-      var r = await fetch(API, { cache: "no-store", credentials: "same-origin" });
-      if (!r.ok) return null;                       // 401=本地模式 / 404=还没有名单
-      var d = await r.json();
-      if (!d || !Array.isArray(d.items)) return null;
+      // 加时间戳：绕开浏览器/CDN 可能存在的旧响应
+      var r = await fetch(API + "?_=" + Date.now(), { cache: "no-store", credentials: "same-origin" });
+      var d = null;
+      try { d = await r.json(); } catch (e) { d = null; }
+      if (!r.ok) {
+        lastError = httpErr(r.status, d);
+        if (!silent) throw new Error(lastError);
+        return null;
+      }
+      if (!d || !Array.isArray(d.items)) { lastError = "bad_payload"; return null; }
+      if (!d.items.length) {
+        // 云端还没有名单（或管理员刚清空）：本机绝不能留下「空名单」缓存，
+        // 否则 ensure() 会一直用这份空缓存，之后再上传也刷不出来。
+        clearLocal();
+        lastError = "empty";
+        return null;
+      }
       var store = {
         v: VERSION, at: d.at || "", source: d.source || "", fetchedAt: new Date().toISOString(),
         cloud: true, public: true,
@@ -268,6 +292,7 @@
       save(store);
       return store;
     } catch (e) {
+      lastError = lastError || (e && e.message ? e.message : "云端读取失败");
       if (!silent) throw e;
       return null;
     }
@@ -313,13 +338,16 @@
     clearLocal();
   }
 
-  /** 启动时静默准备名单：本机没有就拉一次；拉不到就保持空（不影响审班页） */
+  /** 启动/进入数据页时准备名单：本机没有或为空就拉云端；force=true 强制拉 */
   async function ensure(force) {
     var cur = load();
-    if (!force && cur && Array.isArray(cur.items)) return cur;
+    var usable = !!(cur && Array.isArray(cur.items) && cur.items.length);
+    if (!force && usable) return cur;
     var got = await pullCloud(true);
-    return got || cur;
+    return got || (usable ? cur : null);
   }
+
+  function pullError() { return lastError; }
 
   function onChange(fn) { if (typeof fn === "function") listeners.push(fn); }
 
@@ -327,7 +355,7 @@
     KEY: KEY, VERSION: VERSION, CATS: CATS,
     parseFile: parseFile, parseSheets: parseSheets, statsOf: statsOf,
     load: load, save: save, clearLocal: clearLocal, items: items, stats: stats, latestAt: latestAt, zk: zk,
-    pullCloud: pullCloud, pushCloud: pushCloud, clearCloud: clearCloud, ensure: ensure, onChange: onChange
+    pullCloud: pullCloud, pushCloud: pushCloud, clearCloud: clearCloud, ensure: ensure, pullError: pullError, onChange: onChange
   };
   return api;
 });

@@ -981,7 +981,8 @@
         : "尚未上传名单；上传后本机审班提示立即按新名单重算，并同步云端。";
       return '<div class="focus-admin"><div class="top"><div><div class="nm">重点人员名单（机密）<span class="tag' + (store ? " on" : "") + '">' + tag + "</span></div>" +
         '<div class="meta">' + meta + "</div></div>" +
-        '<div class="acts"><button class="btn" data-a="focusImport">' + (store ? "替换名单" : "上传名单") + "</button>" +
+        '<div class="acts"><button class="btn ghost" data-a="focusPull">从云端刷新</button>' +
+        '<button class="btn" data-a="focusImport">' + (store ? "替换名单" : "上传名单") + "</button>" +
         (store && store.cloud ? '<button class="btn danger" data-a="focusClear">清除云端名单</button>' : "") + "</div></div>" +
         (st ? '<div class="stats"><div class="st"><span>在控人数</span><b>' + (st.people || 0) + " 人</b></div>" +
           '<div class="st"><span>作风类</span><b>' + (c["作风类"] || 0) + " 人</b></div>" +
@@ -1039,6 +1040,8 @@
       if (imp) imp.onclick = function () { file.click(); };
       const finp = box.querySelector('[data-a="focusImport"]');
       if (finp) finp.onclick = function () { ffile.click(); };
+      const fpull = box.querySelector('[data-a="focusPull"]');
+      if (fpull) fpull.onclick = function () { doFocusPull(fpull); };
       const view = box.querySelector('[data-a="view"]');
       if (view) view.onclick = function () { location.hash = "#/audit"; };
       const sync = box.querySelector('[data-a="sync"]');
@@ -1118,6 +1121,28 @@
           doFocusClear(focusClear);
         });
       };
+    }
+
+    /* 管理员：手动从云端刷新名单（看拉到几人；出错时给出具体原因） */
+    async function doFocusPull(btn) {
+      const F = root.SZFocusData;
+      if (!F || !F.pullCloud) return;
+      if (btn) { btn.disabled = true; btn.textContent = "刷新中…"; }
+      try {
+        const got = await F.pullCloud(false);
+        if (!got) {
+          paint();
+          toast("云端还没有名单（" + (F.pullError ? F.pullError() : "空") + "）", true);
+          return;
+        }
+        const fresh = S.load();
+        if (fresh) A = fresh;
+        paint();
+        toast("已从云端刷新名单：" + (got.items ? got.items.length : 0) + " 人" + (fresh ? "，本机审班提示已按新名单重算" : ""));
+      } catch (e) {
+        paint();
+        toast("刷新名单失败：" + (e && e.message ? e.message : e), true);
+      }
     }
 
     /* 管理员：上传/替换名单 → 发布到云端 → 本机审班提示按新名单重算并同步 */

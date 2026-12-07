@@ -114,6 +114,25 @@ ok(F.zk("查无此人") === null, "查不到返回 null");
 F.clearLocal();
 ok(F.items().length === 0 && store.get(F.KEY) === undefined, "clearLocal 清空本机名单");
 
+/* ---------- 6. 云端空名单不能锁死本机缓存（“上传后另一台设备刷不出来”的根因） ---------- */
+const resp = (status, payload) => async () => ({ ok: status >= 200 && status < 300, status, json: async () => payload });
+sandbox.fetch = resp(200, { ok: true, empty: true, items: [] });
+const emptyGot = await F.pullCloud(true);
+ok(emptyGot === null && F.items().length === 0 && F.load() === null, "云端空名单不写入本机缓存（清掉旧缓存）");
+ok(F.pullError() === "empty", "空名单时 pullError() = empty");
+sandbox.fetch = resp(200, { ok: true, v: 1, at: "2026-12-07T06:00:00Z", items: [{ id: "10001", name: "张三", cats: [{ k: "作风类", l: "高度关注类" }] }] });
+const got = await F.ensure();
+ok(got && got.items.length === 1 && F.items().length === 1, "空缓存之后 ensure() 能重新拉到云端名单");
+ok(F.zk("10001") && F.zk("10001").cats[0].k === "作风类", "拉到云端名单后可按工号匹配");
+sandbox.fetch = resp(403, { ok: false, error: "forbidden" });
+let pe = "";
+try { await F.pullCloud(false); } catch (e) { pe = e.message; }
+ok(/管理员密码/.test(pe), "403 时给出「用管理员密码重新登录」的可读提示");
+sandbox.fetch = resp(503, { ok: false, error: "kv_not_bound" });
+pe = "";
+try { await F.pullCloud(false); } catch (e) { pe = e.message; }
+ok(/KV 未绑定/.test(pe), "503 时提示 KV 未绑定");
+
 console.log(fail ? "RESULT: FAIL " + fail + " 项" : "RESULT: PASS");
 process.exit(fail ? 1 : 0);
 
