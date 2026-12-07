@@ -35,8 +35,10 @@
 .au-chip.red b{color:#B42318}.au-chip.on.red b{color:#fff}
 .au-chip.amber b{color:#B54708}.au-chip.on.amber b{color:#fff}
 .au-chip.on.amber{background:#B54708;border-color:#B54708}
+.au-chip.yellow b{color:#A15C07}.au-chip.on.yellow b{color:#fff}
+.au-chip.on.yellow{background:#A15C07;border-color:#A15C07}
 .au-chip .dt{width:6px;height:6px;border-radius:50%;background:var(--gray)}
-.au-chip .dt.r{background:#D92D20}.au-chip .dt.a{background:#F79009}
+.au-chip .dt.r{background:#D92D20}.au-chip .dt.a{background:#F79009}.au-chip .dt.y{background:#FDB022}
 .au-search{margin-left:auto;display:flex;align-items:center;gap:6px;min-width:190px;max-width:250px;flex:1 1 190px}
 .au-search input{width:100%;font:inherit;font-size:13px;border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:#fff;color:var(--ink)}
 .au-sort{font-size:11.5px;color:var(--muted);white-space:nowrap}

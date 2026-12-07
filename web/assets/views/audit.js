@@ -299,19 +299,15 @@
   }
 
   /* 单行筛选条：数字与筛选合并，不再另摆一排 KPI 卡片 */
-  function focusNum(A, scope) {
-    return viewFlights(A, scope).filter(function (x) { return x.level === "red" || (x.level === "amber" && !isAck(A, x)); }).length;
-  }
-
   function filterChips(A, scope) {
-    const red = effCount(A, scope, "red"), amb = effCount(A, scope, "amber");
+    const red = effCount(A, scope, "red"), amb = effCount(A, scope, "amber"), yel = effCount(A, scope, "yellow");
     const backup = viewFlights(A, scope).filter(function (x) { return x.backup; }).length;
     return '<div class="au-chips">' +
-      '<button class="au-chip on" data-f="focus">待处理 <b>' + focusNum(A, scope) + "</b></button>" +
-      '<button class="au-chip red" data-f="red"><i class="dt r"></i>红线 <b>' + red + "</b></button>" +
-      '<button class="au-chip amber" data-f="amber"><i class="dt a"></i>需核对 <b>' + amb + "</b></button>" +
-      '<button class="au-chip" data-f="star">重点人员 <b>' + stars(A, scope).length + "</b></button>" +
       '<button class="au-chip" data-f="all">全部 <b>' + viewFlights(A, scope).length + "</b></button>" +
+      '<button class="au-chip on" data-f="focus">待处理 <b>' + (red + amb) + "</b></button>" +
+      '<button class="au-chip red" data-f="red"><i class="dt r"></i>红线 <b>' + red + "</b></button>" +
+      '<button class="au-chip yellow" data-f="yellow"><i class="dt y"></i>需关注 <b>' + yel + "</b></button>" +
+      '<button class="au-chip" data-f="star">重点人员 <b>' + stars(A, scope).length + "</b></button>" +
       (backup ? '<button class="au-chip" data-f="backup">备份 <b>' + backup + "</b></button>" : "") +
       '<button class="au-chip" data-f="ack">已阅 <b>' + ackCount(A, scope) + "</b></button>" +
       "</div>";
@@ -466,9 +462,9 @@
       saveFilter(page);
     }
     const pairs = {
-      focus: focusNum(A, scope),
+      focus: effCount(A, scope, "red") + effCount(A, scope, "amber"),
       red: effCount(A, scope, "red"),
-      amber: effCount(A, scope, "amber"),
+      yellow: effCount(A, scope, "yellow"),
       all: viewFlights(A, scope).length,
       star: stars(A, scope).length,
       backup: viewFlights(A, scope).filter(function (x) { return x.backup; }).length,
@@ -487,7 +483,7 @@
     let arr = viewFlights(A, scope);
     if (f === "focus") arr = arr.filter((x) => x.level === "red" || (x.level === "amber" && !isAck(A, x)));
     else if (f === "red") arr = arr.filter((x) => x.level === "red");
-    else if (f === "amber") arr = arr.filter((x) => x.level === "amber");
+    else if (f === "yellow") arr = arr.filter((x) => x.level === "yellow");
     else if (f === "ack") arr = arr.filter((x) => isAck(A, x));
     else if (f === "star") arr = arr.filter((x) => (x.crew || []).some((c) => c.zk || c.star));
     else if (f === "backup") arr = arr.filter((x) => x.backup);
@@ -527,10 +523,12 @@
         '<div class="au-empty">无匹配航班</div>';
       return;
     }
-    if (f === "focus" || f === "all") {
+    if (f === "focus" || f === "all" || f === "yellow") {
       const groups = f === "focus"
         ? [["red", "红线", "red"], ["amber", "需核对", "amber"]]
-        : [["red", "红线", "red"], ["amber", "需核对", "amber"], ["yellow", "需关注", "yellow"], ["ok", "未触发", "ok"]];
+        : f === "yellow"
+          ? [["yellow", "需关注", "yellow"]]
+          : [["red", "红线", "red"], ["amber", "需核对", "amber"], ["yellow", "需关注", "yellow"], ["ok", "未触发", "ok"]];
       host.innerHTML = groups.map(function (g) {
         const rows = arr.filter(function (x) { return x.level === g[0]; });
         return rows.length
