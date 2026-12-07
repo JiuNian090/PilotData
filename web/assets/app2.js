@@ -156,7 +156,7 @@ const NAV_FLAT = [];
     tree.appendChild(groupsEl);
     const recs = [];
     NAV.forEach(function (g) {
-      const normal = g.items.filter(function (it) { return it.k !== PIN; });
+      const normal = g.items.filter(function (it) { return it.k !== PIN && canShowNav(it.k); });
       if (!normal.length) return;
       const sec = U.el("section", "ng");
       const hd = U.el("button", "ngh");
@@ -228,6 +228,17 @@ const NAV_FLAT = [];
 
   const DATA_KEY = "szw5_data_v1", SRC_KEY = "szw5_data_src_v1", REP_KEY = "szw5_import_report_v1";
   function hasData() { return !!(root.DATA && root.DATA.people && root.DATA.people.length); }
+
+  /* 只导入了审班任务表、没有人员台账：进站后只开放「审班提示」和「数据源」两个页面，
+     其余入口（名册、预警、晋升）没有数据可算，直接不显示，避免点进去全是 0 或报错。 */
+  function auditRoster() {
+    try {
+      const A = root.SZAuditData && root.SZAuditData.load && root.SZAuditData.load();
+      return A && (A.flights || []).length ? A : null;
+    } catch (e) { return null; }
+  }
+  function auditOnly() { return !hasData() && !!auditRoster(); }
+  function canShowNav(k) { return !auditOnly() || k === "audit" || k === "data"; }
   function clearLocalData() {
     try { localStorage.removeItem(DATA_KEY); localStorage.removeItem(SRC_KEY); localStorage.removeItem(REP_KEY); } catch (e) {}
   }
@@ -343,7 +354,9 @@ const NAV_FLAT = [];
     const grp = root.SZNav.groupOf(view);
     const ttl = U.el("div", "ttl");
     let crumb = "";
-    if (view === "directory") {
+    if (auditOnly()) {
+      crumb = '<div class="crumb"><b>\u4ec5\u5ba1\u73ed\u6a21\u5f0f</b></div>';
+    } else if (view === "directory") {
       crumb = '<div class="crumb"><a href="#/overview">首页</a><span>/</span><b>功能索引</b></div>';
     } else if (view === "person") {
       crumb = '<div class="crumb"><a href="#/directory">功能索引</a><span>/</span><a href="#/people">人员名册</a><span>/</span><b>人员档案</b></div>';
@@ -378,6 +391,13 @@ const NAV_FLAT = [];
   function footInfo() {
     const D = root.DATA || {};
     const meta = D.meta || {};
+    /* 仅审班模式没有人员台账：底部不再显示"数据源/在册"这类会误导的空值 */
+    if (auditOnly()) {
+      return '<div class="fi">' +
+        '<span class="fl">\u6570\u636e\u6a21\u5f0f</span><span class="fv">\u4ec5\u5ba1\u73ed\uff08\u672a\u5bfc\u5165\u4eba\u5458\u53f0\u8d26\uff09</span>' +
+        '<span class="fl">\u5ba1\u73ed\u8868</span><span class="fv">\u672c\u673a</span>' +
+        "</div>";
+    }
     const srcTxt = D.people && D.people.length ? srcName() : "—";
     /* “数据更新”= 数据源里最新的“最后修改/更新时间”（名册 + 其它工作表）。
        引擎的 meta 已按同一规则算好；静态 data.js 若带 raw，再按页面内数据即时算一次，取较新的。 */
@@ -418,6 +438,8 @@ const NAV_FLAT = [];
     const dir = U.el("a", "navdir", '<span>\u25a6</span><b>功能索引</b>');
     dir.href = "#/directory";
     if (onPick) dir.onclick = onPick;
+    /* 仅审班模式没有「功能索引」那一大页，入口不显示，避免点出 404 */
+    if (auditOnly()) dir.hidden = true;
     row.appendChild(dir);
     const exp = U.el("button", "navexp", tree.allOpen && tree.allOpen() ? "收起" : "展开");
     exp.type = "button";
@@ -506,6 +528,7 @@ const NAV_FLAT = [];
 
   /* ---------------- 数据页 ---------------- */
   function dataPage(main) {
+    if (auditOnly()) { auditDataPage(main); return; }
     const D = root.DATA;
     const src = srcInfo();
       const wrap = U.el("div", "grid");
@@ -622,6 +645,35 @@ const NAV_FLAT = [];
     main.appendChild(wrap);
   }
 
+  /* 仅审班模式的数据页：只放「人员台账未导入」说明 + 审班数据源 + 重点人员名单管理。
+     导入整份台账后回到完整模式（审班表保留），不必退出重进。 */
+  function auditDataPage(wrap) {
+    const grid = U.el("div", "grid");
+    grid.style.gap = "14px";
+    const box = U.el("div");
+    box.innerHTML = '<div class="mini gray" style="line-height:1.7">当前只导入了审班任务表，没有人员台账。审班提示按「任务表 + 重点人员名单」运行；人员名册、资质预警与晋升要导入整份台账后才会出现。</div>';
+    const bar = U.el("div", "dsacts");
+    bar.style.marginTop = "12px";
+    const b = U.el("button", "btn primary", "导入整份台账");
+    const f = U.el("input");
+    f.type = "file"; f.accept = ".xlsx"; f.style.display = "none";
+    b.onclick = function () { f.click(); };
+    f.onchange = function () { if (f.files && f.files[0]) runImport(f.files[0], function (m, bad) { toast(m, bad); }); };
+    bar.appendChild(b);
+    bar.appendChild(f);
+    box.appendChild(bar);
+    grid.appendChild(U.card({ title: "人员台账", hint: "尚未导入", body: box }));
+
+    /* 审班数据源卡片本身就带重点人员名单的上传/替换/清除和管理员统计 */
+    if (root.SZAuditView && root.SZAuditView.dataSourceCard) {
+      try {
+        const auBody = root.SZAuditView.dataSourceCard({ toast: toast });
+        grid.appendChild(U.card({ title: "审班数据源", hint: "独立于人员台账，仅存本机", body: auBody }));
+      } catch (e) { /* 审班模块异常不影响数据页 */ }
+    }
+    wrap.appendChild(grid);
+  }
+
   async function runImport(f, say) {
     try {
       if (!root.SZXlsx || !root.SZIngest || !root.SZEngine) { say("页面缺少解析脚本，请刷新后再试。", true); return; }
@@ -667,11 +719,13 @@ const NAV_FLAT = [];
   }
 
   function route() {
-    if (!root.DATA || !root.DATA.people) return; // 交给 boot.js 的引导页
+    if (!auditOnly() && (!root.DATA || !root.DATA.people)) return; // 交给 boot.js 的引导页
     const full = (location.hash || "#/overview").replace(/^#\/?/, "");
     const key = full.split("?")[0] || "overview";
     const pm = key.match(/^person\/(.+)$/);
     const isPerson = !!pm;
+    /* 仅审班模式只开放两个页面：其余地址一律送回审班页 */
+    if (auditOnly() && key !== "audit" && key !== "data") { location.replace("#/audit"); return; }
     if (!isPerson) root.__backHash = location.hash || "#/overview";
 
     /* 旧 hub 地址（#/people?tab=quals 等）跳到独立页；旧独立地址保持原样 */
@@ -753,7 +807,7 @@ const NAV_FLAT = [];
     const sub = ph.querySelector(".ph-s");
     if (sub) {
       sub.textContent = (TITLES[key] || TITLES.overview)[0] + " · 数据源 " + srcName() +
-        " · 在册 " + ((root.DATA.people || []).length) + " 人 · 打印 " + stamp();
+        " · 在册 " + (((root.DATA && root.DATA.people) || []).length) + " 人 · 打印 " + stamp();
     }
     const tb = document.querySelector(".topbar");
     if (tb) document.documentElement.style.setProperty("--top-h", tb.offsetHeight + "px");
@@ -801,7 +855,9 @@ const NAV_FLAT = [];
     card.innerHTML = '<h2>尚未导入数据</h2>' +
       '<p class="ng-p">本站点仅提供页面程序，不含数据。请导入整份台账工作簿（.xlsx，48 张表）。</p>' +
       '<div class="ng-drop" id="ngDrop"><b>选择整份工作簿</b><span>.xlsx · 导入全部工作表</span></div>' +
-      '<div style="display:flex;gap:8px;margin-top:12px"><button class="btn primary" id="ngPick">选择工作簿</button></div>' +
+      '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn primary" id="ngPick">选择整份工作簿</button>' +
+      '<button class="btn ghost" id="ngAuditPick">只导入审班任务表</button></div>' +
+      '<div class="ng-note" style="margin-top:6px">只导入审班表时，进入后只开放「审班提示」和「数据源」两页；人员台账可以之后在数据源页补导入。</div>' +
       '<div class="ng-state" id="ngState"></div>' +
       '<div class="ng-note">文件仅在本机解析，不上传。导入后保存在本机，下次打开可直接进入。</div>';
     host.appendChild(card);
@@ -825,6 +881,25 @@ const NAV_FLAT = [];
       if (e.dataTransfer.files && e.dataTransfer.files[0]) runImport(e.dataTransfer.files[0], say);
     };
     f.onchange = function () { if (f.files && f.files[0]) runImport(f.files[0], say); };
+
+    /* 只有飞行任务表时：先导入审班表，进入后只开审班页 */
+    const af = U.el("input");
+    af.type = "file"; af.accept = ".xlsx"; af.style.display = "none";
+    host.appendChild(af);
+    const apick = document.getElementById("ngAuditPick");
+    if (apick) apick.onclick = function () { af.click(); };
+    af.onchange = async function () {
+      const file = af.files && af.files[0];
+      if (!file) return;
+      if (!root.SZAuditData || !root.SZAuditData.parseFile) { say("页面缺少审班解析脚本，请刷新后再试。", true); return; }
+      say("正在解析审班任务表 " + file.name + "…");
+      try {
+        const d = await root.SZAuditData.parseFile(file, root.DATA);
+        root.SZAuditData.save(d);
+        say("已导入 " + ((d.flights || []).length) + " 班，正在打开…");
+        setTimeout(function () { location.reload(); }, 260);
+      } catch (e) { say("解析失败：" + (e && e.message ? e.message : e), true); }
+    };
   }
 
   /* 线上还没有数据时：只显示「正在加载」，绝不出现导入界面。
@@ -849,6 +924,12 @@ const NAV_FLAT = [];
       const missing = root.SZBoot.selfCheck();
       if (missing.length) { root.SZBoot.reportMissing(missing); return; }
     }
+    /* 只导入了审班任务表：直接进审班页，不摆“请导入整份台账”的遮罩 */
+    if (auditOnly()) {
+      state.alerts = [];
+      mountShell("#/audit");
+      return;
+    }
     if (!hasData()) {
       skeleton();
       if (location.protocol === "file:") needDataGate();
@@ -868,6 +949,12 @@ const NAV_FLAT = [];
       root.DATA.ruleCoverage = cnt;
     }
     if (root.SZDB) root.DATA.db = root.SZDB.build(root.DATA);
+    mountShell("#/overview");
+  }
+
+  /* 搭外壳：清 body、放 skip-link、就位身份与名单，然后按 hash 渲染。
+     默认 hash 由调用方给（完整模式 #/overview，仅审班模式 #/audit）。 */
+  function mountShell(defaultHash) {
     const app = document.createElement("div");
     app.className = "app";
     app.id = "app";
@@ -875,8 +962,8 @@ const NAV_FLAT = [];
     document.body.appendChild(app);
     ensureSkip();
     if (!location.hash) {
-      try { history.replaceState(null, "", location.pathname + location.search + "#/overview"); }
-      catch (e) { location.hash = "#/overview"; }
+      try { history.replaceState(null, "", location.pathname + location.search + defaultHash); }
+      catch (e) { location.hash = defaultHash; }
     }
     /* 身份（管理员/普通）与精简名单先就位，再渲染：否则普通用户会先看到管理员按钮/两列原因。 */
     const readySession = root.SZSession && root.SZSession.ensure ? root.SZSession.ensure() : Promise.resolve();
