@@ -321,6 +321,22 @@ const NAV_FLAT = [];
       p(d.getHours()) + ":" + p(d.getMinutes());
   }
 
+  /* 统一把 ISO/文本时间格式化成“YYYY-MM-DD HH:mm”（本机时区） */
+  function fmtAt(v) {
+    const s = String(v || "");
+    const m = s.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
+    if (!m) return s;
+    if (/Z$|[+-]\d{2}:\d{2}$/.test(s)) {
+      const d = new Date(s);
+      if (!isNaN(d.getTime())) {
+        const p = (n) => (n < 10 ? "0" + n : String(n));
+        return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) +
+          " " + p(d.getHours()) + ":" + p(d.getMinutes());
+      }
+    }
+    return m[1] + "-" + m[2] + "-" + m[3] + " " + m[4] + ":" + m[5];
+  }
+
   /* 清本机数据并离开：优先走 SZBoot.logout —— 它会连离线页面缓存一起清掉，
      共用机上退出后断网也翻不出上一个人的数据 */
   function wipeAndLeave(label, title, desc) {
@@ -467,6 +483,31 @@ const NAV_FLAT = [];
     return '<b>飞行技术台账' + (role === "admin" ? '<em class="adm">管理员</em>' : '') + '</b>';
   }
 
+  /* 侧栏底部：数据源 / 更新人 / 数据更新时间（取自 WPS 工作簿元数据） */
+  function sideMeta() {
+    if (!hasData()) return null;
+    const meta = (root.DATA && root.DATA.meta) || {};
+    const name = srcName();
+    const rawBy = String(meta.updatedBy || "").trim();
+    const by = rawBy && rawBy !== "未记录" && rawBy !== "脚本" ? rawBy : "未记录";
+    const byText = /^\d{1,12}$/.test(by) ? by + "（WPS）" : by;
+    const at = meta.updatedAt ? fmtAt(meta.updatedAt) : "—";
+    const box = U.el("div", "side-meta");
+    box.setAttribute("aria-label", "数据源信息");
+    const row = function (label, value, title) {
+      const r = U.el("div", "sm-row");
+      r.appendChild(U.el("span", "", label));
+      const b = U.el("b", "", value);
+      if (title) b.title = title;
+      r.appendChild(b);
+      return r;
+    };
+    box.appendChild(row("数据源", name, name));
+    box.appendChild(row("更新人", byText, by));
+    box.appendChild(row("更新时间", at, at));
+    return box;
+  }
+
   function side(view) {
     const el = U.el("aside", "side");
     el.innerHTML = '<div class="brand"><div class="mk"><img src="./assets/icon-192.png" alt="" width="38" height="38"></div><div>' + brandTitle() + '<small>' + U.esc(docLabel()) + '</small></div></div>';
@@ -477,6 +518,8 @@ const NAV_FLAT = [];
     scroll.appendChild(navRow(tree));
     scroll.appendChild(tree);
     el.appendChild(scroll);
+    const meta = sideMeta();
+    if (meta) el.appendChild(meta);
     return el;
   }
 
@@ -502,6 +545,8 @@ const NAV_FLAT = [];
     scroll.appendChild(navRow(tree, closeMNav));
     scroll.appendChild(tree);
     mnavEl.appendChild(scroll);
+    const meta = sideMeta();
+    if (meta) mnavEl.appendChild(meta);
     document.body.appendChild(mmaskEl);
     document.body.appendChild(mnavEl);
   }
@@ -537,20 +582,6 @@ const NAV_FLAT = [];
 
     /* 数据源面板 */
     const info = U.el("div");
-    const fmtAt = (v) => {
-      const s = String(v || "");
-      const m = s.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
-      if (!m) return s;
-      if (/Z$|[+-]\d{2}:\d{2}$/.test(s)) {
-        const d = new Date(s);
-        if (!isNaN(d.getTime())) {
-          const p = (n) => (n < 10 ? "0" + n : String(n));
-          return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) +
-            " " + p(d.getHours()) + ":" + p(d.getMinutes());
-        }
-      }
-      return m[1] + "-" + m[2] + "-" + m[3] + " " + m[4] + ":" + m[5];
-    };
     const srcKind = src && src.kind;
     const srcRaw = (src && src.at) || (D.meta && D.meta.builtAt) || "";
     const srcAt = srcRaw ? fmtAt(srcRaw) : "—";
