@@ -469,6 +469,10 @@
         route = (bl[bl.length - 1] || "").replace(/-{2,}/g, "-");
       }
       const aps = route.match(/[A-Z]{3}/g) || [];
+      /* 驻外过夜：航段最后落点不是本基地（SZX），机组当天不返回，按外站过夜提示安全与外出纪律。 */
+      const from = aps[0] || "";
+      const to = aps[aps.length - 1] || "";
+      const layover = !backup && aps.length > 1 && !!to && to !== "SZX";
       const segs = backup ? 0 : (fno.indexOf("/") >= 0 ? fno.split("/").length : 1);
       const intl = aps.some((ap) => INTL.has(ap));
       const special = [];
@@ -480,6 +484,7 @@
       flights.push({
         row: i + 1, backup: backup, fleet: fleet, model: model, tail: tail, fno: fno,
         dep: dep, arr: arr, route: route, segs: segs, intl: intl,
+        from: from, to: to, layover: layover,
         special: special, watchAps: watchAps, crew: crew, risks: [], level: "ok"
       });
     }
@@ -621,6 +626,8 @@
         crew.filter((c) => c.days180).forEach((c) => {
           add("amber", c.name + " 180 天未飞 " + c.days180 + "，需提示", "A17", [c.name]);
         });
+        /* 驻外过夜：不属于手册搭组限制，按「需关注」提示休息与外出纪律（不绑定条款号）。 */
+        if (f.layover) add("yellow", "驻外过夜（" + f.to + "），注意休息和外出纪律，不得违规外出", "", []);
       }
 
       /* 等级口径：红=违反限制；橙=需核对（有未满足但不严重）；黄=需关注（条件均满足，仅提示）。 */

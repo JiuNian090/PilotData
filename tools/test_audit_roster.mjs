@@ -59,9 +59,9 @@ sandbox.SZFocusData = {
 
 const D = { raw: {}, people: [] };
 
-function sheet(crewText, extra) {
+function sheet(crewText, extra, route) {
   const rows = [
-    ["飞行部\nA320\nB-1234", "CZ1234\n08:00-10:00\nSZX-PEK", crewText],
+    ["飞行部\nA320\nB-1234", "CZ1234\n08:00-10:00\n" + (route || "SZX-PEK-SZX"), crewText],
   ];
   return { list: [{ name: "飞行任务表", rows }] };
 }
@@ -290,6 +290,16 @@ ok(fourLow.level === "red" && fourLow.reasons.some((r) => /A2 类副驾驶/.test
 /* 3 人机组：第三位可以是低等级观察员，不按 B 类以上卡 */
 d = A.parseSheets(sheet("[30001] 甲机长(★55岁329:CAPD)\n[30002] 乙副驾(329:FOD)\n[30008] 辛副驾(329:FOA2)"), D4, "x.xlsx");
 ok(risksOf(d.flights[0], "A08")[0].level === "yellow", "3 人机组：一副 D 类满足，第三位 A2 观察员不被 A08 卡红");
+
+/* 11. 驻外过夜：航段最后落点不是 SZX → 需关注提示（不绑定条款号） */
+d = A.parseSheets(sheet("[40001] 甲机长(329:CAPD)\n[40002] 乙副驾(329:FOD)", 1, "SZX--SYX--SZX--HET"), D4, "x.xlsx");
+f10 = d.flights[0];
+ok(f10.layover === true && f10.to === "HET", "航段落点 HET（非本基地）→ 标记驻外过夜");
+const over = (f10.risks || []).filter((r) => /驻外过夜/.test(r.text));
+ok(over.length === 1 && over[0].level === "yellow" && over[0].rule === "" && over[0].clause === "", "驻外过夜按需关注提示，不绑定条款号");
+ok(f10.level === "yellow", "只有驻外过夜的航班落入「需关注」");
+d = A.parseSheets(sheet("[40001] 甲机长(329:CAPD)\n[40002] 乙副驾(329:FOD)", 1, "SZX--PEK--SZX"), D4, "x.xlsx");
+ok(d.flights[0].layover === false && !(d.flights[0].risks || []).some((r) => /驻外过夜/.test(r.text)), "当天返回 SZX → 不提示驻外过夜");
 
 console.log(fail ? "RESULT: FAIL " + fail + " 项" : "RESULT: PASS");
 process.exit(fail ? 1 : 0);

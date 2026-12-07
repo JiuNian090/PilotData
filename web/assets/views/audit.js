@@ -311,6 +311,7 @@
     if (f.intl) tags.push('<span class="au-tag intl">国际</span>');
     (f.special || []).forEach((s) => tags.push('<span class="au-tag sp">' + U.esc(s) + "</span>"));
     if ((f.segs || 1) >= 4) tags.push('<span class="au-tag hi">四段</span>');
+    if (f.layover) tags.push('<span class="au-tag over">驻外过夜</span>');
     if (scope === "unit") {
       const n = (f.crew || []).filter((c) => c.inLedger).length;
       tags.push('<span class="au-tag unit">本分部 ' + n + "</span>");
