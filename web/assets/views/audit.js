@@ -398,9 +398,11 @@
       const box = U.el("div", "au-blank");
       const waitText = "正在读取云端审班表";
       const emptyText = "本基地 320/330 飞行任务表尚未导入。任务表在「数据源」页的「审班数据源」导入（.xlsx）；文件仅在本机解析，可同步至云端，不影响人员台账、预警与晋升数据。";
+      const hasPeople = !!(root.DATA && root.DATA.people && root.DATA.people.length);
       box.innerHTML = '<h3>尚未导入审班任务表</h3>' +
         '<p>' + waitText + '</p>' +
-        '<div class="acts"><button class="btn primary" id="auGoData">导入审班数据</button><button class="btn" id="auGoHome">返回运行总览</button></div>';
+        '<div class="acts"><button class="btn primary" id="auGoData">导入审班数据</button>' +
+        (hasPeople ? '<button class="btn" id="auGoHome">返回运行总览</button>' : "") + '</div>';
       host.appendChild(box);
       const gd = box.querySelector("#auGoData"); if (gd) gd.onclick = () => { location.hash = "#/data"; };
       const gh = box.querySelector("#auGoHome"); if (gh) gh.onclick = () => { location.hash = "#/overview"; };
@@ -712,16 +714,20 @@
      不再把整段话一次性堆在抽屉里。 */
   const LV_TXT = { red: "红线", amber: "需核对", yellow: "提示", info: "已满足" };
   const GRP_TXT = { "组": "搭组限制", "班": "航班条件", "人": "人员类别", "数据": "名单数据", "流程": "流程要求", "流程参考": "流程要求" };
+  /* 关注人员的处置要求：三人制按本班实际人数区分“要求”与“已满足”，
+     避免机组已经是 3 人时还显示“名单要求三人制”，看起来像在重复提建议。 */
+  function needText(c, crewLen) {
+    if (!c.zk) return "排班表标注★，名单无记录，类别未识别";
+    if (S && S.zkExclusive && S.zkExclusive(c.zk)) return "作风类/技术类互斥，每班最多 1 人";
+    if (S && S.zkNeeds3 && S.zkNeeds3(c.zk)) return (crewLen || 0) >= 3 ? "名单要求三人制，本班已满足" : "名单要求三人制";
+    return "需核对搭组";
+  }
   function focusWhoHtml(f) {
     const crew = (f.crew || []).filter((c) => c.zk || c.star);
     if (!crew.length) return "";
+    const crewLen = (f.crew || []).length;
     return '<div class="sec">关注人员</div>' + crew.map(function (c) {
-      const excl = c.zk && S && S.zkExclusive ? S.zkExclusive(c.zk) : false;
-      const need3 = c.zk && S && S.zkNeeds3 ? S.zkNeeds3(c.zk) : false;
-      const kind = !c.zk ? "排班表标注★，名单无记录，类别未识别"
-        : excl ? "作风类/技术类互斥，每班最多 1 人"
-          : need3 ? "名单要求三人制"
-            : "需核对搭组";
+      const kind = needText(c, crewLen);
       return '<div class="prow"><b>' + U.esc(c.name) + "</b>" + catChip(c) +
         '<span class="lv">' + U.esc(c.zk ? "级别 " + (c.zk.level || "未定级") : "未识别") + "</span>" +
         '<span class="need">' + kind + "</span></div>";
@@ -730,6 +736,7 @@
   function riskCardsHtml(f) {
     const rs = uniqRisks(f);
     if (!rs.length) return "";
+    const crewLen = (f.crew || []).length;
     const order = [], groups = {};
     rs.forEach(function (r) {
       const info = S && S.ruleInfo ? S.ruleInfo(r.rule) : null;
@@ -741,18 +748,26 @@
       return '<div class="sec">' + g + "</div>" + groups[g].map(function (x) {
         const r = x.r, info = x.info;
         const head = (r.rule ? "规则 " + r.rule : "提示") + (r.clause ? " · 条款 " + r.clause : "") + (info && info.title ? " · " + info.title : "");
+        /* 机组已满 3 人时，不再给“增派第三名”这类与现状矛盾的处置；此时也不展示
+           该规则里“安排三人制”的原文，避免和已满足的现状打架。 */
+        let act = info ? info.action : "";
+        let actReplaced = false;
+        if (act && !r.satisfied && crewLen >= 3 && /三人制|第三名/.test(act) && !/非 B 类|不满足/.test(r.text)) {
+          act = "本班机组已 3 人，三人制要求已满足；核对该人员的搭组条件即可。";
+          actReplaced = true;
+        }
         return '<div class="hitcard ' + r.level + '">' +
           '<div class="hh"><em>' + (LV_TXT[r.level] || "提示") + "</em><b>" + U.esc(head) + "</b></div>" +
           '<div class="hl"><i>问题</i><span>' + U.esc(r.text) + "</span></div>" +
-          (info && info.quote ? '<div class="hl"><i>依据</i><span>' + U.esc(info.quote) + "</span></div>" : "") +
-          (info && info.action && !r.satisfied ? '<div class="hl"><i>处理</i><span>' + U.esc(info.action) + "</span></div>" : "") +
+          (info && info.quote && !actReplaced ? '<div class="hl"><i>依据</i><span>' + U.esc(info.quote) + "</span></div>" : "") +
+          (act && !r.satisfied ? '<div class="hl"><i>处理</i><span>' + U.esc(act) + "</span></div>" : "") +
           "</div>";
       }).join("");
     }).join("");
   }
   function verdictOf(f) {
     if (f.level === "red") return ["red", "红线：不得按当前机组搭配执行，须调整机组后重新审班。"];
-    if (f.level === "amber") return ["amber", "橙线：核对后执行，人数不足的先补足。"];
+    if (f.level === "amber") return ["amber", (f.crew || []).length >= 3 ? "橙线：核对下列搭组条件后执行。" : "橙线：核对后执行，人数不足的先补足。"];
     if (f.level === "yellow") return ["yellow", "黄线：提示项，纳入班前风险提示。"];
     return ["ok", "未触发红线、橙线。"];
   }
@@ -1121,6 +1136,7 @@
     topbar: topbar,
     dataSourceCard: dataSourceCard,
     scope: scopeNow,
-    catOf: catOf /* 纯函数，供回归测试校验类别识别；视图内部仍只用 catChip。 */
+    catOf: catOf /* 纯函数，供回归测试校验类别识别；视图内部仍只用 catChip。 */,
+    needText: needText /* 纯函数，供回归测试校验“三人制要求/已满足”措辞 */
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -101,6 +101,8 @@ d = A.parseSheets(sheet("[10004] 赵六(329:CAPT)\n[10002] 李四(329:FO)\n[1000
 const all6 = d.flights[0].risks;
 const amberReq = all6.filter((r) => r.rule === "A02" && r.level !== "info" && /需三人制/.test(r.text));
 ok(amberReq.length === 0 && all6.some((r) => r.level === "info" && /已满足/.test(r.text)), "机组 3 人时「需三人制」降为 info");
+const satA2 = all6.find((r) => r.level === "info" && r.rule === "A02");
+ok(!!satA2 && !/需三人制|需核对/.test(satA2.text), "已满足的 A02 不再带「需三人制/需核对」字样");
 ok(d.stats.crew === 3, "stats 统计到 3 名机组");
 
 /* 7. 台账不参与审班：台账有、名单没有的人不再提示 */
@@ -136,6 +138,15 @@ ok(catOf("综治类").key === "other" && catOf("安全类").key === "other",
 ok(!themeCss.includes(".c-zongzhi") && !themeCss.includes(".c-anquan") &&
   !auditCss.includes(".c-zongzhi") && !auditCss.includes(".c-anquan"),
   "两套审班样式表已删除综治/安全配色");
+
+/* 9. 关注人员处置要求：3 人机组不再显示“名单要求三人制”这种像建议的措辞 */
+ok(typeof V.needText === "function", "审班视图导出 needText（供三人制措辞回归）");
+const need3zk = { zk: { cat: "健康类", level: "高度关注" } };
+ok(V.needText(need3zk, 3) === "名单要求三人制，本班已满足", "机组 3 人时显示「本班已满足」而不是继续提三人制");
+ok(V.needText(need3zk, 2) === "名单要求三人制", "机组 2 人时仍提示「名单要求三人制」");
+ok(V.needText({ zk: { cat: "健康类", level: "4A" } }, 2) === "需核对搭组", "非三人制类别仍显示「需核对搭组」");
+ok(/互斥/.test(V.needText({ zk: { cat: "作风类", level: "高度关注类" } }, 3)), "作风类走「互斥」口径，不混入三人制措辞");
+ok(/类别未识别/.test(V.needText({ star: true }, 2)), "排班表标★但名单无记录时提示类别未识别");
 
 console.log(fail ? "RESULT: FAIL " + fail + " 项" : "RESULT: PASS");
 process.exit(fail ? 1 : 0);

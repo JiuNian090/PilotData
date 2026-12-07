@@ -424,15 +424,16 @@
       // 3 人制已满足：把“尽量三人制”类降为 info，不制造假红线
       const out = risks.map((r) => {
         if (crew.length >= 3 && REQ3.test(r.text) && !/非 B 类|不满足|需调整|超过/.test(r.text)) {
-          return { level: "info", text: "已满足 · " + r.text.replace(/，?需三人制.*$/, "").replace(/，尽量三人制.*$/, ""), rule: r.rule, clause: r.clause, who: r.who || [], satisfied: true };
+          return { level: "info", text: "已满足 · " + r.text.replace(/，?需三人制.*$/, "").replace(/，尽量三人制.*$/, "").replace(/，需核对$/, ""), rule: r.rule, clause: r.clause, who: r.who || [], satisfied: true };
         }
         return r;
       });
       const order = { red: 0, amber: 1, yellow: 2, info: 3 };
       out.sort((a, b) => order[a.level] - order[b.level]);
       f.risks = out;
-      f.level = out.some((r) => r.level === "red") ? "red" : out.some((r) => r.level === "amber") ? "amber"
-        : out.length ? "yellow" : "ok";
+      /* 只有「已满足」条目的航班不算提示航班，避免机组已达标仍落进「提示」组。 */
+      const first = out.find((r) => r.level !== "info");
+      f.level = first ? first.level : "ok";
     });
   }
 
