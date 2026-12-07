@@ -1508,7 +1508,8 @@ html{ scroll-padding-top:calc(var(--top-h, 64px) + 12px); }
   width:100%;
   min-height:30px;
   margin:0;
-  padding:6px 8px;
+  /* 二级菜单相对组标题缩进 12px：8px 右内边距 + 12px 缩进 */
+  padding:6px 8px 6px 20px;
   gap:8px;
   border-radius:6px;
   background:transparent;
