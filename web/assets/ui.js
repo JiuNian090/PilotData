@@ -295,6 +295,14 @@
   const MQ_NARROW = root.matchMedia ? root.matchMedia("(max-width: 900px), (orientation: portrait)") : null;
   function isNarrow() { return MQ_NARROW ? MQ_NARROW.matches : (root.innerWidth <= 900 || root.innerHeight >= root.innerWidth); }
 
+  /* 竖屏卡片的一行放两格。值太长或本身是进度条/多人链接时占满整行，
+     否则两列并排；值不截断，靠换行把内容排完。 */
+  function mcrWide(label, td, txt) {
+    if (td.querySelector(".ppl,.bar,.tprog,.readyp,.ftime,.fp,.fcat,.fclamp")) return true;
+    const units = function (s) { return String(s || "").replace(/[^\x00-\xff]/g, "xx").length; };
+    return units(label) > 11 || units(txt) > 14;
+  }
+
   function adaptTables(scope) {
     const host = scope || document;
     const narrow = isNarrow();
@@ -344,7 +352,8 @@
           if (i === titleIdx) return;
           const txt = (td.textContent || "").trim();
           if (!txt || txt === "—") return;
-          bits.push('<div class="mcr"><span class="mcl">' + esc(heads[i] || "") +
+          const wide = mcrWide(heads[i] || "", td, txt);
+          bits.push('<div class="mcr' + (wide ? " mcr-wide" : "") + '"><span class="mcl">' + esc(heads[i] || "") +
             '</span><span class="mcv">' + td.innerHTML + "</span></div>");
         });
         if (bits.length) html += '<div class="mcb">' + bits.join("") + "</div>";

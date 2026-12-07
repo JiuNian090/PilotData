@@ -1179,34 +1179,82 @@ html{ scroll-padding-top:calc(var(--top-h, 64px) + 12px); }
 
 
 /* ========== 竖屏卡片（≤900px 表格转卡片）========== */
-.mcards{ display:flex; flex-direction:column; gap:10px; padding:0; }
-.mcard{ background:#fff; border:1px solid var(--line); border-radius:10px; padding:13px 14px; }
+.mcards{ display:flex; flex-direction:column; gap:8px; padding:0; }
+.mcard{ background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px; }
 .mcard.clickable:hover{ border-color:var(--line-strong); box-shadow:none; }
 .mcard .mct{
-  display:flex; flex-wrap:wrap; align-items:baseline; gap:6px;
-  font-size:14px; font-weight:650; line-height:1.45; color:var(--ink);
-  margin:0 0 11px; padding:0 0 10px; border-bottom:1px solid #F0F2F7;
+  display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 8px;
+  font-size:14px; font-weight:650; line-height:1.4; color:var(--ink);
+  margin:0 0 8px; padding:0 0 7px; border-bottom:1px solid #F0F2F7;
 }
 .mcard .mct br{ display:none; }
-.mcard .mct i{ display:inline; font-style:normal; font-size:11px; font-weight:400; color:var(--ink-3); margin:0; }
+.mcard .mct i{ display:inline; font-style:normal; font-size:11px; font-weight:400; color:var(--ink-3); margin:0 0 0 auto; }
+.mcard .mct > .mini{ margin-left:auto; }
 .mcard .mct .tag,.mcard .mct .b{ margin-left:auto; }
-.mcard .mcb{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px 14px; }
-.mcard .mcr{ display:flex; flex-direction:column; align-items:flex-start; gap:2px; padding:0; border-top:0; min-width:0; }
-.mcard .mcr:has(.bar){ grid-column:1 / -1; }
-.mcard .mcl{ flex:none; font-size:10.5px; line-height:1.4; color:var(--ink-3); letter-spacing:.02em; }
-.mcard .mcv{ flex:none; font-size:12.5px; line-height:1.5; color:var(--ink); overflow-wrap:anywhere; }
-.mcard .mcv .tag{ font-size:11px; }
-.mcard .mcv .tprog{ width:100%; }
-.mcard .mct .sub{
-  flex:0 0 100%; margin-top:4px; font-size:11.5px; font-weight:400; color:var(--ink-3); line-height:1.5;
+.mcard .mct .ppl{ flex:1 0 100%; }
+.mcards .mcard .mcb{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 12px; align-items:start; }
+.mcards .mcard .mcr{
+  display:flex; flex-direction:row; align-items:baseline; gap:6px;
+  padding:0; border-top:0; min-width:0;
 }
-.mcard .mcr:has(.ppl){ grid-column:1 / -1; }
+.mcards .mcard .mcr-wide{ grid-column:1 / -1; }
+.mcards .mcard .mcl{
+  flex:0 0 52px; min-width:0; font-size:10.5px; line-height:1.35;
+  color:var(--ink-3); white-space:nowrap;
+}
+.mcards .mcard .mcr-wide .mcl{ flex:0 0 auto; }
+.mcards .mcard .mcv{
+  flex:1 1 auto; min-width:0; font-size:12.5px; line-height:1.45;
+  color:var(--ink); overflow-wrap:anywhere;
+}
+.mcard .mcv .tag{ font-size:10.5px; padding:0 5px; }
+.mcard .mcv .tprog{ width:100%; }
+.mcards .mcard .mcv .tprog span{ width:auto; min-width:56px; white-space:nowrap; text-align:right; }
+.mcards .mcard .mcv b + .mini{ display:block; margin-left:0; }
+.mcard .mct .sub{
+  flex:0 0 100%; margin-top:2px; font-size:11.5px; font-weight:400; color:var(--ink-3); line-height:1.45;
+}
 .mcard .mcv .tag{ margin:1px 4px 1px 0; }
 .mcard .mcv b + .tag, .mcard .mcv .tag + .tag, .mcard .mcv b + .mini{ margin-left:5px; }
-@media (max-width:900px){
-  .kpis > .kpi:last-child:nth-child(odd){ grid-column:1 / -1; }
-}
 
+/* 多个小标签：整块换行成矩阵，不把单个标签拆断 */
+.mcard .mcv .tag, .mcard .mcv .chip{ white-space:nowrap; }
+.mcard .mcv:has(> .tag + .tag),
+.mcard .mcv:has(> .chip + .chip),
+.mcard .mcv:has(> .tag + .chip),
+.mcard .mcv:has(> .chip + .tag){
+  display:flex; flex-wrap:wrap; align-items:center; gap:3px 6px;
+}
+.mcard .mcv:has(> .tag + .tag) > *,
+.mcard .mcv:has(> .chip + .chip) > *{ margin:0; }
+
+/* 卡片里不截断：把桌面表格的两三行省略改成完整换行 */
+.mcards .mcard .mcv .fclamp,
+.mcards .mcard .mcv .fp span{
+  display:block; -webkit-line-clamp:unset; overflow:visible;
+  white-space:normal; text-overflow:clip;
+}
+.mcards .mcard .mcv .ftime{ white-space:normal; }
+
+@media (max-width:359px){
+  .mcards .mcard{ padding:9px; }
+  .mcards .mcard .mcb{ grid-template-columns:minmax(0,1fr); }
+  .mcards .mcard .mcr-wide{ grid-column:auto; }
+  .mcards .mcard .mcv{ font-size:12px; }
+  .mcards .mcard .mcv .tag{ max-width:100%; height:auto; white-space:normal; line-height:1.35; padding:2px 5px; }
+}
+/* 阶段看板卡头：标题与「全部阶段」左右同一行，提示单独一行 */
+@media (max-width:900px){
+  .card > header:has(+ .axisframe){
+    display:grid; grid-template-columns:minmax(0,1fr) auto;
+    gap:2px 10px; align-items:center; padding:10px 12px;
+  }
+  .card > header:has(+ .axisframe) > h3{ grid-area:1 / 1; }
+  .card > header:has(+ .axisframe) > .hint{ grid-area:2 / 1 / 3 / 3; font-size:11px; line-height:1.4; }
+  .card > header:has(+ .axisframe) > .sp{ display:none; }
+  .card > header:has(+ .axisframe) > .axisnav{ display:none; }
+  .card > header:has(+ .axisframe) > .btn{ grid-area:1 / 2; }
+}
 
 
 /* ---------- 其它常见块 ---------- */
@@ -1295,7 +1343,7 @@ html{ scroll-padding-top:calc(var(--top-h, 64px) + 12px); }
   .tblwrap{ max-height:none; }
   .axis{ padding-top:0; min-width:0; flex-direction:column; }
   .axisrail{ display:none; }
-  .stg{ width:100%; flex:1 0 auto; }
+  .stg{ width:100%; flex:1 0 auto; padding-top:0; }
   .cap{ position:static; margin:0 0 8px; }
   .scard{ box-shadow:none; }
 }
@@ -1322,8 +1370,11 @@ html{ scroll-padding-top:calc(var(--top-h, 64px) + 12px); }
 @media (max-width:640px){
   .kpis, .kpis.five{ grid-template-columns:repeat(2, minmax(0,1fr)) !important; }
 }
-@media (max-width:360px){
+@media (max-width:320px){
   .kpis, .kpis.five{ grid-template-columns:1fr !important; }
+}
+@media (max-width:640px){
+  .kpis > .kpi:last-child:nth-child(odd){ grid-column:1 / -1; }
 }
 
 /* 高级筛选默认收起，主行只留级别与检索 */
