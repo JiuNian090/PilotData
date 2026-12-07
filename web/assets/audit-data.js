@@ -27,9 +27,9 @@
     FOD: "D类副驾", FOE: "E类副驾", FOS: "S类副驾",
     CAPT: "机长（未标类）", CAP: "机长（未标类）", FOX: "副驾（未标类）"
   };
-  /* 台账「晋升」阶段（engine.js 计算并写入 DATA.people.stage）：
-     副驾驶 A1→A2→B→C→D→E，机长 A→C→D→E→F，教员单独一级。
-     等级数字越大越资深，「B 类以上副驾」= 数字 ≥ 3（D、E 类也满足）。 */
+  /* 台账「晋升」阶段：副驾驶 A1→A2→B→C→D→E，机长 A→C→D→E→F，教员单独一级。
+     等级数字越大越资深，「B 类以上副驾」= 数字 ≥ 3（D、E 类也满足）。
+     顺序来自台账的晋升路径规则（web/assets/lifecycle.js 的 STAGES 表），这里只做刻度。 */
   const FO_STAGE = { CP_A1: 1, CP_A2: 2, CP_B: 3, CP_C: 4, CP_D: 5, CP_E: 6 };
   const CAP_STAGE = { CAP_Z: 2, CAP_A: 2, CAP_C: 3, CAP_D: 4, CAP_E: 5, CAP_F: 6, INS: 7 };
   const STAGE_NAME = {
@@ -38,6 +38,25 @@
     CAP_Z: "Z 类机长", CAP_A: "A 类机长", CAP_C: "C 类机长",
     CAP_D: "D 类机长", CAP_E: "E 类机长", CAP_F: "F 类机长", INS: "教员"
   };
+  /* 排班表括号里直接写着阶段（329:CAPD / 329:FOD / 329:FOA2 …），
+     优先用这一份；表里没写阶段时，才退回台账人员的晋升阶段。 */
+  function rankStage(rank) {
+    const r = String(rank || "");
+    if (!r) return "";
+    if (/^(CAPTB|CATE|CAPTC|CAPTA)$/.test(r)) return "INS";
+    let m = /^CAP([A-Z])\d?$/.exec(r);
+    if (m) {
+      const c = m[1];
+      if (c === "Z") return "CAP_Z";
+      if (c === "A" || c === "B") return "CAP_A";
+      if ("CDEF".indexOf(c) >= 0) return "CAP_" + c;
+      return "";
+    }
+    m = /^FO([A-E])(\d?)$/.exec(r);
+    if (m) return "CP_" + m[1] + (m[2] || "");
+    if (/^FOS/.test(r)) return "CP_E";
+    return "";
+  }
   const ROLE_CN = { capt: "机长", fo: "一副", so: "二副/观察员" };
   const CREW_RE = /\[(\d{5,7})\]\s*([^\(\s]+)\s*\(([^\)]*)\)/g;
   const REQ3 = /三人制|55\s*岁|C 类机长|4 段|国际|19:00/;
@@ -85,7 +104,7 @@
     if (!c) return "";
     return c.roleCn || (c.role === "capt" ? "机长" : c.role === "fo" ? "一副" : c.role === "so" ? "二副/观察员" : "");
   }
-  /* 晋升等级优先取台账（DATA.people.stage），没有台账时退回排班表标签里的 CAPx/FOx。 */
+  /* 晋升等级优先取排班表括号里的阶段（CAPx/FOx），表里没写时才退回台账人员的晋升阶段。 */
   function gradeName(c) {
     if (!c) return "等级未知";
     return c.stageLabel || STAGE_NAME[c.stage] || rankName(c.rank);
@@ -285,9 +304,11 @@
       const id = m[1], name = m[2], tag = m[3];
       const t = parseTags(tag);
       const { p, z } = matchPerson(id, name, ctx);
+      const stKey = rankStage(t.rank) || (p && p.stage) || "";
+      const stLabel = STAGE_NAME[stKey] || (p && p.stageLabel) || "";
       crew.push({
         id: id, name: name, rank: t.rank, rankCn: rankName(t.rank),
-        stage: (p && p.stage) || "", stageLabel: (p && p.stageLabel) || "",
+        stage: stKey, stageLabel: stLabel,
         is3: t.is3,
         /* 台账年龄 ≥55 也算“55 岁以上机长”，排班表未标 55岁 时不会漏判。 */
         is55: t.is55 || !!(p && typeof p.age === "number" && p.age >= 55),
@@ -738,7 +759,8 @@
           c.roleCn = ROLE_CN[c.role];
           const p = (c.id && ctx.peopleById.get(String(c.id))) || (c.name && ctx.byName.get(c.name)) || null;
           if (p) {
-            c.stage = p.stage || ""; c.stageLabel = p.stageLabel || "";
+            /* 阶段以排班表标签为准；表里没写才用台账补，避免台账阶段覆盖当天的实际写法。 */
+            if (!c.stage) { c.stage = p.stage || ""; c.stageLabel = p.stageLabel || ""; }
             if (typeof p.age === "number" && p.age >= 55) c.is55 = true;
           }
         });

@@ -252,5 +252,22 @@ ok(pairD.level === "amber" && pairD.reasons.some((r) => /B 类以上已满足/.t
 const pairA2 = A.evaluatePair(f10.crew[0], f10.crew[1]);
 ok(pairA2.level === "red" && pairA2.reasons.some((r) => /A2 类副驾驶/.test(r.text)), "搭组核查：55 岁机长 + A2 类副驾 → 红线并点明等级");
 
+/* 10c. 阶段直接用排班表括号里的写法（329:CAPD / FOD / FOA2），不依赖台账匹配 */
+const D4 = { raw: {}, people: [] };
+d = A.parseSheets(sheet("[30001] 甲机长(★55岁329:CAPD)\n[30002] 乙副驾(329:FOD)\n[30003] 丙副驾(329:FOA2)"), D4, "x.xlsx");
+f10 = d.flights[0];
+ok(f10.crew[0].stage === "CAP_D" && A.gradeName(f10.crew[0]) === "D 类机长", "排班表 329:CAPD → D 类机长（不查台账）");
+ok(f10.crew[1].stage === "CP_D" && A.gradeName(f10.crew[1]) === "D 类副驾驶", "排班表 329:FOD → D 类副驾驶");
+ok(f10.crew[2].stage === "CP_A2" && A.gradeName(f10.crew[2]) === "A2 类副驾驶", "排班表 329:FOA2 → A2 类副驾驶");
+ok(A.foLevelOf(f10.crew[1]) === 5 && A.foLevelOf(f10.crew[2]) === 2, "阶段高低按晋升路径顺序：D 类(5) 高于 A2 类(2)");
+ok(risksOf(f10, "A08").length === 1 && risksOf(f10, "A08")[0].level === "yellow" && /D 类副驾驶/.test(risksOf(f10, "A08")[0].text),
+  "一副 FOD → 满足 B 类以上（需关注），只看排班表即可");
+d = A.parseSheets(sheet("[30001] 甲机长(★55岁329:CAPD)\n[30002] 乙副驾(329:FOA2)"), D4, "x.xlsx");
+ok(risksOf(d.flights[0], "A08")[0].level === "red", "一副 FOA2 → 低于 B 类，红线");
+d = A.parseSheets(sheet("[30004] 丁教员(329:CAPTB)"), D4, "x.xlsx");
+ok(d.flights[0].crew[0].stage === "INS" && /教员/.test(A.gradeName(d.flights[0].crew[0])), "329:CAPTB → 教员（晋升路径末级）");
+d = A.parseSheets(sheet("[30005] 戊机长(329:CAPT)"), D4, "x.xlsx");
+ok(!d.flights[0].crew[0].stage && /未标类/.test(A.gradeName(d.flights[0].crew[0])), "只有 CAPT 没写阶段时标「未标类」，不瞎猜等级");
+
 console.log(fail ? "RESULT: FAIL " + fail + " 项" : "RESULT: PASS");
 process.exit(fail ? 1 : 0);
