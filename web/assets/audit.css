@@ -290,6 +290,22 @@
 .au-drawer .hit b{color:#344054;font-weight:650}
 .au-drawer .hit .cl{display:block;font-size:10px;color:#98A2B3;margin-top:3px}
 .au-drawer .quote{background:#F8FAFC;border-left:3px solid #D0D5DD;padding:8px 10px;font-size:11px;line-height:1.7;color:#475467}
+/* 详情抽屉的结构化提示卡：谁/问题/要求/怎么做 分行显示，依据随卡片带出 */
+.au-drawer .hitcard{border:1px solid #EAECF0;border-radius:8px;padding:9px 10px;background:#fff}
+.au-drawer .hitcard.info{background:#F8FAFC}
+.au-drawer .hitcard .hh{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:10.5px;color:#667085;margin:0 0 5px}
+.au-drawer .hitcard .hh em{font-style:normal;font-weight:700;font-size:10px;line-height:16px;padding:0 6px;border-radius:999px;border:1px solid #EAECF0;background:#F2F4F7;color:#475467}
+.au-drawer .hitcard.red .hh em{border-color:#FECDCA;background:#FEF3F2;color:#B42318}
+.au-drawer .hitcard.amber .hh em{border-color:#FEDF89;background:#FFFAEB;color:#B54708}
+.au-drawer .hitcard.yellow .hh em{border-color:#FDE272;background:#FEFBE8;color:#A15C07}
+.au-drawer .hitcard .hh b{font-weight:700;color:#344054}
+.au-drawer .hitcard .hl{display:flex;gap:6px;font-size:11.5px;line-height:1.65;color:#475467;margin-top:4px}
+.au-drawer .hitcard .hl i{flex:0 0 auto;font-style:normal;font-weight:700;font-size:10px;color:#667085;background:#F2F4F7;border-radius:4px;padding:0 5px;height:18px;line-height:18px}
+.au-drawer .hitcard .hl span{flex:1;min-width:0}
+.au-drawer .prow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;border:1px solid #EAECF0;border-radius:7px;padding:6px 9px;font-size:11.5px;color:#475467}
+.au-drawer .prow b{color:#1D2939}
+.au-drawer .prow .lv{font-size:10px;color:#B54708}
+.au-drawer .prow .need{font-size:10.5px;color:#667085;margin-left:auto}
 .au-drawer .df{padding:10px 16px;border-top:1px solid #EEF2F6;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .au-drawer .df .note{font-size:10px;color:#98A2B3;margin-right:auto}
 

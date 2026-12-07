@@ -207,7 +207,8 @@
   function uniqRisks(f) {
     const seen = {}, out = [];
     (f.risks || []).forEach((r) => {
-      const k = r.rule || r.text;
+      /* 规则相同但涉及人员不同的提示要分开保留（例如同班两名作风类各有一条 A02）。 */
+      const k = (r.rule || "") + "|" + (r.text || "");
       if (seen[k]) return;
       seen[k] = 1; out.push(r);
     });
@@ -424,99 +425,11 @@
       const gd = box.querySelector("#auGoData"); if (gd) gd.onclick = () => { location.hash = "#/data"; };
       const gh = box.querySelector("#auGoHome"); if (gh) gh.onclick = () => { location.hash = "#/overview"; };
       if (S && S.pullCloud) S.pullCloud().then(function (d) {
-        if (d) { render(host); return; }
+        if (d) { renderTab(host); return; }
         const p = box.querySelector("p"); if (p) p.textContent = emptyText;
       });
       return;
     }
-    const scope = scopeNow();
-    const page = U.el("div", "audit-page");
-    page.innerHTML = todayHtml(A, scope);
-    host.appendChild(page);
-    bind(A, scope, page);
-
-    // 抽屉容器
-    const mask = U.el("div", "au-mask");
-    const drawer = U.el("aside", "au-drawer");
-    drawer.innerHTML = '<div class="dh"><div><h3 id="auDwT">—</h3><div class="meta" id="auDwM"></div></div><button class="x" id="auDwX" aria-label="关闭">×</button></div>' +
-      '<div class="db" id="auDwB"></div><div class="df"><button class="btn" id="auDwAck" style="display:none">标记已阅</button><button class="btn ghost" id="auDwPair">核对本班搭组</button><button class="btn" id="auDwCopy">复制提示</button><button class="btn primary" id="auDwClose">关闭</button></div>';
-    document.body.appendChild(mask);
-    document.body.appendChild(drawer);
-    function closeDw() { mask.classList.remove("on"); drawer.classList.remove("on"); }
-    mask.onclick = closeDw;
-    drawer.querySelector("#auDwX").onclick = closeDw;
-    drawer.querySelector("#auDwClose").onclick = closeDw;
-    document.addEventListener("keydown", function escDw(e) { if (e.key === "Escape") closeDw(); });
-
-    let cur = null;
-    function refresh() {
-      const rv = page.querySelector('[data-kpi="red"] .vv'); if (rv) rv.textContent = effCount(A, scope, "red");
-      const av = page.querySelector('[data-kpi="amber"] .vv'); if (av) av.textContent = effCount(A, scope, "amber");
-      const asb = page.querySelector('[data-kpi="amber"] .sb');
-      if (asb) asb.textContent = gapCount(A, scope) + " 班当前仅 2 人" + (ackCount(A, scope) ? " · 已阅 " + ackCount(A, scope) + " 班" : "");
-      const bn = page.querySelector("#auBanner"); if (bn) bn.innerHTML = banner(A, scope);
-      const pairs = {
-        focus: effCount(A, scope, "red") + effCount(A, scope, "amber"),
-        all: viewFlights(A, scope).length,
-        red: effCount(A, scope, "red"),
-        star: stars(A, scope).length,
-        ack: ackCount(A, scope)
-      };
-      Object.keys(pairs).forEach(function (k) {
-        const b = page.querySelector('[data-f="' + k + '"] b'); if (b) b.textContent = pairs[k];
-      });
-      paintList(A, scope, page);
-    }
-    function toggleAck(f, on) {
-      toggleAckCloud(A, f, on, refresh);
-      if (cur && cur.row === f.row) closeDw();
-    }
-    function openRow(row) {
-      const f = (A.flights || []).find((x) => x.row === row);
-      if (!f) return;
-      cur = f;
-      const v = f.level === "red" ? ["red", "✕ 存在搭组风险", (uniqRisks(f)[0] || {}).text || "触发红线规则，建议调整机组或增派人员。"]
-        : f.level === "amber" ? ["amber", "△ 需人工核对", (uniqRisks(f)[0] || {}).text || "触发橙线规则，建议补足人数或增派人员后复核。"]
-          : f.level === "yellow" ? ["yellow", "○ 未触发限制，附提示", (uniqRisks(f)[0] || {}).text || "有提示项，建议在班前提示中注明。"]
-            : ["ok", "✓ 未触发提示", "未触发红线/橙线规则，仍需按当天气象与运行要求复核。"];
-      drawer.querySelector("#auDwT").textContent = f.fno || "备份组";
-      drawer.querySelector("#auDwM").textContent = (f.route || "") + " · " + (f.dep || "") + "–" + (f.arr || "") + " · " + (f.fleet || "") + "/" + (f.tail || "") + " · " + f.crew.length + " 人";
-      drawer.querySelector("#auDwB").innerHTML =
-        '<div class="verdict ' + v[0] + '"><b>' + v[1] + "</b><span>" + U.esc(v[2]) + "</span></div>" +
-        '<div class="sec">机组 · ' + f.crew.length + " 人</div>" +
-        f.crew.map((c) => '<div class="pc"><div class="av">' + U.esc(c.name.slice(-2)) + '</div><div class="who"><b>' + U.esc(c.name) + '</b><span class="r">' + U.esc(rankName(c)) + "</span>" +
-          '<div class="tg">' + (c.is55 ? "<i>55岁</i>" : "") + (c.is3 ? "<i>③ C类三人制</i>" : "") + ((c.zk || c.star) ? catChip(c) : "") +
-          (c.cat3 ? "<i>Ⅲ类</i>" : "") + (c.zk ? "<i>" + U.esc(c.zk.level || "未定级") + "</i>" : (c.inLedger ? "<i>已建档</i>" : "<i>未建档</i>")) + "</div></div></div>").join("") +
-        (uniqRisks(f).length ? '<div class="sec">提示依据</div>' + uniqRisks(f).map((r) => '<div class="hit"><b>' + U.esc(r.text) + "</b>" +
-          (r.rule ? '<span class="cl">规则 ' + U.esc(r.rule) + (r.clause ? " · 条款 " + U.esc(r.clause) : "") + "</span>" : "") + "</div>").join("") : "") +
-        '<div class="sec">条款原文</div><div class="quote">' + U.esc(clauseFor(f)) + "</div>";
-      drawer.classList.add("on"); mask.classList.add("on");
-      const ackBtn = drawer.querySelector("#auDwAck");
-      if (ackBtn) {
-        const acked = isAck(A, f);
-        ackBtn.style.display = f.level === "amber" ? "" : "none";
-        ackBtn.textContent = acked ? "撤销已阅" : "标记已阅";
-        ackBtn.onclick = function () { toggleAck(f, !acked); };
-      }
-      drawer.querySelector("#auDwPair").onclick = function () { closeDw(); goPair(f); };
-      drawer.querySelector("#auDwCopy").onclick = function () { copyFlight(f); };
-    }
-    page.addEventListener("click", function (e) {
-      const ak = e.target.closest("[data-ack]");
-      if (ak) {
-        e.preventDefault(); e.stopPropagation();
-        const f = (A.flights || []).find((x) => x.row === +ak.getAttribute("data-ack"));
-        if (f) toggleAck(f, !isAck(A, f));
-        return;
-      }
-      const st = e.target.closest("[data-row]"); if (st) { openRow(+st.getAttribute("data-row")); return; }
-      const pr = e.target.closest("[data-prow]"); if (pr) { openRow(+pr.getAttribute("data-prow")); return; }
-      const kp = e.target.closest("[data-kpi]"); if (kp) { setFilter(page, kp.getAttribute("data-kpi")); return; }
-      const gs = e.target.closest("[data-goto-scope]"); if (gs) { setScope(gs.getAttribute("data-goto-scope")); return; }
-      const tb = e.target.closest("[data-tab]"); if (tb) { goTab(tb.getAttribute("data-tab")); return; }
-      const x = e.target.closest(".au-banner .x"); if (x) { const b = x.closest(".au-banner"); if (b) b.remove(); }
-    });
-    bindList(A, scope, page);
   }
 
   function bind(A, scope, page) {
@@ -842,6 +755,55 @@
   }
   function go(h) { location.hash = h; }
 
+  /* 详情抽屉：把每一条提示拆成「谁 · 问题 · 要求 · 怎么做」，依据直接取知识库字段，
+     不再把整段话一次性堆在抽屉里。 */
+  const LV_TXT = { red: "红线", amber: "需核对", yellow: "提示", info: "已满足" };
+  const GRP_TXT = { "组": "搭组问题", "班": "航班条件", "人": "人员提示", "数据": "名单数据", "流程": "流程参考", "流程参考": "流程参考" };
+  function focusWhoHtml(f) {
+    const crew = (f.crew || []).filter((c) => c.zk || c.star);
+    if (!crew.length) return "";
+    return '<div class="sec">关注人员 · 谁有什么情况</div>' + crew.map(function (c) {
+      const excl = c.zk && S && S.zkExclusive ? S.zkExclusive(c.zk) : false;
+      const need3 = c.zk && S && S.zkNeeds3 ? S.zkNeeds3(c.zk) : false;
+      const kind = !c.zk ? "排班表标★，上传名单里没有，类别未识别"
+        : excl ? "作风类/技术类互斥：每班最多 1 名"
+          : need3 ? "按名单要求需三人制"
+            : "搭组需核对";
+      return '<div class="prow"><b>' + U.esc(c.name) + "</b>" + catChip(c) +
+        '<span class="lv">' + U.esc(c.zk ? (c.zk.level || "未定级") : "未识别") + "</span>" +
+        '<span class="need">' + kind + "</span></div>";
+    }).join("");
+  }
+  function riskCardsHtml(f) {
+    const rs = uniqRisks(f);
+    if (!rs.length) return "";
+    const order = [], groups = {};
+    rs.forEach(function (r) {
+      const info = S && S.ruleInfo ? S.ruleInfo(r.rule) : null;
+      const g = (info && GRP_TXT[info.category]) || "其它提示";
+      if (!groups[g]) { groups[g] = []; order.push(g); }
+      groups[g].push({ r: r, info: info });
+    });
+    return order.map(function (g) {
+      return '<div class="sec">' + g + "</div>" + groups[g].map(function (x) {
+        const r = x.r, info = x.info;
+        const head = (r.rule ? "规则 " + r.rule : "提示") + (r.clause ? " · 条款 " + r.clause : "") + (info && info.title ? " · " + info.title : "");
+        return '<div class="hitcard ' + r.level + '">' +
+          '<div class="hh"><em>' + (LV_TXT[r.level] || "提示") + "</em><b>" + U.esc(head) + "</b></div>" +
+          '<div class="hl"><i>问题</i><span>' + U.esc(r.text) + "</span></div>" +
+          (info && info.quote ? '<div class="hl"><i>要求</i><span>' + U.esc(info.quote) + "</span></div>" : "") +
+          (info && info.action && !r.satisfied ? '<div class="hl"><i>怎么做</i><span>' + U.esc(info.action) + "</span></div>" : "") +
+          "</div>";
+      }).join("");
+    }).join("");
+  }
+  function verdictOf(f) {
+    if (f.level === "red") return ["red", "✕ 不能按当前搭配执行", "先调整机组（换人、拆分或增派），调整后重新审班。"];
+    if (f.level === "amber") return ["amber", "△ 核对后再执行", "按下面各条逐项核对；需要补足人数的先补足，确认后再执行。"];
+    if (f.level === "yellow") return ["yellow", "○ 未触发限制", "按提示写进班前风险提示即可。"];
+    return ["ok", "✓ 未触发提示", "仍需按当天气象与运行要求复核。"];
+  }
+
   function bindDrawer(A, scope, page) {
     const mask = U.el("div", "au-mask");
     const drawer = U.el("aside", "au-drawer");
@@ -858,21 +820,17 @@
     function openRow(row) {
       const f = (A.flights || []).find((x) => x.row === row);
       if (!f) return;
-      const v = f.level === "red" ? ["red", "✕ 存在搭组风险", (uniqRisks(f)[0] || {}).text || "触发红线规则，建议调整机组或增派人员。"]
-        : f.level === "amber" ? ["amber", "△ 需人工核对", (uniqRisks(f)[0] || {}).text || "触发橙线规则，建议补足人数或增派人员后复核。"]
-          : f.level === "yellow" ? ["yellow", "○ 未触发限制，附提示", (uniqRisks(f)[0] || {}).text || "有提示项，建议在班前提示中注明。"]
-            : ["ok", "✓ 未触发提示", "未触发红线/橙线规则，仍需按当天气象与运行要求复核。"];
+      const v = verdictOf(f);
       drawer.querySelector("#auDwT").textContent = f.fno || "备份组";
       drawer.querySelector("#auDwM").textContent = (f.route || "") + " · " + (f.dep || "") + "–" + (f.arr || "") + " · " + (f.fleet || "") + "/" + (f.tail || "") + " · " + f.crew.length + " 人";
       drawer.querySelector("#auDwB").innerHTML =
         '<div class="verdict ' + v[0] + '"><b>' + v[1] + "</b><span>" + U.esc(v[2]) + "</span></div>" +
+        focusWhoHtml(f) +
         '<div class="sec">机组 · ' + f.crew.length + " 人</div>" +
         f.crew.map((c) => '<div class="pc"><div class="av">' + U.esc(c.name.slice(-2)) + '</div><div class="who"><b>' + U.esc(c.name) + '</b><span class="r">' + U.esc(rankName(c)) + "</span>" +
           '<div class="tg">' + (c.is55 ? "<i>55岁</i>" : "") + (c.is3 ? "<i>③ C类三人制</i>" : "") + ((c.zk || c.star) ? catChip(c) : "") +
           (c.cat3 ? "<i>Ⅲ类</i>" : "") + (c.zk ? "<i>" + U.esc(c.zk.level || "未定级") + "</i>" : (c.inLedger ? "<i>已建档</i>" : "<i>未建档</i>")) + "</div></div></div>").join("") +
-        (uniqRisks(f).length ? '<div class="sec">提示依据</div>' + uniqRisks(f).map((r) => '<div class="hit"><b>' + U.esc(r.text) + "</b>" +
-          (r.rule ? '<span class="cl">规则 ' + U.esc(r.rule) + (r.clause ? " · 条款 " + U.esc(r.clause) : "") + "</span>" : "") + "</div>").join("") : "") +
-        '<div class="sec">条款原文</div><div class="quote">' + U.esc(clauseFor(f)) + "</div>";
+        riskCardsHtml(f);
       drawer.classList.add("on"); mask.classList.add("on");
       const ackBtn = drawer.querySelector("#auDwAck");
       if (ackBtn) {

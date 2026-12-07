@@ -54,7 +54,7 @@ function ok(cond, name) {
   ok(literal.length === 0, "audit-data.js 里不再有手写条款号（clause: \"数字\" 共 " + literal.length + " 处）");
 
   const usedIds = new Set();
-  const re = /(?:add\([^;]*?"(A\d{2})"\s*\)|clauseOf\("(A\d{2})"\))/g;
+  const re = /(?:add\([^;]*?"(A\d{2})"|clauseOf\("(A\d{2})"\))/g;
   let m;
   while ((m = re.exec(DATA_SRC))) usedIds.add(m[1] || m[2]);
   ok(usedIds.size >= 12, "源码中识别到 " + usedIds.size + " 个规则 id：" + [...usedIds].sort().join(" "));
@@ -72,6 +72,9 @@ function ok(cond, name) {
   D.evaluate(flights);
   const a08 = (flights[0].risks || []).filter((r) => r.rule === "A08");
   ok(a08.length >= 1, "evaluate() 对 55 岁机长 + 非 B 类副驾产出 A08");
+  ok(a08.every((r) => Array.isArray(r.who) && r.who.indexOf("老机长") >= 0), "A08 风险对象带出涉及人员（who 含机长）");
+  const info01 = D.ruleInfo("A01");
+  ok(!!(info01 && info01.quote && info01.action && info01.category === "组"), "ruleInfo() 能从 KB 取到分类、原文与「怎么做」");
   ok(a08.every((r) => r.clause === "2.4.1.1"), "evaluate() 产出的 A08 条款号是 2.4.1.1");
   const other = (flights[0].risks || []).filter((r) => r.rule !== "A08");
   ok(other.every((r) => r.clause === (kbClause[r.rule] || "")), "evaluate() 其余规则条款号均与 KB 一致");

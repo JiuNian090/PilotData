@@ -41,6 +41,13 @@
     return "";
   }
 
+  /* 规则元数据（标题/触发/要求原文/处置动作）只从知识库取，视图不再自己拼依据。 */
+  function ruleInfo(id) {
+    const list = (root.SZAUDIT_KB && root.SZAUDIT_KB.rules) || [];
+    for (let i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+
   function rankName(code) { return RANK_NAME[code] || code || "等级未知"; }
   function rankShort(code) {
     const r = code || "";
@@ -356,7 +363,7 @@
   function evaluate(flights) {
     flights.forEach((f) => {
       const risks = [];
-      const add = (level, text, rule) => risks.push({ level: level, text: text, rule: rule, clause: clauseOf(rule) });
+      const add = (level, text, rule, who) => risks.push({ level: level, text: text, rule: rule, clause: clauseOf(rule), who: who || [] });
       const crew = f.crew;
       const caps = crew.filter((c) => /^(CAP|CAT)/.test(c.rank || ""));
       const fos = crew.filter((c) => /^FO/.test(c.rank || ""));
@@ -365,26 +372,26 @@
       const zkExcl = zkCrew.filter((c) => zkExclusive(c.zk));
 
       if (!f.backup) {
-        if (zkExcl.length >= 2) add("red", "同组 " + zkExcl.length + " 名关注人员，超过每套机组最多 1 名", "A01");
+        if (zkExcl.length >= 2) add("red", "同组 " + zkExcl.length + " 名关注人员，超过每套机组最多 1 名", "A01", zkExcl.map((c) => c.name));
         zkCrew.forEach((c) => {
           // 列表头：姓名·类别·级别；一般/高度作风类、高度健康类再补“需三人制”
           const tail = zkNeeds3(c.zk) ? "，需三人制" : "";
-          add("amber", c.name + "·" + zkCatText(c.zk) + "·" + (c.zk.level || "未定级") + "，关注人员搭组，需核对" + tail, "A02");
+          add("amber", c.name + "·" + zkCatText(c.zk) + "·" + (c.zk.level || "未定级") + "，关注人员搭组，需核对" + tail, "A02", [c.name]);
         });
         crew.filter((c) => c.star && !c.zk).forEach((c) => {
-          add("amber", c.name + " 排班表标★，关注类别未识别，需核对", "A03");
+          add("amber", c.name + " 排班表标★，关注类别未识别，需核对", "A03", [c.name]);
         });
 
         caps.filter((c) => c.is55).forEach((cap) => {
           const bad = fos.filter((fo) => (FO_LEVEL[fo.rank] || 0) < 3);
-          bad.forEach((fo) => add("red", "55 岁以上机长 " + cap.name + " 搭配非 B 类以上副驾 " + fo.name, "A08"));
-          add("amber", cap.name + " 55 岁以上机长，需三人制且一副 B 类以上", "A08");
+          bad.forEach((fo) => add("red", "55 岁以上机长 " + cap.name + " 搭配非 B 类以上副驾 " + fo.name, "A08", [cap.name, fo.name]));
+          add("amber", cap.name + " 55 岁以上机长，需三人制且一副 B 类以上", "A08", [cap.name]);
         });
 
         caps.forEach((cap) => {
           if (cap.rank === "CAPC") {
             fos.filter((fo) => fo.rank === "FOB").forEach((fo) => {
-              add("amber", "C 类机长 " + cap.name + " + B 类副驾 " + fo.name + "，需三人制", "A13");
+              add("amber", "C 类机长 " + cap.name + " + B 类副驾 " + fo.name + "，需三人制", "A13", [cap.name, fo.name]);
             });
           }
         });
@@ -398,26 +405,26 @@
           const cap = caps[0];
           const lv = cap ? (CAP_LEVEL[cap.rank] || 0) : 0;
           if (lv < ap.min) {
-            add("red", ap.name + " 需 " + (ap.min >= 5 ? "E" : "D") + " 类以上机长，当前 " + (cap ? cap.name + " 为 " + rankName(cap.rank) : "未识别机长"), "A16");
+            add("red", ap.name + " 需 " + (ap.min >= 5 ? "E" : "D") + " 类以上机长，当前 " + (cap ? cap.name + " 为 " + rankName(cap.rank) : "未识别机长"), "A16", cap ? [cap.name] : []);
           } else {
-            add("yellow", ap.name + " 受关注航线，机长需 " + (ap.min >= 5 ? "E" : "D") + " 类以上", "A16");
+            add("yellow", ap.name + " 受关注航线，机长需 " + (ap.min >= 5 ? "E" : "D") + " 类以上", "A16", cap ? [cap.name] : []);
           }
         });
 
         const ids = {};
         crew.forEach((c) => {
-          if (ids[c.id]) add("red", "同一航班出现重复机组 " + c.name, "A14");
+          if (ids[c.id]) add("red", "同一航班出现重复机组 " + c.name, "A14", [c.name]);
           ids[c.id] = 1;
         });
         crew.filter((c) => c.days180).forEach((c) => {
-          add("amber", c.name + " 180 天未飞 " + c.days180 + "，需提示", "A17");
+          add("amber", c.name + " 180 天未飞 " + c.days180 + "，需提示", "A17", [c.name]);
         });
       }
 
       // 3 人制已满足：把“尽量三人制”类降为 info，不制造假红线
       const out = risks.map((r) => {
         if (crew.length >= 3 && REQ3.test(r.text) && !/非 B 类|不满足|需调整|超过/.test(r.text)) {
-          return { level: "info", text: "已满足 · " + r.text.replace(/，?需三人制.*$/, "").replace(/，尽量三人制.*$/, ""), rule: r.rule, clause: r.clause, satisfied: true };
+          return { level: "info", text: "已满足 · " + r.text.replace(/，?需三人制.*$/, "").replace(/，尽量三人制.*$/, ""), rule: r.rule, clause: r.clause, who: r.who || [], satisfied: true };
         }
         return r;
       });
@@ -589,7 +596,8 @@
     load: load, save: save, clear: clear,
     pullCloud: pullCloud, pushCloud: pushCloud, clearCloud: clearCloud,
     pullAcks: pullAcks, pushAck: pushAck,
-    rankName: rankName, rankShort: rankShort, clauseOf: clauseOf, evaluate: evaluate, weekdayCn: weekdayCn, nowStamp: nowStamp
+    rankName: rankName, rankShort: rankShort, clauseOf: clauseOf, evaluate: evaluate, weekdayCn: weekdayCn, nowStamp: nowStamp,
+    ruleInfo: ruleInfo, zkExclusive: zkExclusive, zkNeeds3: zkNeeds3 /* 供详情抽屉按人员/规则展示“谁有什么问题” */
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.SZAuditData = api;
