@@ -1790,3 +1790,25 @@ html{ scroll-padding-top:calc(var(--top-h, 64px) + 12px); }
   outline:2px solid rgba(255,255,255,.55);
   outline-offset:-2px;
 }
+
+/* ===========================================================
+   导航纵向平衡：内容不足一屏时，剩余高度分配到分组间隙，
+   解决"上面挤、底部空出一大块"；内容超屏时仍正常滚动
+   =========================================================== */
+.side .navscroll, .mnav .navscroll{ padding-top:12px; padding-bottom:18px; }
+.side .navscroll .navpin, .mnav .navscroll .navpin{ margin:10px 10px 0; min-height:50px; }
+.side .navscroll .navrow, .mnav .navscroll .navrow{ margin:16px 10px 16px; }
+.side .navscroll .navtree, .mnav .navscroll .navtree{
+  flex:1 1 auto;
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+}
+.side .navscroll .navgroups, .mnav .navscroll .navgroups{
+  flex:1 1 auto;
+  gap:clamp(18px, 2.6vh, 30px);
+  justify-content:space-between;
+}
+.side .navscroll .ng + .ng, .mnav .navscroll .ng + .ng{ margin-top:0; }
+/* 底部数据源信息压紧，减少底部空白 */
+.side .side-meta, .mnav .side-meta{ padding:9px 16px 10px; gap:3px; }
