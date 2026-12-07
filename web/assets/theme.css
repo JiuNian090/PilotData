@@ -1533,6 +1533,15 @@ html{ scroll-padding-top:calc(var(--top-h, 64px) + 12px); }
   font-size:13px;
   font-weight:500;
 }
+/* 二级菜单左对齐：v2 的 .ntx 是纵向 flex，会把文字横向居中 */
+.side .navtree .navi .ntx, .mnav .navtree .navi .ntx{
+  flex-direction:row;
+  justify-content:flex-start;
+}
+.side .navtree .navi .ntx b, .mnav .navtree .navi .ntx b{
+  flex:0 1 auto;
+  min-width:0;
+}
 .side .navtree .navi.on .ntx b, .mnav .navtree .navi.on .ntx b{
   font-weight:600;
 }
