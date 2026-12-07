@@ -259,8 +259,11 @@
   function rankShort(c) { return S ? S.rankShort(c.rank) : (c.rank || "?"); }
   /* 职责（机长/一副/二副）按排班表顺序；等级优先用台账晋升阶段（A1…E）。 */
   function gradeLabel(c) { return (c && c.stageLabel) || rankName(c); }
-  function crewLabel(c) { return c ? ((c.roleCn ? c.roleCn + " · " : "") + gradeLabel(c)) : ""; }
-  function shortRole(c) { return c && c.role === "so" ? "观察员" : (c && c.roleCn) || ""; }
+  /* 搭组显示阶段原文（CAPD、FOB…），不再标机长/一副/观察员：
+     国际长航线 4 人机组是两套班组，第 3、4 位不一定是观察员。 */
+  function stageRaw(c) { return (c && c.rank) || ""; }
+  function crewLabel(c) { return c ? (stageRaw(c) || gradeLabel(c)) : ""; }
+  function shortRole(c) { return crewLabel(c); }
   function fnoShort(f) {
     const nums = String(f.fno || "").split("/").filter(Boolean);
     let head = nums[0] || "";
@@ -440,11 +443,12 @@
     return tabsHtml("pair") + daysHtml(A, "pair") +
       band(A, scope, { flights: viewFlights(A, scope).length, crew: scope === "unit" ? unitCrewCount(A) : crewCount(A, "base"), stars: stars(A, scope).length }) +
       '<div class="au-pair"><section class="au-pairbox">' +
-      '<header class="au-pairhead"><div><h4>选择机组</h4><p>2 人制选前两位；三人制补第三位。</p></div><span class="au-mode" id="auMode">2 人制</span></header>' +
+      '<header class="au-pairhead"><div><h4>选择机组</h4><p>2 人制选前两位；三人制补第三位；4 人机组（两套班组）补第三、第四位。</p></div><span class="au-mode" id="auMode">2 人制</span></header>' +
       '<div class="au-fields">' +
       '<label class="au-field"><span>第一人</span><select id="auA"></select></label>' +
       '<label class="au-field"><span>第二人</span><select id="auB"></select></label>' +
       '<label class="au-field"><span>第三位<em>可选</em></span><select id="auC"></select></label>' +
+      '<label class="au-field"><span>第四位<em>可选</em></span><select id="auD"></select></label>' +
       '</div></section>' +
       '<div class="au-pairside"><div class="au-verdict" id="auVerdict" role="status" aria-live="polite"></div></div></div>' +
       '<div class="au-pairnote au-pairlegend"><b>判定分档：</b>未触发提示、可同飞（建议三人制）、可同飞（建议核对）、存在搭组风险、数据不足。实际搭组按当天气象、运行要求与值班领导决定执行。</div>';
@@ -628,7 +632,7 @@
   function paintPair(A, scope, page) {
     const crew = (S ? S.uniqueCrew(A) : []);
     const q = U.qs();
-    const a0 = q.a || "", b0 = q.b || "", c0 = q.c || "";
+    const a0 = q.a || "", b0 = q.b || "", c0 = q.c || "", d0 = q.d || "";
     const flights = viewFlights(A, scope);
     const first = flights.find((f) => f.level === "red")
       || flights.find((f) => f.level === "amber" && f.crew.length < 3)
@@ -638,13 +642,15 @@
     const da = a0 || pid(first && first.crew[0]) || pid(crew[0]);
     const db = b0 || pid(first && first.crew[1]) || pid(crew[1]);
     const dc = c0 || pid(first && first.crew[2]);
-    const sa = page.querySelector("#auA"), sb = page.querySelector("#auB"), sc = page.querySelector("#auC");
-    if (!sa || !sb || !sc) return;
+    const dd = d0 || pid(first && first.crew[3]);
+    const sa = page.querySelector("#auA"), sb = page.querySelector("#auB"), sc = page.querySelector("#auC"), sd = page.querySelector("#auD");
+    if (!sa || !sb || !sc || !sd) return;
     const opt = (c) => '<option value="' + U.esc(c.id || c.name) + '">' + U.esc(c.name) + "（" + U.esc(crewLabel(c)) + "）" + (c.zk ? " · " + U.esc(catOf(c).label) : "") + "</option>";
     sa.innerHTML = '<option value="">选择第一人</option>' + crew.map(opt).join("");
     sb.innerHTML = '<option value="">选择第二人</option>' + crew.map(opt).join("");
     sc.innerHTML = '<option value="">不补第三位（两人制）</option>' + crew.map(opt).join("");
-    if (da) sa.value = da; if (db) sb.value = db; if (dc) sc.value = dc;
+    sd.innerHTML = '<option value="">不补第四位（4 人机组用）</option>' + crew.map(opt).join("");
+    if (da) sa.value = da; if (db) sb.value = db; if (dc) sc.value = dc; if (dd) sd.value = dd;
     const map = {};
     crew.forEach((c) => { map[c.id || c.name] = c; });
     const evalCrew = function (list) {
@@ -652,17 +658,17 @@
       return S ? S.evaluatePair(list[0], list[1]) : { level: "unknown", tag: "数据不足", title: "", reasons: [] };
     };
     function draw() {
-      const picked = [map[sa.value], map[sb.value], map[sc.value]].filter(Boolean);
+      const picked = [map[sa.value], map[sb.value], map[sc.value], map[sd.value]].filter(Boolean);
       const v = evalCrew(picked);
       const mode = page.querySelector("#auMode");
       if (mode) {
-        mode.textContent = picked.length >= 3 ? "3 人制" : picked.length === 2 ? "2 人制" : "待选";
+        mode.textContent = picked.length >= 4 ? "4 人制（两套班组）" : picked.length >= 3 ? "3 人制" : picked.length === 2 ? "2 人制" : "待选";
         mode.className = "au-mode" + (picked.length >= 3 ? " three" : "");
       }
       const box = page.querySelector("#auVerdict");
       box.className = "au-verdict " + (v.level || "unknown");
       const threeStatus = v.threeStatus || (picked.length >= 3 ? "extra" : "none");
-      const threeText = { met: "已满足", missing: "需补第三位", extra: "3 人机组", none: "不涉及" }[threeStatus] || "不涉及";
+      const threeText = { met: "已满足", missing: "需补第三位", extra: "3 人及以上", none: "不涉及" }[threeStatus] || "不涉及";
       box.innerHTML =
         '<div class="au-vtop"><span class="au-vtag ' + (v.level || "unknown") + '">' + U.esc(v.tag) + '</span><span class="au-vsize">' + picked.length + ' 人</span></div>' +
         '<div class="au-vwho">' + (picked.length
@@ -672,7 +678,7 @@
         (v.reasons.length ? "<ul>" + v.reasons.map((r) => "<li>" + U.esc(r.text) + '<span class="cl">条款 ' + U.esc(r.clause) + "</span></li>").join("") + "</ul>" : "") +
         '<div class="cl">不构成审批或放行；实际搭组按当天气象、运行要求与值班领导决定。</div>';
     }
-    sa.onchange = draw; sb.onchange = draw; sc.onchange = draw;
+    sa.onchange = draw; sb.onchange = draw; sc.onchange = draw; sd.onchange = draw;
     /* 今日搭组：按航班列出全部机组（含第三位）与判定，点行载入上方核查 */
     let listBox = page.querySelector("#auPairList");
     if (!listBox) {
@@ -694,11 +700,11 @@
           const members = r.crew.map(function (c) {
             return '<span class="au-pm" title="' + U.esc(crewLabel(c)) + (c.zk ? " · " + U.esc(c.zk.cat) : "") + '"><b>' + U.esc(c.name) + '</b><small>' + U.esc(shortRole(c)) + "</small></span>";
           }).join("");
-          const qa = pid(r.crew[0]), qb = pid(r.crew[1]), qc = pid(r.crew[2]);
+          const qa = pid(r.crew[0]), qb = pid(r.crew[1]), qc = pid(r.crew[2]), qd = pid(r.crew[3]);
           const threeTag = r.v.threeStatus === "met"
             ? '<span class="au-count met">三人制已满足</span>'
             : r.v.threeStatus === "missing" ? '<span class="au-count missing">需补第三位</span>' : "";
-          return '<tr tabindex="0" data-qa="' + U.esc(qa) + '" data-qb="' + U.esc(qb) + '" data-qc="' + U.esc(qc) + '" aria-label="载入 ' + U.esc(fnoShort(r.f) + " " + r.crew.map((c) => c.name).join("、")) + ' 核查">' +
+          return '<tr tabindex="0" data-qa="' + U.esc(qa) + '" data-qb="' + U.esc(qb) + '" data-qc="' + U.esc(qc) + '" data-qd="' + U.esc(qd) + '" aria-label="载入 ' + U.esc(fnoShort(r.f) + " " + r.crew.map((c) => c.name).join("、")) + ' 核查">' +
             '<td class="c">' + U.esc(r.f.dep || "") + "</td>" +
             "<td>" + U.esc(fnoShort(r.f)) + "</td>" +
             '<td><div class="au-crewcell">' + members + '<span class="au-count">' + r.crew.length + ' 人</span>' + threeTag + "</div></td>" +
@@ -708,6 +714,7 @@
         sa.value = tr.getAttribute("data-qa") || "";
         sb.value = tr.getAttribute("data-qb") || "";
         sc.value = tr.getAttribute("data-qc") || "";
+        sd.value = tr.getAttribute("data-qd") || "";
         draw();
         const top = page.querySelector(".au-pair");
         if (top) top.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -831,7 +838,7 @@
     const crewLen = (f.crew || []).length;
     return '<div class="sec">关注人员</div>' + crew.map(function (c) {
       const kind = needText(c, crewLen);
-      return '<div class="prow"><b>' + U.esc((c.role === "capt" ? "机长 " : c.role === "fo" ? "一副 " : c.role === "so" ? "二副 " : "") + c.name) + "</b>" + catChip(c) +
+      return '<div class="prow"><b>' + U.esc(c.name) + "</b>" + (stageRaw(c) ? '<span class="rk">' + U.esc(stageRaw(c)) + "</span>" : "") + catChip(c) +
         '<span class="lv">' + U.esc(c.zk ? "级别 " + (c.zk.level || "未定级") : "未识别") + "</span>" +
         '<span class="need">' + kind + "</span></div>";
     }).join("");

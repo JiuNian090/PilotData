@@ -269,5 +269,27 @@ ok(d.flights[0].crew[0].stage === "INS" && /教员/.test(A.gradeName(d.flights[0
 d = A.parseSheets(sheet("[30005] 戊机长(329:CAPT)"), D4, "x.xlsx");
 ok(!d.flights[0].crew[0].stage && /未标类/.test(A.gradeName(d.flights[0].crew[0])), "只有 CAPT 没写阶段时标「未标类」，不瞎猜等级");
 
+/* 10d. 4 人机组（国际两套班组）：两名机长 + 两名副驾，第 3 位不是观察员 */
+d = A.parseSheets(sheet("[30001] 甲机长(★55岁329:CAPD)\n[30002] 乙副驾(329:FOD)\n[30006] 己机长(329:CAPE)\n[30007] 庚副驾(329:FOB)"), D4, "x.xlsx");
+f10 = d.flights[0];
+ok(f10.crew.length === 4, "4 人机组解析为 4 人");
+ok(risksOf(f10, "A08").length === 1 && risksOf(f10, "A08")[0].level === "yellow" && /FOD|D 类副驾驶/.test(risksOf(f10, "A08")[0].text),
+  "4 人两套班组、两套副驾都达 B 类 → A08 需关注（不是红线）");
+const fourOk = A.evaluateCrew([{ name: "甲机长", rank: "CAPD", is55: true, stage: "CAP_D", stageLabel: "D 类机长", id: "x1" },
+  { name: "乙副驾", rank: "FOD", stage: "CP_D", stageLabel: "D 类副驾驶", id: "x2" },
+  { name: "己机长", rank: "CAPE", stage: "CAP_E", stageLabel: "E 类机长", id: "x3" },
+  { name: "庚副驾", rank: "FOB", stage: "CP_B", stageLabel: "B 类副驾驶", id: "x4" }]);
+ok(fourOk.level === "ok" && fourOk.threeStatus === "met", "搭组核查：4 人两套班组、副驾均达 B 类 → 未触发限制");
+d = A.parseSheets(sheet("[30001] 甲机长(★55岁329:CAPD)\n[30002] 乙副驾(329:FOD)\n[30006] 己机长(329:CAPE)\n[30008] 辛副驾(329:FOA2)"), D4, "x.xlsx");
+ok(risksOf(d.flights[0], "A08")[0].level === "red", "4 人两套班组、其中一套副驾 A2 类 → A08 红线");
+const fourLow = A.evaluateCrew([{ name: "甲机长", rank: "CAPD", is55: true, stage: "CAP_D", stageLabel: "D 类机长", id: "y1" },
+  { name: "乙副驾", rank: "FOD", stage: "CP_D", stageLabel: "D 类副驾驶", id: "y2" },
+  { name: "己机长", rank: "CAPE", stage: "CAP_E", stageLabel: "E 类机长", id: "y3" },
+  { name: "辛副驾", rank: "FOA2", stage: "CP_A2", stageLabel: "A2 类副驾驶", id: "y4" }]);
+ok(fourLow.level === "red" && fourLow.reasons.some((r) => /A2 类副驾驶/.test(r.text)), "搭组核查：4 人两套班组、第二套副驾 A2 类 → 红线");
+/* 3 人机组：第三位可以是低等级观察员，不按 B 类以上卡 */
+d = A.parseSheets(sheet("[30001] 甲机长(★55岁329:CAPD)\n[30002] 乙副驾(329:FOD)\n[30008] 辛副驾(329:FOA2)"), D4, "x.xlsx");
+ok(risksOf(d.flights[0], "A08")[0].level === "yellow", "3 人机组：一副 D 类满足，第三位 A2 观察员不被 A08 卡红");
+
 console.log(fail ? "RESULT: FAIL " + fail + " 项" : "RESULT: PASS");
 process.exit(fail ? 1 : 0);

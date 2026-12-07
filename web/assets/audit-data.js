@@ -104,6 +104,18 @@
     if (!c) return "";
     return c.roleCn || (c.role === "capt" ? "机长" : c.role === "fo" ? "一副" : c.role === "so" ? "二副/观察员" : "");
   }
+  /* 标签里的阶段就代表职责：CAPx/教员 是机长，FOx 是副驾驶；
+     所以第 3、4 位不一定是观察员——国际长航线常是两套班组（两机长两副驾）换班飞。 */
+  function isCapTag(c) { return /^(CAP|CAT)/.test(String((c && c.rank) || "")); }
+  function isFOTag(c) { return /^FO/.test(String((c && c.rank) || "")); }
+  function splitCrew(crew) {
+    const caps = crew.filter(isCapTag);
+    const fos = crew.filter(isFOTag);
+    if (!caps.length && crew.length) caps.push(crew[0]);
+    if (!fos.length) crew.forEach(function (c, i) { if (i > 0) fos.push(c); });
+    return { caps: caps, fos: fos };
+  }
+  function gradeNames(list) { return list.map(function (c) { return c.name + "（" + gradeName(c) + "）"; }).join("、"); }
   /* 晋升等级优先取排班表括号里的阶段（CAPx/FOx），表里没写时才退回台账人员的晋升阶段。 */
   function gradeName(c) {
     if (!c) return "等级未知";
@@ -534,10 +546,11 @@
       const risks = [];
       const add = (level, text, rule, who) => risks.push({ level: level, text: text, rule: rule, clause: clauseOf(rule), who: who || [] });
       const crew = f.crew;
-      /* 职责按排班表顺序：第 1 人机长、第 2 人一副、第 3 人起二副/观察员。 */
-      const captain = crew[0] || null;
-      const caps = captain ? [captain] : [];
-      const fos = crew.slice(1);
+      /* 机长/副驾按标签里的阶段认（CAPx 机长、FOx 副驾），缺标签时才按顺序兜底。
+         国际长航线可能是 4 人两套班组，第 3、4 位不一定是观察员。 */
+      const split = splitCrew(crew);
+      const caps = split.caps;
+      const fos = split.fos;
       const zkCrew = crew.filter((c) => c.zk);
       // 互斥只数「作风类/技术类」：三关、健康类不是“最多 1 名”的管控口径。
       const zkExcl = zkCrew.filter((c) => zkExclusive(c.zk));
@@ -558,20 +571,21 @@
         });
 
         caps.filter((c) => c.is55).forEach((cap) => {
-          /* 一副按顺序取第 2 人；等级看台账晋升阶段，B 类以上含 D、E 类。
-             二人制直接判红（知识库 A08：二人制或副驾<B 不合规）。 */
-          const fo = fos[0] || null;
-          const fl = foLevelOf(fo);
+          /* 一副 = 第一位副驾；观察员/二副可以是低等级，不按 B 类以上要求。
+             4 人两套班组（两名机长）时，两套的副驾都要 B 类以上。 */
+          const checkFos = caps.length >= 2 ? fos : fos.slice(0, 1);
+          const low = checkFos.filter((fo) => foLevelOf(fo) && foLevelOf(fo) < 3);
+          const unk = checkFos.filter((fo) => !foLevelOf(fo));
           if (crew.length < 3) {
             add("red", "55 岁以上机长 " + cap.name + " 二人制，需三人制且一副 B 类以上", "A08", [cap.name]);
-          } else if (!fo) {
+          } else if (!checkFos.length) {
             add("red", "55 岁以上机长 " + cap.name + " 未识别副驾，无法确认 B 类以上", "A08", [cap.name]);
-          } else if (!fl) {
-            add("amber", "55 岁以上机长 " + cap.name + "，一副 " + fo.name + " 台账无晋升等级，需核对是否 B 类以上", "A08", [cap.name, fo.name]);
-          } else if (fl < 3) {
-            add("red", "55 岁以上机长 " + cap.name + " 搭配非 B 类以上副驾 " + fo.name + "（" + gradeName(fo) + "）", "A08", [cap.name, fo.name]);
+          } else if (low.length) {
+            add("red", "55 岁以上机长 " + cap.name + " 搭配非 B 类以上副驾 " + gradeNames(low), "A08", [cap.name].concat(low.map((c) => c.name)));
+          } else if (unk.length) {
+            add("amber", "55 岁以上机长 " + cap.name + "，副驾 " + gradeNames(unk) + " 未标阶段，需核对是否 B 类以上", "A08", [cap.name].concat(unk.map((c) => c.name)));
           } else {
-            add("yellow", "55 岁以上机长 " + cap.name + "，三人制已满足，一副 " + fo.name + "（" + gradeName(fo) + "）达 B 类以上，需关注", "A08", [cap.name, fo.name]);
+            add("yellow", "55 岁以上机长 " + cap.name + "，三人制已满足，副驾 " + gradeNames(checkFos) + " 达 B 类以上，需关注", "A08", [cap.name].concat(checkFos.map((c) => c.name)));
           }
         });
 
@@ -650,7 +664,7 @@
     if (a.zk && b.zk) reasons.push({ level: "red", text: "同组 2 名关注人员，超过每套机组最多 1 名", clause: clauseOf("A01") });
     if (cap && cap.is55 && fo) {
       const fl = foLevelOf(fo);
-      if (!fl) reasons.push({ level: "amber", text: "55 岁以上机长需一副 B 类以上；" + fo.name + " 台账无晋升等级，需核对", clause: clauseOf("A08") });
+      if (!fl) reasons.push({ level: "amber", text: "55 岁以上机长需一副 B 类以上；" + fo.name + " 未标阶段，需核对", clause: clauseOf("A08") });
       else if (fl < 3) reasons.push({ level: "red", text: "55 岁以上机长需一副 B 类以上；" + fo.name + " 为 " + gradeName(fo), clause: clauseOf("A08") });
       else reasons.push({ level: "amber", text: "55 岁以上机长需三人制；一副 " + fo.name + " 为 " + gradeName(fo) + "，B 类以上已满足", clause: clauseOf("A08") });
     }
@@ -684,24 +698,28 @@
       seen[k] = 1;
     }
     const reasons = [];
-    /* 顺序即职责：第 1 人机长、第 2 人一副、第 3 人二副/观察员。 */
-    const cap = crew[0] || null;
-    const fos = crew.slice(1);
-    const fo = fos[0] || null;
+    /* 机长/副驾按标签阶段认：CAPx=机长、FOx=副驾；4 人机组是两套班组，副驾可能两人。 */
+    const split = splitCrew(crew);
+    const cap = split.caps[0] || crew[0] || null;
+    const fos = split.fos;
     const three = size >= 3;
     const zks = crew.filter((c) => c.zk);
     let need3 = false;
     if (zks.length > 1) reasons.push({ level: "red", text: "同组 " + zks.length + " 名关注人员，超过每套机组最多 1 名", clause: clauseOf("A01") });
     if (cap && cap.is55) {
       need3 = true;
-      const fl = foLevelOf(fo);
+      /* 一副=第一位副驾；观察员/二副不按 B 类以上卡。两套班组（两名机长）时两套副驾都卡。 */
+      const checkFos = split.caps.length >= 2 ? fos : fos.slice(0, 1);
+      const low = checkFos.filter((fo) => foLevelOf(fo) && foLevelOf(fo) < 3);
+      const unk = checkFos.filter((fo) => !foLevelOf(fo));
       if (!three) reasons.push({ level: "red", text: "55 岁以上机长，需三人制且一副 B 类以上", clause: clauseOf("A08") });
-      else if (!fo) reasons.push({ level: "red", text: "55 岁以上机长，未识别一副，无法确认 B 类以上", clause: clauseOf("A08") });
-      else if (!fl) reasons.push({ level: "amber", text: "三人制已满足，但一副 " + fo.name + " 台账无晋升等级，需核对是否 B 类以上", clause: clauseOf("A08") });
-      else if (fl < 3) reasons.push({ level: "red", text: "三人制已满足，但一副 " + fo.name + " 为 " + gradeName(fo) + "，未达 B 类以上", clause: clauseOf("A08") });
-      else reasons.push({ level: "info", text: "三人制已满足，一副 " + fo.name + " 为 " + gradeName(fo) + "，达 B 类以上", clause: clauseOf("A08") });
+      else if (!checkFos.length) reasons.push({ level: "red", text: "55 岁以上机长，未识别副驾，无法确认 B 类以上", clause: clauseOf("A08") });
+      else if (low.length) reasons.push({ level: "red", text: "三人制已满足，但副驾 " + gradeNames(low) + " 未达 B 类以上", clause: clauseOf("A08") });
+      else if (unk.length) reasons.push({ level: "amber", text: "三人制已满足，但副驾 " + gradeNames(unk) + " 未标阶段，需核对是否 B 类以上", clause: clauseOf("A08") });
+      else reasons.push({ level: "info", text: "三人制已满足，副驾 " + gradeNames(checkFos) + " 达 B 类以上", clause: clauseOf("A08") });
     }
-    if (cap && (cap.stage === "CAP_C" || cap.rank === "CAPC") && fo && (fo.stage === "CP_B" || fo.rank === "FOB")) {
+    const foB = fos.filter((f) => f.stage === "CP_B" || f.rank === "FOB");
+    if (cap && (cap.stage === "CAP_C" || cap.rank === "CAPC") && foB.length) {
       need3 = true;
       if (!three) reasons.push({ level: "amber", text: "C 类机长 + B 类副驾，需三人制", clause: clauseOf("A13") });
     }
