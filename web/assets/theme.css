@@ -1432,23 +1432,6 @@ html{ scroll-padding-top:calc(var(--top-h, 64px) + 12px); }
   overscroll-behavior:contain;
   padding:6px 0 0;
   scroll-padding-top:8px;
-  scrollbar-width:thin;
-  scrollbar-color:rgba(255,255,255,.22) transparent;
-  scrollbar-gutter:stable;
-}
-.side .navscroll::-webkit-scrollbar, .mnav .navscroll::-webkit-scrollbar{
-  display:block;
-  width:4px;
-}
-.side .navscroll::-webkit-scrollbar-track, .mnav .navscroll::-webkit-scrollbar-track{
-  background:transparent;
-}
-.side .navscroll::-webkit-scrollbar-thumb, .mnav .navscroll::-webkit-scrollbar-thumb{
-  background:rgba(255,255,255,.2);
-  border-radius:2px;
-}
-.side .navscroll:hover::-webkit-scrollbar-thumb, .mnav .navscroll:hover::-webkit-scrollbar-thumb{
-  background:rgba(255,255,255,.32);
 }
 .mnav .navscroll{ padding-top:2px; }
 
