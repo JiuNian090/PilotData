@@ -147,6 +147,13 @@ const NAV_FLAT = [];
       return !f.backup && (scope !== "unit" || auditInUnit(f));
     });
   }
+  function auditAcks() {
+    try { return JSON.parse(localStorage.getItem("sz_audit_acks_v1") || "{}") || {}; } catch (e) { return {}; }
+  }
+  function auditAckId(date, f) {
+    return [date || "", f.row, f.fno || "", f.dep || "",
+      (f.crew || []).map(function (c) { return c.id || c.name; }).sort().join(",")].join("|");
+  }
   function auditPin(view, onPick) {
     const it = NAV_FLAT.filter(function (x) { return x.k === "audit"; })[0];
     if (!it) return null;
@@ -161,25 +168,28 @@ const NAV_FLAT = [];
       hasAudit = !!(A && (ds.length || (A.flights || []).length));
       if (hasAudit) {
         scope = auditScope();
-        let n = 0, pend = 0;
+        let day = null, idx = 0;
         if (ds.length) {
-          ds.forEach(function (d) {
-            const fs = auditScopeFlights(d.flights, scope);
-            n += fs.length;
-            fs.forEach(function (f) { if (f.level === "red" || f.level === "amber") pend++; });
-          });
-        } else {
-          const fs = auditScopeFlights(A.flights, scope);
-          n = fs.length;
-          fs.forEach(function (f) { if (f.level === "red" || f.level === "amber") pend++; });
+          try {
+            const q = U.qs ? U.qs() : {};
+            idx = root.SZAuditData.pickDayIndex ? root.SZAuditData.pickDayIndex(A, q.day) : 0;
+          } catch (e) {}
+          day = ds[idx] || ds[0];
         }
-        sub = (scope === "unit" ? "本单位 · " : "") +
-          (ds.length > 1 ? ds.length + " 天 · " : "") + n + " 班" +
-          (pend ? " · " + pend + " 班待关注" : (scope === "unit" ? "" : " · 暂无待关注"));
+        const date = (day && day.date) || A.date || "";
+        const flights = auditScopeFlights(day ? day.flights : A.flights, scope);
+        const acks = auditAcks();
+        let pend = 0;
+        flights.forEach(function (f) {
+          if (f.level !== "red" && f.level !== "amber") return;
+          if (f.level === "amber" && acks[auditAckId(date, f)]) return;
+          pend++;
+        });
+        sub = flights.length + " 班 · 待处理 " + pend + " 班";
       }
     } catch (e) {}
     if (hasAudit) b.classList.add("has");
-    b.title = it.t + " · " + (hasAudit && scope !== "unit" ? "全基地 · " : "") + sub;
+    b.title = it.t + " · " + (hasAudit ? (scope === "unit" ? "本单位" : "全基地") + " · " : "") + sub;
     b.innerHTML = '<span class="pin-ic" aria-hidden="true">' + U.esc(it.ic || "\u2708") + "</span>" +
       '<span class="pin-tx"><b>' + U.esc(it.t) + "</b><small>" + U.esc(sub) + "</small></span>" +
       '<span class="pin-go" aria-hidden="true">\u203a</span>';
