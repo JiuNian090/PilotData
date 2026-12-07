@@ -131,6 +131,7 @@
       if (c.indexOf("综治") >= 0) return "purple";
       if (c.indexOf("安全") >= 0) return "red";
       if (c.indexOf("三关") >= 0) return "green";
+      if (c.indexOf("健康") >= 0) return "teal";
       return "gray";
     }
     function auditFor(row, cols) {

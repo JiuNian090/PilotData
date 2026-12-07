@@ -143,6 +143,7 @@
 .c-zongzhi{--cc:#4D7C0F;--cbg:#F7FEE7;--cbd:#D9F99D}
 .c-anquan{--cc:#3538CD;--cbg:#EEF4FF;--cbd:#C7D7FE}
 .c-sanguan{--cc:#DD2590;--cbg:#FDF2FA;--cbd:#FCCEEE}
+.c-jiankang{--cc:#0E9384;--cbg:#EFFBF8;--cbd:#C3EBE3}
 .c-other{--cc:#667085;--cbg:#F2F4F7;--cbd:#E4E7EC}
 .au-cat{display:inline-flex;align-items:center;gap:3px;margin-left:5px;padding:1px 6px;border:1px solid var(--cc);border-radius:3px;background:var(--cc);color:var(--cf,#fff);font-size:9.5px;font-weight:750;line-height:1.55;vertical-align:1px;white-space:nowrap}
 .au-cat i{width:4px;height:4px;border-radius:50%;background:currentColor;flex:0 0 auto}

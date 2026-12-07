@@ -1137,6 +1137,7 @@ html{ scroll-padding-top:calc(var(--top-h, 64px) + 12px); }
 .c-zongzhi{--cc:#4D7C0F;--cbg:#F5FAEA;--cbd:#DCE8C2}
 .c-anquan{--cc:#1B4E8F;--cbg:#EFF4FB;--cbd:#CBDCF0}
 .c-sanguan{--cc:#A63A73;--cbg:#FBF0F6;--cbd:#EFD3E3}
+.c-jiankang{--cc:#0E9384;--cbg:#EFFBF8;--cbd:#C3EBE3}
 .c-other{--cc:#5F6B7C;--cbg:#F5F6F9;--cbd:#E1E5EC}
 .au-cat{
   background:var(--cbg); color:var(--cc); border:1px solid var(--cbd);

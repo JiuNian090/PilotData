@@ -7,6 +7,7 @@
  *   3. 一般/高度关注作风类、高度健康类提示里补「需三人制」；预防关注类不补
  *   4. 三人制已满足（机组 3 人）时降为 info，不制造假红线
  *   5. 台账不参与审班：台账有、名单没有的人不再提示；排班表标★只提示“类别未识别”
+ *   6. 类别识别：健康类在审班页有「健康类」标签与配色（不再落未分类）
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -109,6 +110,27 @@ ok(risksOf(d.flights[0], "A02").length === 0, "台账有、名单没有 → 不�
 d = A.parseSheets(sheet("[90001] 钱九(329:CAPT ★)"), D2, "x.xlsx");
 const a03 = risksOf(d.flights[0], "A03");
 ok(a03.length === 1 && /关注类别未识别/.test(a03[0].text) && !/台账/.test(a03[0].text), "排班表标★但名单无该人 → A03 只提示类别未识别");
+
+/* 8. 类别识别：健康类必须能在审班页出标签 */
+sandbox.SZAuditData = A;
+sandbox.SZUI = { esc: (s) => String(s) };
+vm.runInContext(fs.readFileSync(path.join(ROOT, "web/assets/views/audit.js"), "utf8"), sandbox);
+const V = sandbox.SZAuditView;
+ok(V && typeof V.catOf === "function", "审班视图导出 catOf（供类别识别回归）");
+const catOf = (c) => V.catOf({ zk: { cat: c } });
+ok(catOf("健康类").key === "jiankang" && catOf("健康类").label === "健康类",
+  "「健康类」在审班页识别为健康类，不再落「未分类」");
+ok(catOf("三关").key === "sanguan" && catOf("作风类").key === "zuofeng" && catOf("技术类").key === "jishu",
+  "既有类别（三关/作风/技术）识别不受影响");
+ok(catOf("").key === "other", "无类别时仍为未分类");
+const themeCss = fs.readFileSync(path.join(ROOT, "web/assets/theme.css"), "utf8");
+const auditCss = fs.readFileSync(path.join(ROOT, "web/assets/audit.css"), "utf8");
+ok(themeCss.includes(".c-jiankang{") && auditCss.includes(".c-jiankang{"),
+  "theme.css / audit.css 都有健康类配色 .c-jiankang");
+const v2Css = fs.readFileSync(path.join(ROOT, "web/assets/v2.css"), "utf8");
+const teamJs = fs.readFileSync(path.join(ROOT, "web/assets/views/team.js"), "utf8");
+ok(v2Css.includes(".chip.teal{") && teamJs.indexOf('return "teal"') >= 0,
+  "台账页健康类用 teal 胶囊（v2.css + team.js）");
 
 console.log(fail ? "RESULT: FAIL " + fail + " 项" : "RESULT: PASS");
 process.exit(fail ? 1 : 0);

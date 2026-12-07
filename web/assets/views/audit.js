@@ -15,7 +15,7 @@
   ];
 
   /* 关注类别色：只标识“哪一类关注”，不表示风险高低；风险仍由红/橙/黄承担。
-     依据 4.1：三新（新机长/新高阶/新改装）、技术、作风、综治、安全、三关（关注/关爱/关心）。 */
+     依据 4.1：三新（新机长/新高阶/新改装）、技术、作风、综治、安全、三关（关注/关爱/关心）、健康。 */
   const CATS = {
     sanxin: { key: "sanxin", label: "三新类", color: "#7F56D9", bg: "#F4F3FF", bd: "#D9D6FE" },
     jishu: { key: "jishu", label: "技术类", color: "#EAAA08", bg: "#FEFBE8", bd: "#FDE272" },
@@ -23,9 +23,10 @@
     zongzhi: { key: "zongzhi", label: "综治类", color: "#4D7C0F", bg: "#F7FEE7", bd: "#D9F99D" },
     anquan: { key: "anquan", label: "安全类", color: "#3538CD", bg: "#EEF4FF", bd: "#C7D7FE" },
     sanguan: { key: "sanguan", label: "三关类", color: "#DD2590", bg: "#FDF2FA", bd: "#FCCEEE" },
+    jiankang: { key: "jiankang", label: "健康类", color: "#0E9384", bg: "#EFFBF8", bd: "#C3EBE3" },
     other: { key: "other", label: "未分类", color: "#667085", bg: "#F2F4F7", bd: "#E4E7EC" }
   };
-  const CAT_ORDER = ["sanxin", "jishu", "zuofeng", "zongzhi", "anquan", "sanguan", "other"];
+  const CAT_ORDER = ["sanxin", "jishu", "zuofeng", "zongzhi", "anquan", "sanguan", "jiankang", "other"];
   const FILTER_KEY = "sz_audit_filter_v1";
   function readFilter() {
     try { return JSON.parse(localStorage.getItem(FILTER_KEY) || "{}") || {}; } catch (e) { return {}; }
@@ -58,6 +59,7 @@
     else if (raw.indexOf("技术") >= 0) key = "jishu";
     else if (raw.indexOf("综治") >= 0) key = "zongzhi";
     else if (raw.indexOf("安全") >= 0) key = "anquan";
+    else if (raw.indexOf("健康") >= 0) key = "jiankang";
     const d = CATS[key], sub = catSub(key, all);
     return { key: key, label: sub ? d.label.replace(/类$/, "") + "·" + sub : d.label, color: d.color, bg: d.bg, bd: d.bd, raw: raw, reason: reason };
   }
@@ -1218,6 +1220,7 @@
     render: renderTab,
     topbar: topbar,
     dataSourceCard: dataSourceCard,
-    scope: scopeNow
+    scope: scopeNow,
+    catOf: catOf /* 纯函数，供回归测试校验类别识别；视图内部仍只用 catChip。 */
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);

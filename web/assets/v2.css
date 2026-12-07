@@ -384,6 +384,7 @@ body.drawer-open .drawer .body{overscroll-behavior:contain}
 .chip.amber{color:#8A5600;background:#FDF1DF;border-color:#F3D8AE}
 .chip.yellow{color:#7A6100;background:#FBF6DD;border-color:#EBDFA8}
 .chip.green{color:#0F6B47;background:#E7F4EC;border-color:#BFE1CD}
+.chip.teal{color:#0B665B;background:#E9F7F4;border-color:#C4E8E2}
 .chip.gray{color:#5B6B7C;background:#F1F4F8;border-color:#E0E7EF}
 .chip.navy{color:var(--navy-700);background:var(--navy-50);border-color:var(--navy-100)}
 .chip.purple{color:#5E3A91;background:#F4EEFB;border-color:#DDD0EF}
