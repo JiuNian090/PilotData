@@ -1,6 +1,6 @@
 /* 审班提示数据层：解析本基地 320/330 飞行任务表（打印版 Sheet1 + 180 天 Sheet2），
-   结合人员台账与重点人员管控生成只读提示。纯浏览器、本机解析，不上传。
-   本文件只做“数据 + 规则”，不做审批、不记录结论。 */
+   结合人员台账与重点人员名单（管理员上传、云端广播精简版）生成只读提示。
+   本文件只做“数据 + 规则”，不做审批、不记录结论；审班表本身仍在本机解析。 */
 (function (root) {
   "use strict";
 
@@ -126,6 +126,53 @@
     return out;
   }
 
+  /* ---------- 重点人员名单（管理员上传，云端只广播精简版） ---------- */
+  /* 名单条目形如 {id,name,dept,cats:[{k,l}]}；台账里的 zk 可能是老格式 {cat,level}。
+     两种都归一到 cats 再用，「作风类/技术类」才算互斥，「健康类」才谈三人制。 */
+  function zkCats(z) {
+    if (!z) return [];
+    if (Array.isArray(z.cats) && z.cats.length) return z.cats;
+    const t = s(z.cat);
+    if (!t || t === "未分类") return [];
+    return t.split(/[、,，/]/).map(s).filter(Boolean).map(function (k) { return { k: k, l: s(z.level) }; });
+  }
+  function zkExclusive(z) {
+    return zkCats(z).some(function (c) { return c.k === "作风类" || c.k === "技术类"; });
+  }
+  function zkCatText(z) {
+    const ks = zkCats(z).map(function (c) { return c.k; });
+    return ks.length ? ks.join("、") : (z && z.cat) || "未分类";
+  }
+  /* 知识库 4.2：一般/高度关注的作风类、高度关注的健康类 → 需三人制；预防类不触发 */
+  function zkNeeds3(z) {
+    return zkCats(z).some(function (c) {
+      if (c.k === "作风类") return /高度关注|一般关注/.test(s(c.l));
+      if (c.k === "健康类") return /高度关注/.test(s(c.l));
+      return false;
+    });
+  }
+  function rosterItems() {
+    try {
+      const F = root.SZFocusData;
+      if (!F || typeof F.load !== "function") return [];
+      const store = F.load();
+      return (store && Array.isArray(store.items)) ? store.items : [];
+    } catch (e) { return []; }
+  }
+  function rosterZk(it, base) {
+    const cats = (it.cats || []).map(function (c) { return { k: s(c.k), l: s(c.l) }; });
+    const first = cats[0] || { k: "未分类", l: "未定级" };
+    return {
+      cat: cats.length ? cats.map(function (c) { return c.k; }).join("、") : "未分类",
+      level: first.l || "未定级",
+      reason: (base && base.reason) || "",
+      grade: (base && base.grade) || "",
+      cats: cats,
+      dept: s(it.dept),
+      fromRoster: true
+    };
+  }
+
   function context(D) {
     const peopleById = new Map(), byName = new Map(), dupName = new Set();
     ((D && D.people) || []).forEach((p) => {
@@ -167,6 +214,15 @@
       if (!zkById.has(id)) zkById.set(id, z);
       const n = s(p.name);
       if (n && !zkByName.has(n)) zkByName.set(n, z);
+    });
+    // 名单优先：管理员上传的名单比台账新，命中就覆盖分类/级别；台账里有原因/措施时保留。
+    rosterItems().forEach(function (it) {
+      const id = s(it.id), name = s(it.name);
+      if (!id && !name) return;
+      const base = (id && zkById.get(id)) || (name && zkByName.get(name)) || null;
+      const z = rosterZk(it, base);
+      if (id) zkById.set(id, z);
+      if (name) zkByName.set(name, z);
     });
     return { peopleById, byName, zkById, zkByName };
   }
@@ -343,11 +399,15 @@
       const caps = crew.filter((c) => /^(CAP|CAT)/.test(c.rank || ""));
       const fos = crew.filter((c) => /^FO/.test(c.rank || ""));
       const zkCrew = crew.filter((c) => c.zk);
+      // 互斥只数「作风类/技术类」：三关、健康类不是“最多 1 名”的管控口径。
+      const zkExcl = zkCrew.filter((c) => zkExclusive(c.zk));
 
       if (!f.backup) {
-        if (zkCrew.length >= 2) add("red", "同组 " + zkCrew.length + " 名关注人员，超过每套机组最多 1 名", "A01");
+        if (zkExcl.length >= 2) add("red", "同组 " + zkExcl.length + " 名关注人员，超过每套机组最多 1 名", "A01");
         zkCrew.forEach((c) => {
-          add("amber", c.name + "·" + c.zk.cat + "·" + (c.zk.level || "未定级") + "，关注人员搭组，需核对", "A02");
+          // 列表头：姓名·类别·级别；一般/高度作风类、高度健康类再补“需三人制”
+          const tail = zkNeeds3(c.zk) ? "，需三人制" : "";
+          add("amber", c.name + "·" + zkCatText(c.zk) + "·" + (c.zk.level || "未定级") + "，关注人员搭组，需核对" + tail, "A02");
         });
         crew.filter((c) => c.star && !c.zk).forEach((c) => {
           add("amber", c.name + " 排班表标★关注人员（未匹配到台账级别）", "A03");
@@ -468,13 +528,15 @@
       if (!d || d.v !== VERSION || !Array.isArray(d.flights)) return null;
       // 旧存档可能是在台账 raw 未就绪时解析的，按当前台账/人员模型补一次分类。
       const ctx = context(root.DATA || {});
+      // 名单/台账都可能更新：以当前上下文为准重建每个人的 zk，再重算提示。
       d.flights.forEach(function (f) {
         (f.crew || []).forEach(function (c) {
-          if (c.zk && c.zk.cat && c.zk.cat !== "未分类") return;
-          const z = (c.id && ctx.zkById.get(String(c.id))) || (c.name && ctx.zkByName.get(c.name));
-          if (z) c.zk = z;
+          const z = (c.id && ctx.zkById.get(String(c.id))) || (c.name && ctx.zkByName.get(c.name)) || null;
+          c.zk = z;
         });
       });
+      evaluate(d.flights);
+      d.stats = stats(d);
       return d;
     } catch (e) { return null; }
   }

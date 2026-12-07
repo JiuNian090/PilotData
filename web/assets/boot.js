@@ -92,6 +92,9 @@
   function purgeLocal() {
     clearCache();
     try { sessionStorage.removeItem(SYNCED_KEY); } catch (e) {}
+    // 名单缓存与角色也要清：共用机上 A 退出后 B 不能继承管理员身份或看到残留名单
+    try { if (root.SZFocusData && root.SZFocusData.clearLocal) root.SZFocusData.clearLocal(); } catch (e) {}
+    try { if (root.SZSession && root.SZSession.clear) root.SZSession.clear(); } catch (e) {}
   }
   function purgeCaches() {
     if (!root.caches || !root.caches.keys) return Promise.resolve();
@@ -147,6 +150,8 @@
     ["SZTrainingUtil", "training-util.js"],
     ["SZAuditData", "audit-data.js"],
     ["SZAUDIT_KB", "audit-kb.js"],
+    ["SZSession", "session.js"],
+    ["SZFocusData", "focus-data.js"],
     ["SZAlerts", "views/alerts.js"],
     ["SZCockpit", "views/cockpit.js"],
     ["SZRoster", "views/roster.js"],
@@ -213,6 +218,11 @@
     purgeLocal();
     purgeCaches();
   }
+
+  /* 身份和名单尽早开始问：普通用户只拿精简名单；本机 Excel 模式直接视作管理员。
+     真正的拦截在 worker：普通用户即使改前端也拿不到完整名单、改不了云端。 */
+  if (root.SZSession && root.SZSession.ensure) root.SZSession.ensure();
+  if (root.SZFocusData && root.SZFocusData.ensure) root.SZFocusData.ensure();
 
   /* ---------- 1/2/3. 已有数据 + 云端快照 ---------- */
   let cached = readCache();

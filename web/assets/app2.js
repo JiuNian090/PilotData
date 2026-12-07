@@ -850,7 +850,14 @@ const NAV_FLAT = [];
       try { history.replaceState(null, "", location.pathname + location.search + "#/overview"); }
       catch (e) { location.hash = "#/overview"; }
     }
-    route();
+    /* 身份（管理员/普通）与精简名单先就位，再渲染：否则普通用户会先看到管理员按钮/两列原因。 */
+    const readySession = root.SZSession && root.SZSession.ensure ? root.SZSession.ensure() : Promise.resolve();
+    const readyFocus = root.SZFocusData && root.SZFocusData.ensure ? root.SZFocusData.ensure() : Promise.resolve();
+    Promise.all([readySession, readyFocus]).then(function () {
+      // 名单晚到时，按最新名单重算本机审班提示
+      try { if (root.SZAuditData && root.SZAuditData.load) root.SZAuditData.load(); } catch (e) {}
+      route();
+    }, function () { route(); });
     window.addEventListener("hashchange", route);
     window.addEventListener("resize", function () {
       const tb = document.querySelector(".topbar");

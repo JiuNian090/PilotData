@@ -17,14 +17,19 @@
  * 没配置 LEDGER / INGEST_TOKEN 时这两条接口自然失效，站点与原来一模一样。
  */
 
-import { handleAudit, handleAuditAcks, handleIngest, handleLedger } from "./ledger-api.js";
+import { handleAudit, handleAuditAcks, handleFocus, handleIngest, handleLedger } from "./ledger-api.js";
 
 const COOKIE = "szx_gate";
 const LOCAL_COOKIE = "szx_local";
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 7; // 7 天：按"最近一次打开"滚动续期
 const RENEW_AFTER = 60 * 60 * 6;         // 6 小时内的重复请求不再重发 cookie，避免每次加载都写
-const SCOPE = "szx-gate-v1";             // 改这个字符串 = 让所有已发出去的 cookie 立刻失效
-const LOCAL_SCOPE = "szx-local-v1";      // 本地 Excel 模式的 cookie：能看页面，读不到云端
+/* 两个密码：SITE_PASSWORD=普通用户，ADMIN_PASSWORD=管理员。
+   管理员能上传/清除审班表、上传/删除重点人员名单；普通用户只能同步与清除本机。 */
+const ROLE_ADMIN = "admin";
+const ROLE_USER = "user";
+const ROLE_LOCAL = "local";              // 登录页选 Excel 进入：能看页面，读不到云端
+const SCOPE = "szx-gate-v2";             // v2 = 令牌带角色；改这个字符串 = 旧 cookie 全部失效
+const LOCAL_SCOPE = "szx-local-v2";      // 本地 Excel 模式的 cookie（角色固定 local）
 const LOCAL_TICKET_TTL = 120;            // 本地模式的一次性票据：2 分钟内必须兑换
 const LOCAL_SESSION_MAX_AGE = 60 * 60;   // 兑换后的本地会话：1 小时，不滚动续期
 const LOCAL_TICKET_KEY = "local-ticket:";
@@ -32,6 +37,8 @@ const RATE_LOGIN_MAX = 8;        // 每个 IP 10 分钟能试错的次数
 const RATE_LOGIN_WINDOW = 600;
 const RATE_LEDGER_MAX = 60;      // 每个 IP 每分钟能读台账的次数
 const RATE_LEDGER_WINDOW = 60;
+const RATE_FOCUS_MAX = 30;       // 名单是机密：读接口单独限流，比台账更严
+const RATE_FOCUS_WINDOW = 60;
 const rateMemo = new Map();      // 没绑 KV 时的兜底计数（只在当前 isolate 内有效）
 
 // PWA 安装器（iOS 的“添加到主屏幕”、华为/小米浏览器）取图标和清单时不带 cookie。
@@ -65,12 +72,20 @@ export default {
     // AirScript 推送：独立 Bearer 鉴权，不经过密码门（服务端到服务端）
     if (url.pathname === "/api/ingest") return handleIngest(request, env);
 
-    const expected = env && env.SITE_PASSWORD;
-    // 没配密码：完全放行（本机 wrangler dev、或不想设密码的部署）
-    if (!expected) {
+    // 两个密码：普通用户（SITE_PASSWORD）与管理员（ADMIN_PASSWORD）。
+    // 只配管理员也能用，但普通用户就登不进来；一个都不配 = 完全放行（本机开发/不设防部署）。
+    const userPw = typeof (env && env.SITE_PASSWORD) === "string" ? env.SITE_PASSWORD : "";
+    const adminPw = typeof (env && env.ADMIN_PASSWORD) === "string" ? env.ADMIN_PASSWORD : "";
+    /* 本地 Excel 模式没有密码，用管理员密码（没有就用普通密码）签本地会话，防止被伪造。 */
+    const localSecret = adminPw || userPw;
+
+    // 没配密码：完全放行，身份按管理员
+    if (!userPw && !adminPw) {
+      if (url.pathname === "/api/session") return sessionJson({ role: ROLE_ADMIN, admin: true, cloud: true, gate: false, local: false });
       if (url.pathname === "/api/ledger") return serveLedger(request, env);
-      if (url.pathname === "/api/audit/acks") return handleAuditAcks(request, env);
-    if (url.pathname === "/api/audit") return handleAudit(request, env);
+      if (url.pathname === "/api/audit/acks") return handleAuditAcks(request, env, { role: ROLE_ADMIN });
+      if (url.pathname === "/api/audit") return handleAudit(request, env, { role: ROLE_ADMIN });
+      if (url.pathname === "/api/focus") return serveFocus(request, env, { role: ROLE_ADMIN });
       return serve();
     }
 
@@ -105,7 +120,7 @@ export default {
       if (mode === "local") {
         const nonce = randomNonce();
         const ts = nowSec();
-        const ticket = await signLocalTicket(expected, ts, nonce);
+        const ticket = await signLocalTicket(localSecret, ts, nonce);
         if (env && env.LEDGER) {
           try {
             await env.LEDGER.put(LOCAL_TICKET_KEY + nonce, "1", { expirationTtl: LOCAL_TICKET_TTL });
@@ -119,8 +134,13 @@ export default {
         h.set("X-Gate-KV", kvHeader(env)["X-Gate-KV"]);
         return new Response(null, { status: 303, headers: h });
       }
-      if (await sameSecret(given, expected)) {
-        const token = await signToken(expected, nowSec());
+      // 管理员密码优先：同一个密码同时命中两边时按管理员处理
+      if (adminPw && (await sameSecret(given, adminPw))) {
+        const token = await signToken(adminPw, nowSec(), ROLE_ADMIN);
+        return redirectWithCookie("/?entry=cloud", COOKIE, token);
+      }
+      if (userPw && (await sameSecret(given, userPw))) {
+        const token = await signToken(userPw, nowSec(), ROLE_USER);
         return redirectWithCookie("/?entry=cloud", COOKIE, token);
       }
       // 每个 IP 10 分钟最多试错 8 次（可用 env.RATE_LOGIN_MAX 调）；超了直接 429，不再 sleep 400ms 陪跑
@@ -135,11 +155,11 @@ export default {
     // 本地模式票据兑换：GET /?entry=local&t=… → 换成 1 小时本地会话，并把 t 从地址里去掉。
     // 兑换即失效（绑了 KV 时会删掉票据），所以同一个 t 不能反复用来续命。
     if (url.pathname === "/" && url.searchParams.get("entry") === "local" && url.searchParams.get("t")) {
-      const hit = await verifyLocalTicket(url.searchParams.get("t"), expected);
+      const hit = await verifyLocalTicket(url.searchParams.get("t"), localSecret);
       if (!hit || !(await consumeTicket(env, hit.nonce))) {
         return loginPage("本地模式票据已失效，请重新选择工作簿。", 401);
       }
-      const token = await signToken(expected, nowSec(), LOCAL_SCOPE);
+      const token = await signToken(localSecret, nowSec(), ROLE_LOCAL, LOCAL_SCOPE);
       return redirectWithCookie("/?entry=local", LOCAL_COOKIE, token, LOCAL_SESSION_MAX_AGE);
     }
 
@@ -155,29 +175,32 @@ export default {
       return serve();
     }
 
-    // 已登录：放行；cookie 超过 6 小时就顺手续期，实现"7 天按最近一次打开滚动"
+    // 已登录：按令牌里的角色放行；cookie 超过 6 小时就顺手续期，实现"7 天按最近一次打开滚动"
     const token = readCookie(request.headers.get("Cookie"), COOKIE);
-    const hit = token ? await verifyToken(token, expected) : null;
+    const hit = token ? await verifyToken(token, { admin: adminPw, user: userPw }) : null;
     if (hit) {
+      if (url.pathname === "/api/session") return sessionJson({ role: hit.role, admin: hit.role === ROLE_ADMIN, cloud: true, gate: true, local: false });
       if (url.pathname === "/api/ledger") return serveLedger(request, env);
-      if (url.pathname === "/api/audit/acks") return handleAuditAcks(request, env);
-    if (url.pathname === "/api/audit") return handleAudit(request, env);
+      if (url.pathname === "/api/audit/acks") return handleAuditAcks(request, env, { role: hit.role });
+      if (url.pathname === "/api/audit") return handleAudit(request, env, { role: hit.role });
+      if (url.pathname === "/api/focus") return serveFocus(request, env, { role: hit.role });
       const res = await serve();
       if (hit.age <= RENEW_AFTER) return res;
-      const fresh = await signToken(expected, nowSec());
+      const fresh = await signToken(hit.role === ROLE_ADMIN ? adminPw : userPw, nowSec(), hit.role);
       const headers = new Headers(res.headers);
       headers.append("Set-Cookie", cookieHeader(fresh, COOKIE_MAX_AGE));
       return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
     }
 
-    // 本地 Excel 模式：页面可以看，云端台账接口一律拒绝（要密码）。
+    // 本地 Excel 模式：页面可以看，云端接口一律拒绝（要密码）。
     // 本地会话 1 小时、不滚动续期：超时后要重新选工作簿，共用机上不会一留一星期。
     const localToken = readCookie(request.headers.get("Cookie"), LOCAL_COOKIE);
     const localHit = localToken
-      ? await verifyToken(localToken, expected, LOCAL_SCOPE, LOCAL_SESSION_MAX_AGE)
+      ? await verifyToken(localToken, { local: localSecret }, LOCAL_SCOPE, LOCAL_SESSION_MAX_AGE)
       : null;
     if (localHit) {
-      if (url.pathname === "/api/ledger" || url.pathname === "/api/audit" || url.pathname === "/api/audit/acks") {
+      if (url.pathname === "/api/session") return sessionJson({ role: ROLE_LOCAL, admin: false, cloud: false, gate: true, local: true });
+      if (url.pathname === "/api/ledger" || url.pathname === "/api/audit" || url.pathname === "/api/audit/acks" || url.pathname === "/api/focus") {
         return new Response(JSON.stringify({ ok: false, error: "cloud_locked" }), {
           status: 401,
           headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
@@ -252,6 +275,32 @@ async function serveLedger(request, env) {
   return res;
 }
 
+async function serveFocus(request, env, ctx) {
+  const limit = Number(env.RATE_FOCUS_MAX) || RATE_FOCUS_MAX;
+  if (!(await rateHit(env, "focus", ipOf(request), limit, RATE_FOCUS_WINDOW))) {
+    return new Response(JSON.stringify({ ok: false, error: "rate_limited" }), {
+      status: 429,
+      headers: Object.assign({
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Retry-After": String(RATE_FOCUS_WINDOW),
+      }, kvHeader(env)),
+    });
+  }
+  const res = await handleFocus(request, env, ctx);
+  try { res.headers.set("X-Gate-KV", kvHeader(env)["X-Gate-KV"]); } catch {}
+  return res;
+}
+
+/* 当前身份：前端据此决定显示管理员按钮还是普通按钮（不单独暴露密码是否配置） */
+function sessionJson(body) {
+  return new Response(JSON.stringify(Object.assign({ ok: true }, body)), {
+    status: 200,
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+  });
+}
+
+/* 测试用：清空内存限流计数 */
 export function __resetRate() {
   rateMemo.clear();
 }
@@ -292,7 +341,7 @@ async function verifyLocalTicket(ticket, password) {
   const ts = Number(raw);
   const age = nowSec() - ts;
   if (age < -60 || age > LOCAL_TICKET_TTL) return null;
-  if (!(await sameSecret(sig, await sign(password, ts, ticketScope(nonce))))) return null;
+  if (!(await sameSecret(sig, await sign(password, ts, ticketScope(nonce), ROLE_LOCAL)))) return null;
   return { ts, age, nonce };
 }
 
@@ -309,35 +358,39 @@ async function consumeTicket(env, nonce) {
 }
 
 /**
- * 令牌 = 签发时间戳 + HMAC(密码, SCOPE|时间戳)
+ * 令牌 = 签发时间戳 + 角色 + HMAC(密码, "SCOPE|角色|时间戳")
+ * 带角色才能区分管理员/普通：管理员令牌用管理员密码签，普通令牌用普通密码签，
+ * 伪造角色拿不到对应密码的 HMAC，所以改角色等于重签。
  * 带上时间戳才能算"距上次打开多久"：7 天内有效，超过就要求重输；
  * 每次有效期过半（6 小时）再访问时换发新令牌，把 7 天重新开始算。
- * scope 区分"密码进入"和"本地 Excel 进入"两种身份。
  */
-export async function signToken(password, ts, scope) {
-  return ts + "." + (await sign(password, ts, scope || SCOPE));
+export async function signToken(password, ts, role, scope) {
+  const r = role || ROLE_USER;
+  return ts + "." + r + "." + (await sign(password, ts, scope || SCOPE, r));
 }
 
-/* 本地模式一次性票据：ts.nonce.sig，sig = HMAC(密码, "szx-local-ticket|nonce"|ts) */
+/* 本地模式一次性票据：ts.nonce.sig，sig = HMAC(密码, "szx-local-ticket|nonce"|local|ts) */
 export async function signLocalTicket(password, ts, nonce) {
-  return ts + "." + nonce + "." + (await sign(password, ts, ticketScope(nonce)));
+  return ts + "." + nonce + "." + (await sign(password, ts, ticketScope(nonce), ROLE_LOCAL));
 }
 
-async function verifyToken(token, password, scope, maxAge) {
-  const dot = token.indexOf(".");
-  if (dot <= 0) return null;
-  const raw = token.slice(0, dot);
+/* 校验密码门 cookie：secrets 形如 { admin: 密码, user: 密码 }；角色从令牌里读，再用对应密码验签。 */
+async function verifyToken(token, secrets, scope, maxAge) {
+  const parts = String(token || "").split(".");
+  if (parts.length !== 3) return null;
+  const raw = parts[0], role = parts[1], sig = parts[2];
   if (!/^\d{10}$/.test(raw)) return null;
+  const secret = secrets && Object.prototype.hasOwnProperty.call(secrets, role) ? secrets[role] : "";
+  if (!secret) return null;
   const ts = Number(raw);
-  const sig = token.slice(dot + 1);
-  if (!(await sameSecret(sig, await sign(password, ts, scope || SCOPE)))) return null;
+  if (!(await sameSecret(sig, await sign(secret, ts, scope || SCOPE, role)))) return null;
   const age = nowSec() - ts;
   if (age < -60) return null;              // 未来时间戳（时钟被改）不认
   if (age > (maxAge || COOKIE_MAX_AGE)) return null; // 超过有效期没打开
-  return { ts, age };
+  return { ts, age, role };
 }
 
-async function sign(password, ts, scope) {
+async function sign(password, ts, scope, role) {
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey(
     "raw",
@@ -346,7 +399,7 @@ async function sign(password, ts, scope) {
     false,
     ["sign"],
   );
-  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(scope + "|" + ts));
+  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(scope + "|" + role + "|" + ts));
   return b64url(new Uint8Array(sig));
 }
 
@@ -637,3 +690,4 @@ function escapeHtml(s) {
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
   );
 }
+

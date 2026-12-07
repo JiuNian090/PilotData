@@ -41,6 +41,8 @@ const REQUIRED = [
   ["SZTrainingText", "training-lite.js"],
   ["SZTrainingKB", "training-kb.js"],
   ["SZTrainingUtil", "training-util.js"],
+  ["SZSession", "session.js"],
+  ["SZFocusData", "focus-data.js"],
   ["SZAuditData", "audit-data.js"],
   ["SZAUDIT_KB", "audit-kb.js"],
   ["SZAlerts", "views/alerts.js"],

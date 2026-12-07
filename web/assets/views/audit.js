@@ -941,16 +941,21 @@
     });
   }
 
-  /* 数据页的“审班数据源”卡片 */
+  /* 数据页的“审班数据源”卡片。
+     普通用户：只有「同步」「清除」两个按钮（名单与云端发布都由管理员做，普通连人数/更新时间都看不到）。
+     管理员：保留导入/上传云端/清除云端，另加“重点人员名单”的上传、替换、清除。 */
   function dataSourceCard(opts) {
     opts = opts || {};
     const box = U.el("div", "au-src");
-    const inp = U.el("input");
-    inp.type = "file"; inp.accept = ".xlsx"; inp.style.display = "none";
-    box.appendChild(inp);
     let A = load();
     let skipPull = false;
 
+    function session() { return root.SZSession || null; }
+    function isAdmin() {
+      const SS = session();
+      return !SS || !SS.isAdmin ? true : SS.isAdmin();
+    }
+    function toast(msg, bad) { if (opts.toast) opts.toast(msg, bad); }
     function unitStats() {
       const n = A ? unitFlights(A).length : 0;
       const c = A ? unitCrewCount(A) : 0;
@@ -959,34 +964,85 @@
     function clockOf(iso) {
       try { return new Date(iso).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false }); } catch (e) { return ""; }
     }
+    function fullTime(iso) {
+      if (!iso) return "—";
+      try { return new Date(iso).toLocaleString("zh-CN", { hour12: false }); } catch (e) { return String(iso); }
+    }
+
+    /* 管理员专属：名单状态区（普通用户不渲染这一段，页面上不出现名单入口/人数/更新时间） */
+    function focusHtml() {
+      const F = root.SZFocusData;
+      const store = F && F.load();
+      const st = (store && store.stats) || null;
+      const c = (st && st.cats) || {};
+      const tag = !store ? "无名单" : (store.cloud ? "已发布云端" : "仅本机");
+      const meta = store
+        ? "更新 " + U.esc(fullTime(store.at || store.fetchedAt)) + " · " + U.esc(store.source || "重点人员名单") + " · 普通用户只能看到审班提示里的类别"
+        : "尚未上传名单；上传后本机审班提示立即按新名单重算，并同步云端。";
+      return '<div class="focus-admin"><div class="top"><div><div class="nm">重点人员名单（机密）<span class="tag' + (store ? " on" : "") + '">' + tag + "</span></div>" +
+        '<div class="meta">' + meta + "</div></div>" +
+        '<div class="acts"><button class="btn" data-a="focusImport">' + (store ? "替换名单" : "上传名单") + "</button>" +
+        (store && store.cloud ? '<button class="btn danger" data-a="focusClear">清除云端名单</button>' : "") + "</div></div>" +
+        (st ? '<div class="stats"><div class="st"><span>在控人数</span><b>' + (st.people || 0) + " 人</b></div>" +
+          '<div class="st"><span>作风类</span><b>' + (c["作风类"] || 0) + " 人</b></div>" +
+          '<div class="st"><span>技术类</span><b>' + (c["技术类"] || 0) + " 人</b></div>" +
+          '<div class="st"><span>三关 / 健康</span><b>' + (c["三关"] || 0) + " / " + (c["健康类"] || 0) + "</b></div></div>" : "") +
+        '<div class="note">互斥统计只算作风类/技术类；三关只标注不加限制。名单不进入审班表本身，普通用户无法从这里导出名单。</div></div>';
+    }
+
     function paint() {
       A = load();
+      const admin = isAdmin();
       const st = A && A.stats ? A.stats : null;
       const shared = !!(A && A.sharedAt);
       const tag = A ? (shared ? "云端共享" : "本机 · 未同步") : "未导入";
-      const meta = A
-        ? "任务表日期 " + U.esc(A.date || "—") + " · " + (shared ? "全员更新 " + U.esc(clockOf(A.sharedAt)) + " · 所有登录者刷新可见" : "导入于 " + U.esc(A.importedAt || "—") + " · 仅本机，尚未同步")
-        : "独立于人员台账：只影响审班提示，不改台账、预警和晋升数据。";
-      box.innerHTML = '<input type="file" accept=".xlsx" style="display:none">' +
-        '<div class="top"><div><div class="nm">' + (A ? U.esc(A.source || "飞行任务表.xlsx") : "未导入") +
-        (A ? '<span class="tag on">' + tag + "</span>" : "") + "</div>" +
+      const meta = admin
+        ? (A
+          ? "任务表日期 " + U.esc(A.date || "—") + " · " + (shared ? "全员更新 " + U.esc(clockOf(A.sharedAt)) + " · 所有登录者刷新可见" : "导入于 " + U.esc(A.importedAt || "—") + " · 仅本机，尚未同步")
+          : "独立于人员台账：只影响审班提示，不改台账、预警和晋升数据。")
+        : (A
+          ? "任务表日期 " + U.esc(A.date || "—") + " · " + (shared ? "已同步全员版本" : "本机导入")
+          : "尚未同步。点「同步」获取管理员发布的最新审班提示。");
+      const acts = admin
+        ? (A ? '<button class="btn ghost" data-a="view">查看审班提示</button>' +
+            '<button class="btn" data-a="upload">' + (shared ? "重新上传云端" : "上传云端") + '</button>' +
+            '<button class="btn ghost" data-a="clearLocal">清除本地</button>' +
+            '<button class="btn danger" data-a="clearCloud">清除云端</button>' : "") +
+          '<button class="btn primary" data-a="import">' + (A ? "重新导入" : "导入审班表") + "</button>"
+        : '<button class="btn primary" data-a="sync">同步</button>' +
+          '<button class="btn ghost" data-a="clearLocal">清除</button>';
+      const name = admin
+        ? (A ? U.esc(A.source || "飞行任务表.xlsx") : "未导入")
+        : "审班提示";
+      const statsHtml = A ? '<div class="stats">' +
+        '<div class="st"><span>全基地</span><b>' + (st.flights || 0) + " 班</b></div>" +
+        '<div class="st"><span>本单位</span><b>' + unitStats() + "</b></div>" +
+        (admin ? '<div class="st"><span>重点人员（全基地）</span><b>' + (st.stars || 0) + " 人</b></div>" : "") +
+        '<div class="st"><span>未建档</span><b>' + (st.unmatched || 0) + " 人</b></div></div>" : "";
+      const note = admin
+        ? "本机导入仅保存在本机；上传云端后所有登录者可查看。清除本地仅影响本机；清除云端不影响本机数据。"
+        : "审班提示是只读的：同步获取全员最新版本，清除只影响本机。名单由管理员维护。";
+
+      box.innerHTML = '<input type="file" data-file="audit" accept=".xlsx" style="display:none">' +
+        '<input type="file" data-file="focus" accept=".xlsx" style="display:none">' +
+        '<div class="top"><div><div class="nm">' + name + (A ? '<span class="tag on">' + tag + "</span>" : "") + "</div>" +
         '<div class="meta">' + meta + "</div></div>" +
-        '<div class="acts">' + (A ? '<button class="btn ghost" data-a="view">查看审班提示</button>' +
-          '<button class="btn" data-a="upload">' + (shared ? "重新上传云端" : "上传云端") + '</button>' +
-          '<button class="btn ghost" data-a="clearLocal">清除本地</button>' +
-          (A ? '<button class="btn danger" data-a="clearCloud">清除云端</button>' : '') : "") +
-        '<button class="btn primary" data-a="import">' + (A ? "重新导入" : "导入审班表") + "</button></div></div>" +
-        (A ? '<div class="stats"><div class="st"><span>全基地</span><b>' + (st.flights || 0) + " 班</b></div>" +
-          '<div class="st"><span>本单位</span><b>' + unitStats() + "</b></div>" +
-          '<div class="st"><span>重点人员（全基地）</span><b>' + (st.stars || 0) + " 人</b></div>" +
-          '<div class="st"><span>未建档</span><b>' + (st.unmatched || 0) + " 人</b></div></div>" : "") +
-        '<div class="note">本机导入仅保存在本机；上传云端后所有登录者可查看。清除本地仅影响本机；清除云端不影响本机数据。</div>';
-      const file = box.querySelector('input[type="file"]');
+        '<div class="acts">' + acts + "</div></div>" +
+        statsHtml + '<div class="note">' + note + "</div>" +
+        (admin ? focusHtml() : "");
+
+      const file = box.querySelector('[data-file="audit"]');
       file.onchange = function () { if (file.files && file.files[0]) doImport(file.files[0]); };
+      const ffile = box.querySelector('[data-file="focus"]');
+      if (ffile) ffile.onchange = function () { if (ffile.files && ffile.files[0]) doFocusImport(ffile.files[0]); };
       const imp = box.querySelector('[data-a="import"]');
       if (imp) imp.onclick = function () { file.click(); };
+      const finp = box.querySelector('[data-a="focusImport"]');
+      if (finp) finp.onclick = function () { ffile.click(); };
       const view = box.querySelector('[data-a="view"]');
       if (view) view.onclick = function () { location.hash = "#/audit"; };
+      const sync = box.querySelector('[data-a="sync"]');
+      if (sync) sync.onclick = function () { doSync(sync); };
       const upload = box.querySelector('[data-a="upload"]');
       if (upload) upload.onclick = function () {
         if (!A) return;
@@ -994,7 +1050,7 @@
         const hasStar = crew.some(function (c) { return c.star; });
         const hasZk = crew.some(function (c) { return c.zk; });
         if (hasStar && !hasZk) {
-          if (opts.toast) opts.toast("本机数据缺少关注类别，无法覆盖云端。请刷新页面从云端同步，或重新导入最新任务表。", true);
+          toast("本机数据缺少关注类别，无法覆盖云端。请刷新页面从云端同步，或重新导入最新任务表。", true);
           return;
         }
         const isShared = !!A.sharedAt;
@@ -1009,11 +1065,11 @@
           upload.disabled = true; upload.textContent = "上传中…";
           S.pushCloud(A).then(function () {
             A = load(); paint();
-            if (opts.toast) opts.toast("已上传云端：" + (A.date || "") + " · " + (A.stats ? A.stats.flights : 0) + " 班");
+            toast("已上传云端：" + (A.date || "") + " · " + (A.stats ? A.stats.flights : 0) + " 班");
             if (opts.onChange) opts.onChange(A);
           }).catch(function (e) {
             paint();
-            if (opts.toast) opts.toast("上传云端失败：" + (e && e.message ? e.message : e), true);
+            toast("上传云端失败：" + (e && e.message ? e.message : e), true);
           });
         });
       };
@@ -1027,7 +1083,7 @@
           if (v !== "ok") return;
           skipPull = true;
           S.clear(); clearAcks(); A = null; paint(); skipPull = false;
-          if (opts.toast) opts.toast(shared ? "本机已清除；云端仍保留" : "已清除本机审班数据");
+          toast(shared ? "本机已清除；云端仍保留" : "已清除本机审班数据");
           if (opts.onChange) opts.onChange();
         });
       };
@@ -1043,15 +1099,102 @@
           S.clearCloud().then(function () {
             clearAcks();
             A = load(); paint();
-            if (opts.toast) opts.toast("云端已清除；本机审班表仍保留");
+            toast("云端已清除；本机审班表仍保留");
             if (opts.onChange) opts.onChange(A);
           }).catch(function (e) {
             paint();
-            if (opts.toast) opts.toast("清除云端失败：" + (e && e.message ? e.message : e), true);
+            toast("清除云端失败：" + (e && e.message ? e.message : e), true);
           });
         });
       };
+      const focusClear = box.querySelector('[data-a="focusClear"]');
+      if (focusClear) focusClear.onclick = function () {
+        U.ask({
+          title: "清除云端重点人员名单？",
+          desc: "清除后所有登录者的审班提示不再带名单类别（台账已有的关注人员仍会提示）。本机名单与审班表保留。",
+          options: [{ label: "清除云端名单", value: "ok", kind: "danger" }]
+        }).then(function (v) {
+          if (v !== "ok") return;
+          doFocusClear(focusClear);
+        });
+      };
     }
+
+    /* 管理员：上传/替换名单 → 发布到云端 → 本机审班提示按新名单重算并同步 */
+    async function doFocusImport(file) {
+      const F = root.SZFocusData;
+      const btn = box.querySelector('[data-a="focusImport"]');
+      if (btn) { btn.disabled = true; btn.textContent = "解析中…"; }
+      try {
+        const store = await F.parseFile(file);
+        const st = store.stats || {};
+        const c = st.cats || {};
+        const v = await U.ask({
+          title: "发布重点人员名单？",
+          desc: "解析到 " + (st.people || 0) + " 人（作风 " + (c["作风类"] || 0) + " · 技术 " + (c["技术类"] || 0) +
+            " · 三关 " + (c["三关"] || 0) + " · 健康 " + (c["健康类"] || 0) + (st.skipped ? "；跳过无员工号 " + st.skipped + " 行" : "") +
+            "）。发布后普通用户只在审班提示里看到类别，看不到名单内容；本机审班提示会立即重算并同步云端。",
+          options: [{ label: "发布到云端", value: "ok" }]
+        });
+        if (v !== "ok") { paint(); return; }
+        await F.pushCloud(store);
+        let resynced = false;
+        try {
+          const fresh = S.load();
+          if (fresh) { await S.pushCloud(fresh); resynced = true; }
+        } catch (e2) { resynced = false; }
+        paint();
+        toast("名单已发布：" + (st.people || 0) + " 人" + (resynced ? "，审班提示已按新名单重算并同步" : "；本机暂无需同步的审班表"));
+      } catch (e) {
+        paint();
+        toast("名单处理失败：" + (e && e.message ? e.message : e), true);
+      }
+    }
+
+    /* 管理员：清除云端名单 → 用台账兜底重算本机审班提示并同步 */
+    async function doFocusClear(btn) {
+      const F = root.SZFocusData;
+      if (btn) { btn.disabled = true; btn.textContent = "清除中…"; }
+      try {
+        await F.clearCloud();
+        let resynced = false;
+        try {
+          const fresh = S.load();
+          if (fresh) { await S.pushCloud(fresh); resynced = true; }
+        } catch (e2) { resynced = false; }
+        paint();
+        toast("云端名单已清除" + (resynced ? "，审班提示已按台账重算并同步" : ""));
+      } catch (e) {
+        paint();
+        toast("清除名单失败：" + (e && e.message ? e.message : e), true);
+      }
+    }
+
+    /* 普通用户：同步 = 云端精简名单 + 云端审班表 → 本机重算提示 */
+    async function doSync(btn) {
+      if (btn) { btn.disabled = true; btn.textContent = "同步中…"; }
+      const SS = session();
+      if (SS && SS.role && SS.role() === "local") {
+        if (btn) { btn.disabled = false; btn.textContent = "同步"; }
+        toast("本机 Excel 模式不能同步云端；请用密码登录后同步。", true);
+        return;
+      }
+      try {
+        const F = root.SZFocusData;
+        if (F && F.pullCloud) await F.pullCloud(true);
+        const d = await S.pullCloud();
+        A = load();
+        paint();
+        if (d) toast("已同步最新审班提示" + (d.date ? "：" + d.date : ""));
+        else if (A) toast("云端暂无可同步的审班表，已显示本机版本");
+        else toast("云端暂无审班表；请等管理员上传，或导入本机任务表。");
+        if (opts.onChange) opts.onChange(A);
+      } catch (e) {
+        paint();
+        toast("同步失败：" + (e && e.message ? e.message : e), true);
+      }
+    }
+
     async function doImport(file) {
       const btn = box.querySelector('[data-a="import"]');
       if (btn) { btn.disabled = true; btn.textContent = "解析中…"; }
@@ -1060,14 +1203,16 @@
         clearAcks();
         S.save(d);
         paint();
-        if (opts.toast) opts.toast("已导入本机：" + (d.date || file.name) + " · " + d.stats.flights + " 班；如需全员可见，请上传云端");
+        toast("已导入本机：" + (d.date || file.name) + " · " + d.stats.flights + " 班" + (isAdmin() ? "；如需全员可见，请上传云端" : ""));
         if (opts.onChange) opts.onChange(d);
       } catch (e) {
-        if (opts.toast) opts.toast("审班表处理失败：" + (e && e.message ? e.message : e), true);
+        toast("审班表处理失败：" + (e && e.message ? e.message : e), true);
         paint();
       }
     }
     paint();
+    // 身份是异步问服务端的：先按“普通”画（不闪管理员按钮），拿到角色再补画一次。
+    if (session() && session().ensure) session().ensure().then(function () { paint(); });
     if (!skipPull && (!A || (A && A.sharedAt))) {
       if (S && S.pullCloud) S.pullCloud().then(function (d) { if (d) { A = d; paint(); } });
     }

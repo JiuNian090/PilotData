@@ -206,11 +206,13 @@ const ACK_MAX = 256 * 1024;
 
 /**
  * GET    /api/audit   读取全员共享的审班表
- * PUT    /api/audit   覆盖写入（只在密码门之后调用）
- * DELETE /api/audit   清除全员共享的审班表
+ * PUT    /api/audit   覆盖写入（仅管理员：上传/重新上传云端）
+ * DELETE /api/audit   清除全员共享的审班表（仅管理员）
+ * ctx 由 gate.js 传入 { role: "admin" | "user" }；无 ctx 视为内部调用（测试/直连）按管理员处理。
  */
-export async function handleAudit(request, env) {
+export async function handleAudit(request, env, ctx) {
   if (!env || !env.LEDGER) return json({ ok: false, error: "kv_not_bound" }, 503);
+  const admin = !ctx || ctx.role === "admin";
 
   if (request.method === "GET" || request.method === "HEAD") {
     const raw = await env.LEDGER.get(AUDIT_KEY);
@@ -226,6 +228,8 @@ export async function handleAudit(request, env) {
       },
     });
   }
+
+  if (!admin) return json({ ok: false, error: "forbidden" }, 403);
 
   if (request.method === "DELETE") {
     await env.LEDGER.delete(AUDIT_KEY);
@@ -279,8 +283,14 @@ function validAckId(id) {
   return typeof id === "string" && id.length >= 5 && id.length <= 240;
 }
 
-export async function handleAuditAcks(request, env) {
+/**
+ * GET    /api/audit/acks  读取全员已阅标记
+ * POST   /api/audit/acks  标记/撤销已阅（普通用户可用，共享给全员）
+ * DELETE /api/audit/acks  清空已阅（仅管理员）
+ */
+export async function handleAuditAcks(request, env, ctx) {
   if (!env || !env.LEDGER) return json({ ok: false, error: "kv_not_bound" }, 503);
+  const admin = !ctx || ctx.role === "admin";
 
   if (request.method === "GET" || request.method === "HEAD") {
     const raw = await env.LEDGER.get(AUDIT_ACKS);
@@ -295,6 +305,7 @@ export async function handleAuditAcks(request, env) {
   }
 
   if (request.method === "DELETE") {
+    if (!admin) return json({ ok: false, error: "forbidden" }, 403);
     await env.LEDGER.delete(AUDIT_ACKS);
     return json({ ok: true }, 200);
   }
@@ -354,4 +365,114 @@ function validAudit(body) {
     }
   }
   return true;
+}
+
+/* ------------------------------------------------------------------ *
+ * 重点人员名单（机密）
+ * 名单本身只存在两处：管理员浏览器 + 云端 KV；发给普通用户的只有
+ * 姓名/员工号/类别/级别 这四项，够审班提示匹配，不够还原名单内容。
+ * ------------------------------------------------------------------ */
+const FOCUS_KEY = "focus:current";
+const FOCUS_META = "focus:meta";
+const FOCUS_MAX = 2 * 1024 * 1024;   // 名单比审班表更耐放，但别让 KV 爆
+const FOCUS_PEOPLE_MAX = 5000;
+const FOCUS_CATS = ["作风类", "技术类", "三关", "健康类"];
+
+/** 普通用户看到的单条：只有 员工号/姓名/类别/级别 */
+function focusPublicItem(it) {
+  return {
+    id: it.id,
+    name: it.name,
+    cats: Array.isArray(it.cats) ? it.cats.map((c) => ({ k: c.k, l: c.l })) : [],
+  };
+}
+
+/** 管理员看到的单条：多一个 dept（分部/室），方便对照台账 */
+function focusAdminItem(it) {
+  return {
+    id: it.id,
+    name: it.name,
+    dept: it.dept || "",
+    cats: Array.isArray(it.cats) ? it.cats.map((c) => ({ k: c.k, l: c.l })) : [],
+  };
+}
+
+/**
+ * GET    /api/focus  读取名单：管理员=全量（含分部/更新时间），普通=精简（无分部/无时间）
+ * PUT    /api/focus  管理员上传/替换（v:1, source, items）
+ * DELETE /api/focus  管理员清除云端名单
+ */
+export async function handleFocus(request, env, ctx) {
+  if (!env || !env.LEDGER) return json({ ok: false, error: "kv_not_bound" }, 503);
+  const admin = !ctx || ctx.role === "admin";
+
+  if (request.method === "GET" || request.method === "HEAD") {
+    const raw = await env.LEDGER.get(FOCUS_KEY);
+    if (!raw) return json({ ok: true, empty: true, items: [] }, 200);
+    let store;
+    try { store = JSON.parse(raw); } catch (e) { return json({ ok: false, error: "corrupt" }, 500); }
+    const items = (Array.isArray(store.items) ? store.items : []).map(admin ? focusAdminItem : focusPublicItem);
+    const body = admin
+      ? { ok: true, v: 1, at: store.at || "", source: store.source || "", stats: store.stats || {}, items: items }
+      : { ok: true, v: 1, items: items };
+    return new Response(request.method === "HEAD" ? null : JSON.stringify(body), {
+      status: 200,
+      headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+    });
+  }
+
+  if (!admin) return json({ ok: false, error: "forbidden" }, 403);
+
+  if (request.method === "DELETE") {
+    await env.LEDGER.delete(FOCUS_KEY);
+    await env.LEDGER.delete(FOCUS_META);
+    return json({ ok: true }, 200);
+  }
+
+  if (request.method === "PUT" || request.method === "POST") {
+    const len = Number(request.headers.get("content-length") || 0);
+    if (len > FOCUS_MAX) return json({ ok: false, error: "too_large" }, 413);
+    let body;
+    try { body = await request.json(); } catch (e) { return json({ ok: false, error: "bad_json" }, 400); }
+    if (!validFocus(body)) return json({ ok: false, error: "invalid_focus", message: focusError(body) }, 400);
+    const at = new Date().toISOString();
+    const items = body.items.map(focusAdminItem);
+    const stats = { people: items.length, cats: focusCounts(items) };
+    const store = { v: 1, at: at, source: String(body.source || "").slice(0, 200), stats: stats, items: items };
+    await env.LEDGER.put(FOCUS_KEY, JSON.stringify(store));
+    await env.LEDGER.put(FOCUS_META, JSON.stringify({ at: at, source: store.source, stats: stats }));
+    return json({ ok: true, at: at, people: items.length }, 200);
+  }
+
+  return json({ ok: false, error: "method_not_allowed" }, 405);
+}
+
+function focusCounts(items) {
+  const out = {};
+  for (const it of items) for (const c of it.cats) out[c.k] = (out[c.k] || 0) + 1;
+  return out;
+}
+
+/** 返回第一条不合规的原因，方便前端弹提示；空串=全部合规 */
+function focusError(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return "body";
+  if (Number(body.v) !== 1) return "v";
+  if (!Array.isArray(body.items) || body.items.length < 1 || body.items.length > FOCUS_PEOPLE_MAX) return "items";
+  for (const it of body.items) {
+    if (!it || typeof it !== "object") return "item";
+    if (typeof it.id !== "string" || it.id.length < 2 || it.id.length > 40) return "id";
+    if (typeof it.name !== "string" || !it.name || it.name.length > 40) return "name";
+    if (it.dept != null && (typeof it.dept !== "string" || it.dept.length > 60)) return "dept";
+    if (!Array.isArray(it.cats) || !it.cats.length || it.cats.length > 4) return "cats";
+    for (const c of it.cats) {
+      if (!c || typeof c !== "object") return "cat";
+      if (FOCUS_CATS.indexOf(c.k) < 0) return "cat_key";
+      if (typeof c.l !== "string" || c.l.length > 20) return "cat_level";
+    }
+  }
+  return "";
+}
+
+function validFocus(body) {
+  return focusError(body) === "";
 }

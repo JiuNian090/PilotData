@@ -28,6 +28,8 @@ const SUITE = [
   ["测试：规则条款覆盖", "tools/test_clauses.mjs", "pass"],
   ["测试：规则覆盖", "tools/test_rule_coverage.mjs", "pass"],
   ["测试：重点拆分", "tools/test_focus_split.mjs", "pass"],
+  ["测试：重点人员名单解析", "tools/test_focus_parse.mjs", "pass"],
+  ["测试：名单与审班联动", "tools/test_audit_roster.mjs", "pass"],
   ["测试：训练大纲", "tools/test_training.mjs", "pass"],
   ["测试：训练知识库", "tools/test_training_kb.mjs", "pass"],
   ["测试：仓库边界", "tools/test_gitignore.mjs", "pass"],

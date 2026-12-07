@@ -314,6 +314,10 @@
 .au-src .st span{display:block;font-size:9.5px;color:#98A2B3}
 .au-src .st b{display:block;font-size:14px;color:#344054;margin-top:1px}
 .au-src .note{font-size:10.5px;color:#98A2B3;line-height:1.6}
+/* 机密名单块：只有管理员看得到，普通用户的卡片里根本没有这一段 */
+.au-src .focus-admin{display:flex;flex-direction:column;gap:9px;padding-top:10px;border-top:1px solid #EAECF0}
+.au-src .focus-admin .top{margin:0}
+.au-src .focus-admin .note{margin-top:-2px}
 
 @media(max-width:1180px){
   .au-body{grid-template-columns:minmax(0,1fr) 300px}

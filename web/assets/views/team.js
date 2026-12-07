@@ -87,6 +87,9 @@
     const D = ctx.D;
     const raw = D.raw || {};
     const AUD = auditIndex();
+    /* 普通用户看不到“具体原因/管控措施”两列（机密名单的推断信息也只给管理员）。 */
+    const SS = root.SZSession;
+    const admin = !SS || (SS.isAdmin && SS.isAdmin());
     const T = focusOnly ? [FOCUS] : TABS;
     const have = T.filter(function (t) { return raw[t[0]] && raw[t[0]].rows.length; });
 
@@ -157,10 +160,11 @@
       const data = raw[S.tab];
       if (!data) return;
 
-      // 列：过滤表单元数据
-      const cols = data.cols.map(function (c, i) { return { n: String(c || "").trim(), i: i }; })
+      // 列：过滤表单元数据；普通用户再去掉原因/措施两列
+      const colsAll = data.cols.map(function (c, i) { return { n: String(c || "").trim(), i: i }; })
         .filter(function (c) { return c.n && !HIDE.test(c.n); });
-      const catCol = cols.filter(function (c) { return c.n.indexOf("关注类别") >= 0; })[0];
+      const cols = admin ? colsAll : colsAll.filter(function (c) { return c.n !== "具体原因" && c.n !== "管控措施"; });
+      const catCol = colsAll.filter(function (c) { return c.n.indexOf("关注类别") >= 0; })[0];
 
       const bar = U.el("div", "filters");
       const q = U.el("input");
@@ -238,12 +242,14 @@
           '<td><span class="chip ' + levelCls(lv) + '">' + U.esc(lv || "未定级") + "</span></td>" +
           '<td><div class="ftime"><span><i>进入</i>' + fdate(FC.from, r) + "</span>" +
           "<span><i>退出</i>" + fdate(FC.exit, r) + "</span></div></td>" +
-          "<td>" + reason + "</td>" +
-          '<td><div class="fclamp acts">' + steps(fv(FC.act, r)) + "</div></td>" +
+          (admin ? "<td>" + reason + "</td>" +
+            '<td><div class="fclamp acts">' + steps(fv(FC.act, r)) + "</div></td>" : "") +
           "</tr>";
       }
       if (focusOnly) {
-        tbl.innerHTML = "<thead><tr><th>人员</th><th>关注类别</th><th>级别</th><th>时间</th><th>关注原因</th><th>管控措施</th></tr></thead>";
+        tbl.innerHTML = admin
+          ? "<thead><tr><th>人员</th><th>关注类别</th><th>级别</th><th>时间</th><th>关注原因</th><th>管控措施</th></tr></thead>"
+          : "<thead><tr><th>人员</th><th>关注类别</th><th>级别</th><th>时间</th></tr></thead>";
       } else {
         tbl.innerHTML = "<thead><tr>" + cols.map(function (c) { return "<th>" + U.esc(c.n) + "</th>"; }).join("") + "</tr></thead>";
       }
@@ -335,7 +341,7 @@
         cnt.textContent = rows.length + " / " + data.rows.length + " 条";
         tb.innerHTML = "";
         if (focusOnly) {
-          tb.innerHTML = rows.map(fRow).join("") || '<tr><td colspan="6"><div class="empty">无匹配记录</div></td></tr>';
+          tb.innerHTML = rows.map(fRow).join("") || '<tr><td colspan="' + (admin ? 6 : 4) + '"><div class="empty">无匹配记录</div></td></tr>';
           return;
         }
         rows.forEach(function (r) {

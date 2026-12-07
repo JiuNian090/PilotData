@@ -75,7 +75,7 @@ async function login(password) {
   const c = r.headers.get("set-cookie") || "";
   ok(r.status === 303, "对密码 → 303 跳回首页");
   ok(r.headers.get("location") === "/?entry=cloud", "跳转目标是 /?entry=cloud");
-  ok(/^szx_gate=\d{10}\.[\w-]{20,}/.test(c), "发出 szx_gate cookie（时间戳+HMAC，不含明文密码）");
+  ok(/^szx_gate=\d{10}\.(admin|user)\.[\w-]{20,}/.test(c), "发出 szx_gate cookie（时间戳+角色+HMAC，不含明文密码）");
   ok(/HttpOnly/.test(c) && /Secure/.test(c) && /SameSite=Lax/.test(c), "cookie 带 HttpOnly+Secure+SameSite");
   ok(/Max-Age=604800/.test(c), "cookie 有效期 7 天");
   ok(!c.includes("S3cret-123"), "cookie 里没有出现明文密码");
@@ -239,7 +239,7 @@ async function login(password) {
   ok(ex.status === 303, "票据兑换 → 303");
   ok(ex.headers.get("location") === "/?entry=local", "兑换后地址去掉 t，不留在历史里");
   const lc = ex.headers.get("set-cookie") || "";
-  ok(/^szx_local=\d{10}\.[\w-]{20,}/.test(lc), "兑换后发 szx_local 会话 cookie（不是 szx_gate）");
+  ok(/^szx_local=\d{10}\.local\.[\w-]{20,}/.test(lc), "兑换后发 szx_local 会话 cookie（角色 local，不是 szx_gate）");
   ok(/Max-Age=3600/.test(lc), "本地会话 1 小时（原来的 7 天变成 1 小时）");
 
   const localTok = lc.match(/szx_local=([^;]+)/)[1];
@@ -402,6 +402,92 @@ async function login(password) {
   const ck2 = (lr2.headers.get("set-cookie") || "").match(/szx_gate=([^;]+)/)[1];
   const r2 = await worker.fetch(req("/api/ledger", { headers: { Cookie: "szx_gate=" + ck2 } }), e1);
   ok(r2.headers.get("x-gate-kv") === "1", "绑了 KV：/api/ledger 带 X-Gate-KV: 1");
+}
+
+/* 17. 管理员/普通双密码：角色写入令牌，改数据接口按角色拦 */
+{
+  const store = new Map();
+  const kv = {
+    get: async (k) => (store.has(k) ? store.get(k) : null),
+    put: async (k, v) => { store.set(k, v); },
+    delete: async (k) => { store.delete(k); },
+  };
+  const e = { SITE_PASSWORD: "S3cret-123", ADMIN_PASSWORD: "Admin-9", ASSETS, LEDGER: kv };
+  const post = (path, body, cookie) => worker.fetch(
+    req(path, {
+      method: "POST",
+      body: JSON.stringify(body),
+      headers: { "Content-Type": "application/json", ...(cookie ? { Cookie: cookie } : {}) },
+    }),
+    e,
+  );
+  const loginWith = async (pw) => {
+    const r = await worker.fetch(
+      req("/__gate", { method: "POST", body: new URLSearchParams({ password: pw }), headers: { "Content-Type": "application/x-www-form-urlencoded" } }),
+      e,
+    );
+    return { status: r.status, cookie: (r.headers.get("set-cookie") || "").match(/szx_gate=([^;]+)/) };
+  };
+
+  const admin = await loginWith("Admin-9");
+  ok(admin.status === 303 && admin.cookie && admin.cookie[1].split(".")[1] === "admin", "管理员密码登录 → 令牌角色 admin");
+  const user = await loginWith("S3cret-123");
+  ok(user.status === 303 && user.cookie && user.cookie[1].split(".")[1] === "user", "普通密码登录 → 令牌角色 user");
+
+  const s1 = await worker.fetch(req("/api/session", { headers: { Cookie: "szx_gate=" + admin.cookie[1] } }), e);
+  const j1 = await s1.json();
+  ok(s1.status === 200 && j1.role === "admin" && j1.admin === true, "/api/session 对管理员返回 role=admin");
+  const s2 = await worker.fetch(req("/api/session", { headers: { Cookie: "szx_gate=" + user.cookie[1] } }), e);
+  const j2 = await s2.json();
+  ok(s2.status === 200 && j2.role === "user" && j2.admin === false, "/api/session 对普通返回 role=user");
+
+  // 普通用户不能上传/清除审班提示，也不能改名单
+  const audit = { v: 1, date: "2026-12-07", source: "test", flights: [{ fno: "CZ1234", crew: [{ name: "张三", rank: "A" }] }] };
+  const badAudit = await post("/api/audit", audit, "szx_gate=" + user.cookie[1]);
+  ok(badAudit.status === 403 && (await badAudit.text()).includes("forbidden"), "普通用户上传审班提示 → 403 forbidden");
+  const badDel = await worker.fetch(req("/api/audit", { method: "DELETE", headers: { Cookie: "szx_gate=" + user.cookie[1] } }), e);
+  ok(badDel.status === 403, "普通用户清除云端审班提示 → 403");
+  const badAckDel = await worker.fetch(req("/api/audit/acks", { method: "DELETE", headers: { Cookie: "szx_gate=" + user.cookie[1] } }), e);
+  ok(badAckDel.status === 403, "普通用户清除已阅记录 → 403");
+
+  const goodAudit = await post("/api/audit", audit, "szx_gate=" + admin.cookie[1]);
+  ok(goodAudit.status === 200, "管理员上传审班提示 → 200");
+  const goodDel = await worker.fetch(req("/api/audit", { method: "DELETE", headers: { Cookie: "szx_gate=" + admin.cookie[1] } }), e);
+  ok(goodDel.status === 200, "管理员清除云端审班提示 → 200");
+
+  // 名单：普通只能读精简版（无 dept），管理员读写完整版
+  const focus = {
+    v: 1, source: "名单.xlsx", stats: { people: 1, cats: { 作风类: 1 } },
+    items: [{ id: "100001", name: "张三", dept: "飞行五分部", cats: [{ k: "作风类", l: "一般关注类" }] }],
+  };
+  const badFocus = await post("/api/focus", focus, "szx_gate=" + user.cookie[1]);
+  ok(badFocus.status === 403, "普通用户上传名单 → 403");
+  const badFocusDel = await worker.fetch(req("/api/focus", { method: "DELETE", headers: { Cookie: "szx_gate=" + user.cookie[1] } }), e);
+  ok(badFocusDel.status === 403, "普通用户删除云端名单 → 403");
+  const goodFocus = await post("/api/focus", focus, "szx_gate=" + admin.cookie[1]);
+  ok(goodFocus.status === 200, "管理员上传名单 → 200");
+
+  const uf = await worker.fetch(req("/api/focus", { headers: { Cookie: "szx_gate=" + user.cookie[1] } }), e);
+  const ufb = await uf.json();
+  ok(uf.status === 200 && ufb.items[0].dept === undefined && ufb.items[0].cats[0].k === "作风类", "普通读取名单 → 只有 id/name/cats，不含部门/原因/措施");
+  const af = await worker.fetch(req("/api/focus", { headers: { Cookie: "szx_gate=" + admin.cookie[1] } }), e);
+  const afb = await af.json();
+  ok(af.status === 200 && afb.items[0].dept === "飞行五分部" && afb.stats && afb.stats.people === 1, "管理员读取名单 → 完整版（含部门与统计）");
+
+  // 没配 ADMIN_PASSWORD 时，普通密码只能拿到 user，改数据接口一律 403
+  const e2 = { SITE_PASSWORD: "S3cret-123", ASSETS, LEDGER: kv };
+  const lr = await worker.fetch(
+    req("/__gate", { method: "POST", body: new URLSearchParams({ password: "S3cret-123" }), headers: { "Content-Type": "application/x-www-form-urlencoded" } }),
+    e2,
+  );
+  const ck = (lr.headers.get("set-cookie") || "").match(/szx_gate=([^;]+)/)[1];
+  const noAdmin = await worker.fetch(
+    req("/api/audit", { method: "DELETE", headers: { Cookie: "szx_gate=" + ck } }),
+    e2,
+  );
+  ok(noAdmin.status === 403, "未配管理员密码：普通会员也删不了云端审班提示");
+
+  __resetRate();
 }
 
 console.log(fail === 0 ? "\nPASS 密码门用例全部通过" : `\nFAIL ${fail} 项未通过`);

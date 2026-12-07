@@ -95,6 +95,7 @@ tools/          本机脚本（不进网页，全部可提交）
   regress.mjs               全量回归入口：门禁 + 信息型自测，末行 PASS n/n
   release_check.mjs         发布物版本号：按内容重写 index.html 的 ?v= 与 sw.js 的 CACHE（--write / --check）
   test_audit_archive.mjs    审计归档校验：骨架/字段/总账三方一致
+  test_audit_roster.mjs     名单与审班联动回归：互斥只算作风/技术、健康三人制、三关只标注、名单优先台账兜底
   test_audit_rules.mjs      审班规则条款单一来源：条款号只从 audit-kb.js 取（不再手写分叉）
   test_boot_cloud.mjs       云端刷新 / 5 分钟自动同步 / 本地模式不轮询（vm 造环境，不启浏览器）
   test_boot_rebase.mjs      快照重算：data.js 的 tables 载入后按今天重算，asOf 保留（vm 造环境）
@@ -105,6 +106,7 @@ tools/          本机脚本（不进网页，全部可提交）
   test_cycle.mjs            P10 回归：跨表资质回退、飞行经历、54 项要求完整性
   test_docs.mjs             门禁：文档里的规则条数与 rules.js 实际条数一致
   test_ego_registry.mjs     门禁：ego-*.mjs 与登记表一一对应，且每个脚本首行写明验什么
+  test_focus_parse.mjs      重点人员名单解析回归：四区块工作簿、三关列序纠正、跨类别合并、去重与跳过
   test_focus_split.mjs      P21 回归：重点人员关注在“人员”组、队伍事务不重复
   test_gitignore.mjs        仓库边界：AGENTS.md/.agents/rules 入库，data/、.tmp/、.dsh/ 仍忽略
   test_ingest.mjs           导入与规则回归（末行 PASS 才算过；没有私有工作簿时 test_ingest 打印 SKIP）
@@ -145,7 +147,7 @@ web/            发布物（可直接静态托管）
       training.js     训练大纲检索页：章节索引 + 全文检索 + 按页抽屉
     app2.js               应用外壳：5 组 18 个独立入口、路由与旧 hub 地址跳转、面包屑、数据与规则页、打印页眉
     apple-touch-icon.png  iOS 主屏图标
-    audit-data.js         审班规则与判定（条款号只从 audit-kb.js 取）
+    audit-data.js         审班规则与判定（条款号只从 audit-kb.js 取；名单优先、台账兜底）
     audit-kb.js           审班条款知识库（生成物：docs/kb/audit/*.json）
     audit.css             审班页版式（只作用于 #/audit）
     boot.js               引导：数据来源选择、云端快照、缓存、退出清缓存、启动自检
@@ -155,6 +157,7 @@ web/            发布物（可直接静态托管）
     db.js                 标准化数据层：人员/资质/事件/飞行经历/风险/规划摊平成实体，页面按问题查询
     engine.js             ★ 事实计算：阶段、剩余天数、缺口、资质长表、风险/事件旁挂（Node 与浏览器共用）
     favicon-32.png        浏览器标签图标
+    focus-data.js         机密重点人员名单：解析基地四区块表、本机缓存、精简名单云端广播
     icon-*.png            PWA 图标（192 / 512 / maskable）
     icon.svg              矢量图标（清单与页面共用）
     identity.js           身份解析：姓名/工号/姓名+工号/多姓名串/自由文本（Node 与浏览器共用）
@@ -165,6 +168,7 @@ web/            发布物（可直接静态托管）
     rules-catalog.js      规则说明页目录（267 条，生成物）
     rules.js              ★ 规则判定：50 条可执行规则 + 条款/证据/动作 + 覆盖度（P3/P7/P12）
     schema.js             48 表字段字典（生成物）
+    session.js            身份：管理员/普通/本机三角色（/api/session），只控制按钮显隐，真正的拦截在 Worker
     theme.css             设计 token：主色/侧栏/间距/圆角/字体
     training-kb.js        A320 训练大纲 480 页知识库（按页切块，676 KB）
     training-lite.js      A320 训练大纲节选（CSN-FLT-01-02，9 个训练节点）
@@ -253,13 +257,16 @@ python tools\kb\build_kb4.py
 `worker/gate.js` 是 Cloudflare Worker：**环境变量 `SITE_PASSWORD` 设了就要输密码，不设就直通**。本地双击 `index.html`（`file://`）没有服务端，永远不需要密码。
 
 ```powershell
-npx wrangler secret put SITE_PASSWORD    # 交互输入，密码不进仓库也不进命令行历史
+npx wrangler secret put SITE_PASSWORD     # 普通用户密码：看数据、同步/清除本机数据
+npx wrangler secret put ADMIN_PASSWORD    # 管理员密码：上传/修改云端审班与机密重点人员名单
 npx wrangler deploy
 ```
 
+两个密码都设时，输管理员密码进管理员角色、输普通密码进普通角色；只设 `SITE_PASSWORD` 时所有人都是普通用户，**没有任何人能改云端数据**。机密重点人员名单（.xlsx）只能管理员在「数据」页 →「审班数据源」上传，云端广播精简版（员工号/姓名/类别/级别）参与审班提示，普通用户看不到名单入口、人数与更新提示，重点人员板块也不显示「具体原因/管控措施」两列。角色写在 cookie 里只是前端按钮显隐，真正的拦截在 Worker（普通用户 `PUT/DELETE /api/audit`、`PUT/DELETE /api/focus` 一律 403）。
+
 项目是 **Pages**（Git 自动部署）而不是 Worker 时：同一份逻辑由 `functions/_middleware.js` 转发，密码在 Dashboard → Pages 项目 → Settings → Environment variables（Production，选 Encrypt）里加，加完必须 **Retry deployment** 才生效。两种类型的分步截图级说明见 `docs/部署-密码门.md`。
 
-行为：未登录时所有路径（包括 `/assets/clauses-lite.js`）返回 401 登录页（深蓝夜空 + 航迹云动画，纯 CSS/SVG，无外部图片），连条款原文都取不到；登录页提供两种进入方式——**密码进入**（只认云端快照，7 天 `HttpOnly; Secure; SameSite=Lax` cookie，时间戳 + HMAC，不含明文密码，自动续期）与**选择 Excel 进入**（免密码，但只发 2 分钟一次性票据、换 1 小时本地会话，读不到云端接口）；改密码后旧 cookie 全部失效；访问 `/?logout=1` 可主动退出；被 401 过之后 Service Worker 会清缓存，避免断网时翻出旧外壳。本地 Excel 模式能看静态页面与规则，但拿不到人员数据。
+行为：未登录时所有路径（包括 `/assets/clauses-lite.js`）返回 401 登录页（深蓝夜空 + 航迹云动画，纯 CSS/SVG，无外部图片），连条款原文都取不到；登录页提供两种进入方式——**密码进入**（只认云端快照，7 天 `HttpOnly; Secure; SameSite=Lax` cookie，时间戳 + 角色 + HMAC，不含明文密码，自动续期）与**选择 Excel 进入**（免密码，但只发 2 分钟一次性票据、换 1 小时本地会话，读不到云端接口）；改密码后旧 cookie 全部失效；访问 `/?logout=1` 可主动退出；被 401 过之后 Service Worker 会清缓存，避免断网时翻出旧外壳。本地 Excel 模式能看静态页面与规则，但拿不到人员数据。
 
 `sync_check.js` 会检查 `run_worker_first: true`、`ASSETS` 绑定、以及代码里有没有写死密码；`node tools\gate_test.mjs` 覆盖密码门、两种进入方式与 `/api` 路由。细节见 `docs/部署-密码门.md`。
 
