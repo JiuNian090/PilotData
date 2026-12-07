@@ -452,6 +452,15 @@ async function login(password) {
 
   const goodAudit = await post("/api/audit", audit, "szx_gate=" + admin.cookie[1]);
   ok(goodAudit.status === 200, "管理员上传审班提示 → 200");
+  const multiAudit = Object.assign({}, audit, { days: [
+    { date: "2026-12-07", flights: audit.flights },
+    { date: "2026-12-08", flights: audit.flights },
+  ] });
+  const goodMulti = await post("/api/audit", multiAudit, "szx_gate=" + admin.cookie[1]);
+  ok(goodMulti.status === 200, "管理员上传多天审班提示 → 200");
+  const badMulti = Object.assign({}, audit, { days: [{ date: "2026/12/08", flights: audit.flights }] });
+  const badMultiRes = await post("/api/audit", badMulti, "szx_gate=" + admin.cookie[1]);
+  ok(badMultiRes.status === 400, "多天审班提示日期格式不对 → 400");
   const goodDel = await worker.fetch(req("/api/audit", { method: "DELETE", headers: { Cookie: "szx_gate=" + admin.cookie[1] } }), e);
   ok(goodDel.status === 200, "管理员清除云端审班提示 → 200");
 

@@ -201,7 +201,7 @@ async function secretEqual(a, b) {
 const AUDIT_KEY = "audit:current";
 const AUDIT_META = "audit:meta";
 const AUDIT_ACKS = "audit:acks";
-const AUDIT_MAX = 1024 * 1024; // 1MB，解析后的审班表约 70KB
+const AUDIT_MAX = 8 * 1024 * 1024; // 8MB：多天任务表按天存，整月约 1–2MB
 const ACK_MAX = 256 * 1024;
 
 /**
@@ -284,24 +284,45 @@ function validAckId(id) {
 }
 
 /**
- * GET    /api/audit/acks  读取全员已阅标记
- * POST   /api/audit/acks  标记/撤销已阅（普通用户可用，共享给全员）
+ * GET    /api/audit/acks?date=YYYY-MM-DD  读取某天全员已阅标记
+ * POST   /api/audit/acks  标记/撤销某天已阅（普通用户可用，共享给全员）
  * DELETE /api/audit/acks  清空已阅（仅管理员）
+ * 存储 v2 按日期分开：{v:2, dates:{"YYYY-MM-DD":{items,updatedAt}}, updatedAt}
  */
 export async function handleAuditAcks(request, env, ctx) {
   if (!env || !env.LEDGER) return json({ ok: false, error: "kv_not_bound" }, 503);
   const admin = !ctx || ctx.role === "admin";
 
+  function readStore(raw) {
+    if (!raw) return { v: 2, dates: {}, updatedAt: "" };
+    try {
+      const old = JSON.parse(raw);
+      if (old && old.v === 2 && old.dates && typeof old.dates === "object") return old;
+      if (old && old.v === 1 && old.date && old.items) {
+        const dates = {};
+        dates[old.date] = { items: old.items, updatedAt: old.updatedAt || "" };
+        return { v: 2, dates, updatedAt: old.updatedAt || "" };
+      }
+    } catch (e) {}
+    return { v: 2, dates: {}, updatedAt: "" };
+  }
+
+  function reply(store, date) {
+    const rec = (date && store.dates[date]) || null;
+    if (rec) return json({ ok: true, v: 2, date, items: rec.items || {}, updatedAt: rec.updatedAt || "" }, 200);
+    return json({ ok: true, v: 2, date: date || "", items: {}, updatedAt: "" }, 200);
+  }
+
   if (request.method === "GET" || request.method === "HEAD") {
-    const raw = await env.LEDGER.get(AUDIT_ACKS);
-    if (!raw) return json({ ok: true, date: "", items: {}, updatedAt: "" }, 200);
-    return new Response(request.method === "HEAD" ? null : raw, {
-      status: 200,
-      headers: {
-        "Content-Type": "application/json; charset=utf-8",
-        "Cache-Control": "no-store",
-      },
-    });
+    const url = new URL(request.url);
+    const want = url.searchParams.get("date") || "";
+    const store = readStore(await env.LEDGER.get(AUDIT_ACKS));
+    if (request.method === "HEAD") {
+      return new Response(null, { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+    }
+    if (want && /^\d{4}-\d{2}-\d{2}$/.test(want)) return reply(store, want);
+    const latest = Object.keys(store.dates).sort().pop() || "";
+    return reply(store, latest);
   }
 
   if (request.method === "DELETE") {
@@ -329,32 +350,23 @@ export async function handleAuditAcks(request, env, ctx) {
     return json({ ok: false, error: "bad_ack_payload" }, 400);
   }
 
-  let store = { v: 1, date: body.date, items: {}, updatedAt: "" };
-  const raw = await env.LEDGER.get(AUDIT_ACKS);
-  if (raw) {
-    try {
-      const old = JSON.parse(raw);
-      if (old && old.v === 1 && old.date === body.date && old.items) store = old;
-    } catch (e) {}
-  }
-
-  if (body.on) store.items[body.id] = new Date().toISOString();
-  else delete store.items[body.id];
-  store.updatedAt = new Date().toISOString();
+  const store = readStore(await env.LEDGER.get(AUDIT_ACKS));
+  const rec = store.dates[body.date] || { items: {}, updatedAt: "" };
+  if (body.on) rec.items[body.id] = new Date().toISOString();
+  else delete rec.items[body.id];
+  rec.updatedAt = new Date().toISOString();
+  store.dates[body.date] = rec;
+  store.updatedAt = rec.updatedAt;
 
   const text = JSON.stringify(store);
   if (text.length > ACK_MAX) return json({ ok: false, error: "too_large" }, 413);
   await env.LEDGER.put(AUDIT_ACKS, text);
-  return json({ ok: true, date: store.date, items: store.items, updatedAt: store.updatedAt }, 200);
+  return json({ ok: true, v: 2, date: body.date, items: rec.items, updatedAt: rec.updatedAt }, 200);
 }
 
-function validAudit(body) {
-  if (!body || typeof body !== "object" || Array.isArray(body)) return false;
-  if (Number(body.v) !== 1) return false;
-  if (typeof body.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(body.date)) return false;
-  if (typeof body.source !== "string" || body.source.length > 200) return false;
-  if (!Array.isArray(body.flights) || body.flights.length < 1 || body.flights.length > 500) return false;
-  for (const f of body.flights) {
+function validAuditFlights(flights) {
+  if (!Array.isArray(flights) || flights.length < 1 || flights.length > 500) return false;
+  for (const f of flights) {
     if (!f || typeof f !== "object") return false;
     if (typeof f.fno !== "string" || f.fno.length > 100) return false;
     if (!Array.isArray(f.crew) || f.crew.length < 1 || f.crew.length > 12) return false;
@@ -362,6 +374,28 @@ function validAudit(body) {
       if (!c || typeof c !== "object") return false;
       if (typeof c.name !== "string" || !c.name || c.name.length > 40) return false;
       if (typeof c.rank !== "string" || c.rank.length > 20) return false;
+    }
+  }
+  return true;
+}
+
+function validAudit(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return false;
+  if (Number(body.v) !== 1) return false;
+  if (typeof body.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(body.date)) return false;
+  if (typeof body.source !== "string" || body.source.length > 200) return false;
+  if (!validAuditFlights(body.flights)) return false;
+  /* days 可选：多天任务表逐日带日期/航班；顶层仍是默认日，兼容旧客户端。 */
+  if (body.days !== undefined) {
+    if (!Array.isArray(body.days) || body.days.length < 1 || body.days.length > 92) return false;
+    let total = 0;
+    for (const day of body.days) {
+      if (!day || typeof day !== "object") return false;
+      if (typeof day.date !== "string") return false;
+      if (day.date && !/^\d{4}-\d{2}-\d{2}$/.test(day.date)) return false;
+      if (!validAuditFlights(day.flights)) return false;
+      total += day.flights.length;
+      if (total > 5000) return false;
     }
   }
   return true;

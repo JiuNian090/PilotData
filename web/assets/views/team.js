@@ -55,7 +55,9 @@
     const idx = { id: new Map(), name: new Map() };
     let A = null;
     try { A = root.SZAuditData && root.SZAuditData.load && root.SZAuditData.load(); } catch (e) { A = null; }
-    if (!A || !A.flights) return idx;
+    if (!A) return idx;
+    const days = (A.days && A.days.length) ? A.days : [{ flights: A.flights || [] }];
+    if (!days.length) return idx;
     function put(map, key, marks, cat) {
       if (!key) return;
       let e = map.get(key);
@@ -63,18 +65,20 @@
       marks.forEach(function (m) { if (e.marks.indexOf(m) < 0) e.marks.push(m); });
       if (cat && e.cats.indexOf(cat) < 0) e.cats.push(cat);
     }
-    A.flights.forEach(function (f) {
-      (f.crew || []).forEach(function (c) {
-        const marks = [];
-        if (c.star) marks.push("★");
-        if (c.is3) marks.push("③");
-        if (c.is55) marks.push("55");
-        if (c.cat3) marks.push("Ⅲ");
-        if (c.i4) marks.push("I4");
-        const cat = c.zk && c.zk.cat ? c.zk.cat : "";
-        if (!marks.length && !cat) return;
-        put(idx.id, c.id, marks, cat);
-        put(idx.name, c.name, marks, cat);
+    days.forEach(function (day) {
+      (day.flights || []).forEach(function (f) {
+        (f.crew || []).forEach(function (c) {
+          const marks = [];
+          if (c.star) marks.push("★");
+          if (c.is3) marks.push("③");
+          if (c.is55) marks.push("55");
+          if (c.cat3) marks.push("Ⅲ");
+          if (c.i4) marks.push("I4");
+          const cat = c.zk && c.zk.cat ? c.zk.cat : "";
+          if (!marks.length && !cat) return;
+          put(idx.id, c.id, marks, cat);
+          put(idx.name, c.name, marks, cat);
+        });
       });
     });
     return idx;
