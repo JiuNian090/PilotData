@@ -288,7 +288,10 @@
       crew.push({
         id: id, name: name, rank: t.rank, rankCn: rankName(t.rank),
         stage: (p && p.stage) || "", stageLabel: (p && p.stageLabel) || "",
-        is3: t.is3, is55: t.is55, star: t.star, cat3: t.cat3, i4: t.i4,
+        is3: t.is3,
+        /* 台账年龄 ≥55 也算“55 岁以上机长”，排班表未标 55岁 时不会漏判。 */
+        is55: t.is55 || !!(p && typeof p.age === "number" && p.age >= 55),
+        star: t.star, cat3: t.cat3, i4: t.i4,
         grade: (p && p.gradeRaw) || (z && z.grade) || "",
         inLedger: !!p, zk: z
       });
@@ -628,13 +631,13 @@
       const fl = foLevelOf(fo);
       if (!fl) reasons.push({ level: "amber", text: "55 岁以上机长需一副 B 类以上；" + fo.name + " 台账无晋升等级，需核对", clause: clauseOf("A08") });
       else if (fl < 3) reasons.push({ level: "red", text: "55 岁以上机长需一副 B 类以上；" + fo.name + " 为 " + gradeName(fo), clause: clauseOf("A08") });
+      else reasons.push({ level: "amber", text: "55 岁以上机长需三人制；一副 " + fo.name + " 为 " + gradeName(fo) + "，B 类以上已满足", clause: clauseOf("A08") });
     }
     if (cap && (cap.stage === "CAP_C" || cap.rank === "CAPC") && fo && (fo.stage === "CP_B" || fo.rank === "FOB")) {
       reasons.push({ level: "amber", text: "C 类机长 + B 类副驾，需三人制", clause: clauseOf("A13") });
     }
     if (cap && cap.zk) reasons.push({ level: "amber", text: cap.name + "·" + cap.zk.cat + "·" + (cap.zk.level || "未定级") + "，关注人员搭组", clause: clauseOf("A02") });
     if (!cap && fo && fo.zk) reasons.push({ level: "amber", text: fo.name + " 为关注人员，需核对与机长的搭配", clause: clauseOf("A02") });
-    if (cap && cap.is55) reasons.push({ level: "amber", text: "55 岁以上机长，需三人制且一副 B 类以上", clause: clauseOf("A08") });
     const red = reasons.some((r) => r.level === "red");
     const amber = reasons.some((r) => r.level === "amber");
     return {
@@ -734,7 +737,10 @@
           c.role = i === 0 ? "capt" : i === 1 ? "fo" : "so";
           c.roleCn = ROLE_CN[c.role];
           const p = (c.id && ctx.peopleById.get(String(c.id))) || (c.name && ctx.byName.get(c.name)) || null;
-          if (p) { c.stage = p.stage || ""; c.stageLabel = p.stageLabel || ""; }
+          if (p) {
+            c.stage = p.stage || ""; c.stageLabel = p.stageLabel || "";
+            if (typeof p.age === "number" && p.age >= 55) c.is55 = true;
+          }
         });
       });
       evaluate(day.flights);

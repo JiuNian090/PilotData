@@ -211,6 +211,7 @@ const D3 = { raw: {}, people: [
   { id: "20001", name: "老机长", kind: "CAP", stage: "CAP_D", stageLabel: "D 类机长" },
   { id: "20002", name: "小副驾", kind: "FO", stage: "CP_A2", stageLabel: "A2 类副驾驶" },
   { id: "20003", name: "老副驾", kind: "FO", stage: "CP_D", stageLabel: "D 类副驾驶" },
+  { id: "20004", name: "年长机长", kind: "CAP", stage: "CAP_D", stageLabel: "D 类机长", age: 57 },
 ] };
 d = A.parseSheets(sheet("[20001] 老机长(★55岁329:CAPD)\n[20002] 小副驾(329:FOA2)"), D3, "x.xlsx");
 let f10 = d.flights[0];
@@ -239,6 +240,17 @@ const ev2 = A.evaluateCrew([f10.crew[0], f10.crew[1]]);
 ok(ev2.level === "red" && /需三人制/.test(ev2.reasons.map((r) => r.text).join(" ")), "搭组核查：二人制 55 岁机长 → 红线需三人制");
 const ev3 = A.evaluateCrew([f10.crew[0], f10.crew[2], f10.crew[1]]);
 ok(ev3.level === "ok" && /D 类副驾驶/.test(ev3.reasons.map((r) => r.text).join(" ")), "搭组核查：三人制时按第 2 人（一副）判 B 类以上，D 类满足");
+
+/* 10b. 排班表没标 55岁，按台账年龄 ≥55 也算“55 岁以上机长” */
+d = A.parseSheets(sheet("[20004] 年长机长(329:CAPD)\n[20002] 小副驾(329:FOA2)"), D3, "x.xlsx");
+f10 = d.flights[0];
+ok(f10.crew[0].is55 === true, "台账年龄 57 → 识别为 55 岁以上机长（排班表无 55岁 标记）");
+ok(risksOf(f10, "A08").length === 1 && risksOf(f10, "A08")[0].level === "red", "台账年龄判断的 55 岁机长二人制 → A08 红线");
+const pairD = A.evaluatePair(f10.crew[0], Object.assign({}, D3.people[2], { name: "老副驾", role: "fo" }));
+ok(pairD.level === "amber" && pairD.reasons.some((r) => /B 类以上已满足/.test(r.text)),
+  "搭组核查：55 岁机长 + D 类副驾 → B 类以上已满足，但仍提醒三人制（橙）");
+const pairA2 = A.evaluatePair(f10.crew[0], f10.crew[1]);
+ok(pairA2.level === "red" && pairA2.reasons.some((r) => /A2 类副驾驶/.test(r.text)), "搭组核查：55 岁机长 + A2 类副驾 → 红线并点明等级");
 
 console.log(fail ? "RESULT: FAIL " + fail + " 项" : "RESULT: PASS");
 process.exit(fail ? 1 : 0);
