@@ -402,50 +402,6 @@ const NAV_FLAT = [];
     return bar;
   }
 
-  function footInfo() {
-    const D = root.DATA || {};
-    const meta = D.meta || {};
-    /* 仅审班模式没有人员台账：底部不再显示"数据源/在册"这类会误导的空值 */
-    if (auditOnly()) {
-      return '<div class="fi">' +
-        '<span class="fl">\u6570\u636e\u6a21\u5f0f</span><span class="fv">\u4ec5\u5ba1\u73ed\uff08\u672a\u5bfc\u5165\u4eba\u5458\u53f0\u8d26\uff09</span>' +
-        '<span class="fl">\u5ba1\u73ed\u8868</span><span class="fv">\u672c\u673a</span>' +
-        "</div>";
-    }
-    const srcTxt = D.people && D.people.length ? srcName() : "—";
-    /* “数据更新”= 数据源里最新的“最后修改/更新时间”（名册 + 其它工作表）。
-       引擎的 meta 已按同一规则算好；静态 data.js 若带 raw，再按页面内数据即时算一次，取较新的。 */
-    let upd = { at: meta.updatedAt || "", by: meta.updatedBy || "", src: meta.updatedSource || "" };
-    try {
-      const lu = root.SZEngine && root.SZEngine.latestUpdate;
-      if (lu && D.people && D.people.length) {
-        const cur = lu(D.people, D.raw || {});
-        if (cur && cur.at && (!upd.at || cur.at > upd.at)) {
-          upd = { at: cur.at, by: cur.by || upd.by, src: cur.src || upd.src };
-        }
-      }
-    } catch (e) { /* 数据不完整时退回 meta */ }
-    const upRaw = upd.at || "—";
-    /* 只有日期没有时分时，不显示 00:00；鼠标悬停看完整时间、更新人与来源 */
-    const up = / 00:00$/.test(upRaw) ? upRaw.slice(0, 10) : upRaw;
-    const tip = [upRaw, upd.by ? "更新人 " + upd.by : "", upd.src ? "来源 " + upd.src : ""]
-      .filter(Boolean).join(" · ");
-    return '<div class="fi">' +
-      '<span class="fl">数据源</span><span class="fv" title="' + U.esc(srcTxt) + '">' + U.esc(srcTxt) + "</span>" +
-      '<span class="fl">数据更新</span><span class="fv" title="' + U.esc(tip) + '">' + U.esc(up) + "</span>" +
-      '<span class="fl">在册</span><span class="fv">' + ((D.people || []).length) + " 人</span>" +
-      "</div>";
-  }
-
-  /* 底部数据摘要：留在滚动区末尾，不占用固定用户区 */
-  function footBlock() {
-    const manual = String((root.SZRules && root.SZRules.meta && root.SZRules.meta.manual) || "R08-28")
-      .replace("CSN-FLT-02 ", "");
-    return U.el("div", "foot", footInfo() + '<div class="fr">规则 ' +
-      ((root.SZRules && root.SZRules.RULE_COUNT) || 50) + ' 条 · 手册 ' + manual +
-      '</div><div class="fr">数据不出本机</div>');
-  }
-
   /* 目录工具栏：整组展开/收起 + 功能索引 */
   function navRow(tree, onPick) {
     const row = U.el("div", "navrow");
@@ -464,30 +420,23 @@ const NAV_FLAT = [];
     return row;
   }
 
-  /* 底部固定用户区：本机模式显示本机身份，云端会话显示管理员/普通用户 */
-  function sideUser() {
+  /* 标题只在管理员会话时带小胶囊；本机模式不冒充管理员 */
+  function brandTitle() {
     let role = null;
     try { role = root.SZSession && root.SZSession.role ? root.SZSession.role() : null; } catch (e) {}
-    const who = role === "admin" ? "管理员" : role === "user" ? "普通用户" : "本机用户";
-    const sub = role === "admin" || role === "user" ? "云端会话 · 数据不出本机" : "本机模式 · 数据不出本机";
-    const box = U.el("div", "sideuser");
-    box.innerHTML = '<span class="su-av" aria-hidden="true">' + U.esc(who.charAt(0)) + "</span>" +
-      '<span class="su-meta"><b>' + U.esc(who) + '</b><small>' + U.esc(sub) + "</small></span>";
-    return box;
+    return '<b>飞行技术台账' + (role === "admin" ? '<em class="adm">管理员</em>' : '') + '</b>';
   }
 
   function side(view) {
     const el = U.el("aside", "side");
-    el.innerHTML = '<div class="brand"><div class="mk"><img src="./assets/icon-192.png" alt="" width="38" height="38"></div><div><b>飞行技术台账</b><small>' + U.esc(docLabel()) + '</small></div></div>';
+    el.innerHTML = '<div class="brand"><div class="mk"><img src="./assets/icon-192.png" alt="" width="38" height="38"></div><div>' + brandTitle() + '<small>' + U.esc(docLabel()) + '</small></div></div>';
     const scroll = U.el("div", "navscroll");
     const pin = auditPin(view);
     if (pin) scroll.appendChild(pin);
     const tree = navTree(view);
     scroll.appendChild(navRow(tree));
     scroll.appendChild(tree);
-    scroll.appendChild(footBlock());
     el.appendChild(scroll);
-    el.appendChild(sideUser());
     return el;
   }
 
@@ -500,7 +449,7 @@ const NAV_FLAT = [];
     mmaskEl.onclick = closeMNav;
     mnavEl = U.el("aside", "mnav");
     const head = U.el("div", "mh");
-    head.innerHTML = '<div><b>飞行技术台账</b><div style="font-size:11.5px;opacity:.75;margin-top:2px">' + U.esc(docLabel()) + '</div></div>';
+    head.innerHTML = '<div>' + brandTitle() + '<div style="font-size:11.5px;opacity:.75;margin-top:2px">' + U.esc(docLabel()) + '</div></div>';
     const x = U.el("button", "mx", "\u00d7");
     x.setAttribute("aria-label", "\u5173\u95ed\u5bfc\u822a");
     x.onclick = closeMNav;
@@ -512,9 +461,7 @@ const NAV_FLAT = [];
     const tree = navTree(view, closeMNav);
     scroll.appendChild(navRow(tree, closeMNav));
     scroll.appendChild(tree);
-    scroll.appendChild(footBlock());
     mnavEl.appendChild(scroll);
-    mnavEl.appendChild(sideUser());
     document.body.appendChild(mmaskEl);
     document.body.appendChild(mnavEl);
   }
