@@ -86,6 +86,40 @@ function ok(cond, name) {
   const badReason = (pair.reasons || []).filter((r) => r.clause);
   ok(badReason.length >= 1, "evaluatePair() 产出带条款的原因");
   ok(badReason.every((r) => r.clause === "2.4.1.1"), "evaluatePair() 的条款号也是 2.4.1.1（不再出现 3.1.2）");
+
+  const two55 = D.evaluateCrew([
+    { name: "老机长", rank: "CAPA", id: "P1", is55: true },
+    { name: "新副驾", rank: "FOB", id: "P2" },
+  ]);
+  ok(two55.level === "red" && two55.threeStatus === "missing", "evaluateCrew()：55 岁机长 + 两名机组判为需三人制");
+
+  const three55 = D.evaluateCrew([
+    { name: "老机长", rank: "CAPA", id: "P1", is55: true },
+    { name: "新副驾", rank: "FOB", id: "P2" },
+    { name: "第三位", rank: "FOC", id: "P3" },
+  ]);
+  ok(three55.level === "ok" && three55.threeStatus === "met", "evaluateCrew()：补第三位后 55 岁机长限制满足");
+
+  const three55Low = D.evaluateCrew([
+    { name: "老机长", rank: "CAPA", id: "P1", is55: true },
+    { name: "低等级副驾", rank: "FOA1", id: "P2" },
+    { name: "低等级第三位", rank: "FOA2", id: "P3" },
+  ]);
+  ok(three55Low.level === "amber" && three55Low.threeStatus === "met", "evaluateCrew()：三人制满足但副驾低于 B 类仍提示核对");
+
+  const threeC = D.evaluateCrew([
+    { name: "C 类机长", rank: "CAPC", id: "C1" },
+    { name: "B 类副驾", rank: "FOB", id: "C2" },
+    { name: "第三位", rank: "FOC", id: "C3" },
+  ]);
+  ok(threeC.level === "ok" && threeC.threeStatus === "met", "evaluateCrew()：C 类机长 + B 类副驾补第三位后满足");
+
+  const zkThree = D.evaluateCrew([
+    { name: "机长", rank: "CAPA", id: "Z1" },
+    { name: "副驾", rank: "FOB", id: "Z2" },
+    { name: "关注人员", rank: "FOC", id: "Z3", zk: { cat: "作风类", level: "高度关注" } },
+  ]);
+  ok(zkThree.threeStatus === "met" && zkThree.reasons.some((r) => /三人制已满足/.test(r.text)), "evaluateCrew()：关注人员需三人制时标记已满足");
 }
 
 console.log(fail ? "\nRESULT: FAIL " + fail + " 项" : "\nRESULT: PASS");

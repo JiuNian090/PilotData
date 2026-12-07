@@ -262,39 +262,108 @@
     return crew;
   }
 
-  function parseDate(rows) {
-    for (let r = 0; r < Math.min(3, rows.length); r++) {
+  function pad2(n) { return String(n).length < 2 ? "0" + n : String(n); }
+  function isoDate(y, m, d) {
+    y = +y; m = +m; d = +d;
+    if (!(y >= 2000 && y <= 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31)) return "";
+    return y + "-" + pad2(m) + "-" + pad2(d);
+  }
+  function todayDate() {
+    const d = new Date();
+    return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+  }
+  /* 工作表里可能写 2026-12-05、2026/12/05、2026年12月5日；只有月日时按文件年份/当前日期补年。 */
+  function yearForMonth(month, hint) {
+    if (hint) return +hint;
+    const now = new Date(), y = now.getFullYear(), m = now.getMonth() + 1;
+    if (month === 12 && m <= 2) return y - 1;
+    if (month === 1 && m === 12) return y + 1;
+    return y;
+  }
+  function dateInText(v, yearHint) {
+    const t = s(v);
+    let m = /(\d{4})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})/.exec(t);
+    if (m) return isoDate(m[1], m[2], m[3]);
+    m = /(\d{1,2})\s*月\s*(\d{1,2})\s*日/.exec(t);
+    if (m) return isoDate(yearForMonth(+m[1], yearHint), m[1], m[2]);
+    return "";
+  }
+  function fileYear(name) {
+    const m = /(20\d{2})/.exec(s(name));
+    return m ? +m[1] : 0;
+  }
+  function parseDate(rows, yearHint) {
+    for (let r = 0; r < Math.min(6, rows.length); r++) {
       for (const c of rows[r] || []) {
-        const m = /(\d{4}-\d{2}-\d{2})/.exec(s(c));
-        if (m) return m[1];
+        const found = dateInText(c, yearHint);
+        if (found) return found;
       }
     }
     return "";
   }
-
-  function findSheet2(list) {
+  function dateFromSheetName(name, yearHint) {
+    const t = s(name);
+    let m = /(20\d{2})\D{0,4}(\d{1,2})\D{1,4}(\d{1,2})/.exec(t);
+    if (m) return isoDate(m[1], m[2], m[3]);
+    m = /^(\d{1,2})\s*[.\-/月]\s*(\d{1,2})\s*日?$/.exec(t);
+    if (m) return isoDate(yearForMonth(+m[1], yearHint), m[1], m[2]);
+    return "";
+  }
+  function workbookYear(list) {
     for (const sh of list || []) {
-      const head = (sh.rows || []).slice(0, 2).map((r) => (r || []).join(" ")).join(" ");
-      if (/180\s*天/.test(head)) return sh;
+      const d = parseDate((sh && sh.rows) || [], 0);
+      if (d) return +d.slice(0, 4);
     }
-    return (list || [])[1] || null;
+    return 0;
+  }
+  function hasCrewRows(sh) {
+    return ((sh && sh.rows) || []).some(function (row) {
+      return (row || []).some(function (c) { return /\[\d{5,7}\]/.test(s(c)); });
+    });
+  }
+  function is180Sheet(sh) {
+    const head = ((sh && sh.rows) || []).slice(0, 2).map(function (r) { return (r || []).join(" "); }).join(" ");
+    return /180\s*天/.test(head);
+  }
+  function findSheet2(list) {
+    for (const sh of list || []) if (is180Sheet(sh)) return sh;
+    /* 没有“180 天”表头时，只把第二张且不含机组行的表当名单表；
+       多日工作簿的第二张表就是第二天，不能误当名单。 */
+    const second = (list || [])[1];
+    if (second && !hasCrewRows(second)) return second;
+    return null;
+  }
+  function defaultDayIndex(days) {
+    const list = days || [];
+    const today = todayDate();
+    for (let i = 0; i < list.length; i++) if (list[i].date === today) return i;
+    const dated = [];
+    list.forEach(function (d, i) { if (d.date) dated.push({ d: d, i: i }); });
+    if (!dated.length) return 0;
+    dated.sort(function (a, b) { return a.d.date < b.d.date ? -1 : a.d.date > b.d.date ? 1 : 0; });
+    for (let j = 0; j < dated.length; j++) if (dated[j].d.date > today) return dated[j].i;
+    return dated[dated.length - 1].i;
+  }
+  /* 地址栏 ?day= 支持完整日期或 #序号；没写时按“今天 → 最近将来 → 最近过去”选。 */
+  function pickDayIndex(store, key) {
+    const days = (store && store.days) || [];
+    if (!days.length) return 0;
+    const k = s(key);
+    if (k) {
+      for (let i = 0; i < days.length; i++) if (days[i].date && days[i].date === k) return i;
+      const m = /^#?(\d+)$/.exec(k);
+      if (m) { const i = +m[1]; if (i >= 0 && i < days.length) return i; }
+    }
+    return defaultDayIndex(days);
   }
 
-  function parseSheets(sheets, D, fileName) {
-    const list = (sheets && sheets.list) || [];
-    if (!list.length) throw new Error("工作簿里没有工作表");
-    const sh1 = list[0];
-    const rows = sh1.rows || [];
-    const ctx = context(D || {});
+  function parseDayFlights(rows, ctx) {
     const flights = [];
-    let lastCrewRow = 0;
-    const date = parseDate(rows);
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i] || [];
       const a = s(row[0]).replace(/\r/g, ""), b = s(row[1]).replace(/\r/g, ""), c = s(row[2]);
       if (!c) continue;
       if (!/\[\d{5,7}\]/.test(c)) continue;
-      lastCrewRow = i;
       const al = a.split(/\n+/).map(s).filter(Boolean);
       const bl = b.split(/\n+/).map(s).filter(Boolean);
       if (!al.length || !bl.length) continue;
@@ -328,32 +397,58 @@
         special: special, watchAps: watchAps, crew: crew, risks: [], level: "ok"
       });
     }
-    if (!flights.length) throw new Error("没有识别到机组行，请确认是“飞行任务表”工作簿（Sheet1）");
+    return flights;
+  }
 
-    // 180 天名单：按员工号/姓名匹配到机组
+  /* 每天一个工作表（也可只有一天）：逐表解析，180 天名单单独取，最后按天汇总。
+     顶层 date/flights/stats 仍指向默认日，旧客户端与云端校验保持兼容。 */
+  function parseSheets(sheets, D, fileName) {
+    const list = (sheets && sheets.list) || [];
+    if (!list.length) throw new Error("工作簿里没有工作表");
+    const ctx = context(D || {});
     const sh2 = findSheet2(list);
+    const yearHint = fileYear(fileName) || workbookYear(list);
+    const days = [];
+    list.forEach(function (sh) {
+      if (!sh || sh === sh2 || !hasCrewRows(sh)) return;
+      const rows = sh.rows || [];
+      const flights = parseDayFlights(rows, ctx);
+      if (!flights.length) return;
+      const date = parseDate(rows, yearHint) || dateFromSheetName(sh.name, yearHint) || "";
+      days.push({ date: date, weekday: weekdayCn(date), sheet: s(sh.name), flights: flights, stats: null });
+    });
+    if (!days.length) throw new Error("没有识别到机组行，请确认是“飞行任务表”工作簿（每天一个工作表，或打印版 Sheet1）");
+
+    // 180 天名单：按员工号/姓名匹配到每一天的机组
     const days180 = [];
     if (sh2) {
       const r2 = sh2.rows || [];
       const head = (r2[0] || []).map(s);
-      const ic = head.indexOf("员工号"), iname = head.indexOf("姓名"), iair = head.indexOf("180天没飞机场");
+      const find = function (re) { for (let i = 0; i < head.length; i++) if (re.test(head[i])) return i; return -1; };
+      const ic = find(/员工号/), iname = find(/^姓名$/), iair = find(/180\s*天/);
       (r2.slice(1)).forEach((r) => {
-        const id = s(r[ic]), name = s(r[iname]), air = s(r[iair]);
+        const id = ic >= 0 ? s(r[ic]) : "", name = iname >= 0 ? s(r[iname]) : "", air = iair >= 0 ? s(r[iair]) : "";
         if (id || name) days180.push({ id: id, name: name, airport: air });
       });
     }
-    flights.forEach((f) => {
-      f.crew.forEach((c) => {
-        const hit = days180.find((d) => (d.id && d.id === c.id) || (!d.id && d.name === c.name));
-        if (hit) c.days180 = hit.airport || "是";
+    days.forEach(function (day) {
+      day.flights.forEach(function (f) {
+        f.crew.forEach(function (c) {
+          const hit = days180.find((d) => (d.id && d.id === c.id) || (!d.id && d.name === c.name));
+          if (hit) c.days180 = hit.airport || "是";
+        });
       });
     });
 
-    evaluate(flights);
+    days.forEach(function (day) {
+      evaluate(day.flights);
+      day.stats = stats(day);
+    });
+    const def = days[defaultDayIndex(days)];
     const data = {
-      v: VERSION, date: date || "", weekday: weekdayCn(date), source: fileName || "飞行任务表.xlsx",
-      importedAt: nowStamp(), flights: flights,
-      sheet2: days180
+      v: VERSION, date: def.date || "", weekday: def.weekday || "", source: fileName || "飞行任务表.xlsx",
+      importedAt: nowStamp(), flights: def.flights,
+      sheet2: days180, days: days, dayCount: days.length
     };
     data.stats = stats(data);
     return data;
@@ -481,6 +576,59 @@
     };
   }
 
+  /* ---------- 二 / 三人机组核查 ---------- */
+  /* 与 evaluatePair 同源，但按实际机组人数判断“三人制是否满足”。
+     满足只免除“需三人制”的风险，不消除关注人员本身的提示。 */
+  function evaluateCrew(list) {
+    const crew = (list || []).filter(Boolean);
+    const size = crew.length;
+    const base = { size: size, three: size >= 3, need3: false, threeStatus: "none" };
+    if (size < 2) return Object.assign({}, base, { level: "unknown", tag: "数据不足", title: "请选择至少两名机组人员", reasons: [] });
+    const seen = {};
+    for (let i = 0; i < crew.length; i++) {
+      const c = crew[i], k = c.id || c.name;
+      if (seen[k]) return Object.assign({}, base, { level: "red", tag: "存在搭组风险", title: "同一人不能重复上组", reasons: [{ level: "red", text: "员工号相同：" + c.name, clause: clauseOf("A14") }] });
+      seen[k] = 1;
+    }
+    const reasons = [];
+    const cap = crew.filter((c) => /^(CAP|CAT)/.test(c.rank || ""))[0] || null;
+    const fos = crew.filter((c) => /^FO/.test(c.rank || ""));
+    const fo = fos[0] || null;
+    const three = size >= 3;
+    const zks = crew.filter((c) => c.zk);
+    let need3 = false;
+    if (zks.length > 1) reasons.push({ level: "red", text: "同组 " + zks.length + " 名关注人员，超过每套机组最多 1 名", clause: clauseOf("A01") });
+    if (cap && cap.is55) {
+      need3 = true;
+      const hasB = fos.some((f) => (FO_LEVEL[f.rank] || 0) >= 3);
+      if (!three) reasons.push({ level: "red", text: "55 岁以上机长，需三人制且一副 B 类以上", clause: clauseOf("A08") });
+      else if (!hasB) reasons.push({ level: "amber", text: "三人制已满足，但副驾均未达 B 类以上", clause: clauseOf("A08") });
+    }
+    if (cap && cap.rank === "CAPC" && fo && fo.rank === "FOB") {
+      need3 = true;
+      if (!three) reasons.push({ level: "amber", text: "C 类机长 + B 类副驾，需三人制", clause: clauseOf("A13") });
+    }
+    const zk = zks[0] || null;
+    if (zk) {
+      const zk3 = zkNeeds3(zk.zk);
+      if (zk3) need3 = true;
+      const head = zk.name + "·" + zkCatText(zk.zk) + "·" + ((zk.zk && zk.zk.level) || "未定级");
+      if (zk3 && !three) reasons.push({ level: "amber", text: head + "，关注人员搭组，需三人制", clause: clauseOf("A02") });
+      else if (zk3 && three) reasons.push({ level: "amber", text: head + "，关注人员搭组，三人制已满足", clause: clauseOf("A02") });
+      else reasons.push({ level: "amber", text: head + "，关注人员搭组", clause: clauseOf("A02") });
+    }
+    const red = reasons.some((r) => r.level === "red");
+    const amber = reasons.some((r) => r.level === "amber");
+    return Object.assign({}, base, {
+      level: red ? "red" : amber ? "amber" : "ok",
+      tag: red ? "存在搭组风险" : amber ? "需人工核对" : "未触发限制",
+      title: red ? "当前组合不符合搭组限制" : amber ? "可同飞，需核对" : "未触发搭组限制",
+      reasons: reasons,
+      need3: need3,
+      threeStatus: need3 ? (three ? "met" : "missing") : (three ? "extra" : "none")
+    });
+  }
+
   function uniqueCrew(data) {
     const map = new Map();
     (data.flights || []).forEach((f) => f.crew.forEach((c) => {
@@ -491,24 +639,44 @@
   }
 
   /* ---------- 存储 ---------- */
-  function load() {
-    try {
-      const raw = localStorage.getItem(KEY);
-      if (!raw) return null;
-      const d = JSON.parse(raw);
-      if (!d || d.v !== VERSION || !Array.isArray(d.flights)) return null;
-      // 旧存档可能是在台账 raw 未就绪时解析的，按当前台账/人员模型补一次分类。
-      const ctx = context(root.DATA || {});
-      // 名单/台账都可能更新：以当前上下文为准重建每个人的 zk，再重算提示。
-      d.flights.forEach(function (f) {
+  /* 旧存档只有一天；新存档带 days。读入时统一补成 days，并按当前名单/台账逐日重算。 */
+  function normalizeDays(d) {
+    if (!d || typeof d !== "object") return null;
+    if (!Array.isArray(d.days) || !d.days.length) {
+      d.days = [{ date: d.date || "", weekday: d.weekday || weekdayCn(d.date || ""), sheet: d.sheet || "", flights: d.flights || [], stats: d.stats || null }];
+    }
+    d.days = d.days.filter(function (day) { return day && Array.isArray(day.flights); });
+    if (!d.days.length) return null;
+    const ctx = context(root.DATA || {});
+    // 名单/台账都可能更新：以当前上下文为准重建每个人的 zk，再重算提示。
+    d.days.forEach(function (day) {
+      day.date = day.date || "";
+      day.weekday = day.weekday || weekdayCn(day.date);
+      day.flights.forEach(function (f) {
         (f.crew || []).forEach(function (c) {
           const z = (c.id && ctx.zkById.get(String(c.id))) || (c.name && ctx.zkByName.get(c.name)) || null;
           c.zk = z;
         });
       });
-      evaluate(d.flights);
-      d.stats = stats(d);
-      return d;
+      evaluate(day.flights);
+      day.stats = stats(day);
+    });
+    const def = d.days[defaultDayIndex(d.days)];
+    d.date = def.date || "";
+    d.weekday = def.weekday || "";
+    d.flights = def.flights;
+    d.stats = def.stats;
+    d.dayCount = d.days.length;
+    return d;
+  }
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (!raw) return null;
+      const d = JSON.parse(raw);
+      if (!d || d.v !== VERSION) return null;
+      if (!Array.isArray(d.flights) && !Array.isArray(d.days)) return null;
+      return normalizeDays(d);
     } catch (e) { return null; }
   }
   function save(data) {
@@ -526,10 +694,13 @@
       const r = await fetch(CLOUD_API, { cache: "no-store", credentials: "same-origin" });
       if (!r.ok) return null;
       const d = await r.json();
-      if (!d || d.v !== VERSION || !Array.isArray(d.flights)) return null;
-      d.cloud = true;
-      save(d);
-      return d;
+      if (!d || d.v !== VERSION) return null;
+      if (!Array.isArray(d.flights) && !Array.isArray(d.days)) return null;
+      const nd = normalizeDays(d);
+      if (!nd) return null;
+      nd.cloud = true;
+      save(nd);
+      return nd;
     } catch (e) { return null; }
   }
   async function pushCloud(data) {
@@ -560,10 +731,11 @@
 
   /* ---------- 已阅共享（密码门之后） ---------- */
   const ACKS_API = "/api/audit/acks";
-  async function pullAcks() {
+  async function pullAcks(date) {
     if (typeof fetch !== "function") return null;
     try {
-      const r = await fetch(ACKS_API, { cache: "no-store", credentials: "same-origin" });
+      const url = ACKS_API + (date ? "?date=" + encodeURIComponent(date) : "");
+      const r = await fetch(url, { cache: "no-store", credentials: "same-origin" });
       if (!r.ok) return null;
       const d = await r.json();
       if (!d || typeof d !== "object" || !d.items || typeof d.items !== "object") return {};
@@ -593,12 +765,13 @@
 
   const api = {
     KEY: KEY, VERSION: VERSION,
-    parseSheets: parseSheets, parseFile: parseFile, evaluatePair: evaluatePair,
+    parseSheets: parseSheets, parseFile: parseFile, evaluatePair: evaluatePair, evaluateCrew: evaluateCrew,
     uniqueCrew: uniqueCrew, stats: stats, ensureRaw: ensureRaw, focusReady: focusReady, focusList: focusList,
     load: load, save: save, clear: clear,
     pullCloud: pullCloud, pushCloud: pushCloud, clearCloud: clearCloud,
     pullAcks: pullAcks, pushAck: pushAck,
     rankName: rankName, rankShort: rankShort, clauseOf: clauseOf, evaluate: evaluate, weekdayCn: weekdayCn, nowStamp: nowStamp,
+    pickDayIndex: pickDayIndex, defaultDayIndex: defaultDayIndex, todayDate: todayDate,
     ruleInfo: ruleInfo, zkExclusive: zkExclusive, zkNeeds3: zkNeeds3 /* 供详情抽屉按人员/规则展示“谁有什么问题” */
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

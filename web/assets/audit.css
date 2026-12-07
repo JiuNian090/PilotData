@@ -27,6 +27,14 @@
 .au-tabs{display:flex;align-items:center;gap:2px;border-bottom:1px solid var(--line);margin-top:2px}
 .au-tabs button{border:0;background:none;font:inherit;font-size:14px;color:var(--muted);padding:9px 14px 9px;border-bottom:2px solid transparent;cursor:pointer;font-weight:600}
 .au-tabs button.on{color:var(--navy-900);border-bottom-color:var(--navy-900);font-weight:750}
+/* 多日任务表：按天切换，三天分开显示，不合并计数 */
+.au-days{display:flex;align-items:stretch;gap:6px;flex-wrap:wrap}
+.au-day{display:flex;flex-direction:column;align-items:flex-start;gap:1px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer;min-width:104px;text-align:left}
+.au-day b{font-size:13px;font-weight:750;color:#344054;font-variant-numeric:tabular-nums}
+.au-day small{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.au-day:hover{border-color:var(--navy-200)}
+.au-day.on{border-color:var(--navy-900);background:var(--navy-50)}
+.au-day.on b{color:var(--navy-900)}
 .au-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .au-chips{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0}
 .au-chip{border:1px solid var(--line);background:#fff;border-radius:999px;font:inherit;font-size:12.5px;color:#344054;padding:5px 11px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:5px}
@@ -195,29 +203,66 @@
 .au-cap[class*="cat-"]{background:#fff}
 .au-cap .mk.star{color:var(--cf,#fff);background:var(--cc);border-color:var(--cc)}
 
-/* 两人核查 */
-.au-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
-.au-pairbox{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px}
-.au-pick{display:grid;grid-template-columns:1fr 26px 1fr;align-items:center;gap:8px}
-.au-pick select{width:100%;font:inherit;font-size:12px;border:1px solid var(--line);border-radius:8px;padding:7px 8px;background:#fff;color:var(--ink)}
-.au-pick .sw{width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:#fff;display:grid;place-items:center;color:#667085}
-.au-verdict{border:1px solid var(--line);border-radius:8px;padding:13px 14px;background:#fff}
-.au-verdict.red{border-left-color:#D92D20;background:#FFF8F7}
-.au-verdict.amber{border-left-color:#F79009;background:#FFFCF5}
-.au-verdict.ok{border-left-color:#12B76A;background:#F6FEF9}
-.au-verdict.unknown{border-left-color:#98A2B3;background:#F9FAFB}
-.au-verdict h4{margin:0;font-size:16px;color:#1D2939}
-.au-verdict .who{font-size:13px;color:#475467;margin-top:4px}
-.au-verdict ul{margin:8px 0 0;padding-left:16px;color:#475467;font-size:12px;line-height:1.65}
-.au-verdict .cl{font-size:10.5px;color:#98A2B3;margin-top:7px}
+/* 搭组核查：2 / 3 人 */
+.au-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:stretch}
+.au-pairbox{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.au-pairhead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.au-pairhead h4{margin:0;font-size:14px;font-weight:650;color:#1D2939}
+.au-pairhead p{margin:3px 0 0;font-size:11.5px;line-height:1.5;color:#667085}
+.au-mode{align-self:flex-start;flex:0 0 auto;font-size:10.5px;font-weight:700;color:#475467;background:#F2F4F7;border:1px solid #E4E7EC;border-radius:999px;padding:3px 8px;white-space:nowrap}
+.au-mode.three{color:#175CD3;background:#EFF8FF;border-color:#B2DDFF}
+.au-fields{display:flex;flex-direction:column;gap:8px}
+.au-field{display:grid;grid-template-columns:58px minmax(0,1fr);align-items:center;gap:8px;font-size:11.5px;color:#667085}
+.au-field>span{white-space:nowrap}
+.au-field em{font-style:normal;font-size:10px;color:#98A2B3;margin-left:4px}
+.au-field select{width:100%;font:inherit;font-size:12px;border:1px solid var(--line);border-radius:8px;padding:7px 8px;background:#fff;color:var(--ink)}
+.au-field select:focus{outline:0;border-color:var(--pri);box-shadow:0 0 0 3px rgba(27,78,143,.12)}
+.au-pairside{display:flex;flex-direction:column;gap:10px;min-width:0}
+.au-verdict{border:1px solid var(--line);border-radius:10px;padding:14px;background:#fff;flex:1;min-width:0}
+.au-verdict.red{border-color:#FDA29B;background:#FFF8F7}
+.au-verdict.amber{border-color:#FEC84B;background:#FFFCF5}
+.au-verdict.ok{border-color:#A6F4C5;background:#F6FEF9}
+.au-verdict.unknown{border-color:#D0D5DD;background:#F9FAFB}
+.au-vtop{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.au-vtag{display:inline-flex;align-items:center;border-radius:5px;font-size:11px;font-weight:750;padding:3px 7px;background:#F2F4F7;color:#475467;border:1px solid #E4E7EC}
+.au-vtag.red{background:#D92D20;color:#fff;border-color:#D92D20}
+.au-vtag.amber{background:#F79009;color:#fff;border-color:#F79009}
+.au-vtag.ok{background:#F6FEF9;color:#067647;border-color:#A6F4C5}
+.au-vtag.unknown{background:#F9FAFB;color:#667085;border-color:#D0D5DD}
+.au-vsize{font-size:11px;color:#667085;margin-left:auto}
+.au-vwho{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin-top:9px;font-size:13px;color:#1D2939}
+.au-vwho .mini{font-size:12px}
+.au-vp{display:inline-flex;align-items:baseline;gap:4px}
+.au-vp b{font-weight:600}
+.au-vp small{font-size:10.5px;font-weight:400;color:#667085}
+.au-vwho i{font-style:normal;color:#98A2B3}
+.au-vthree{display:inline-flex;align-items:center;gap:6px;margin-top:9px;font-size:11px;color:#667085}
+.au-vthree::before{content:"";width:5px;height:5px;border-radius:50%;background:#98A2B3}
+.au-vthree b{font-weight:650;color:#475467}
+.au-vthree.met::before{background:#12B76A}
+.au-vthree.met b{color:#067647}
+.au-vthree.missing::before{background:#F79009}
+.au-vthree.missing b{color:#B54708}
+.au-vthree.extra::before{background:#175CD3}
+.au-vthree.extra b{color:#175CD3}
+.au-verdict ul{margin:10px 0 0;padding-left:16px;color:#475467;font-size:12px;line-height:1.65}
+.au-verdict .cl{font-size:10.5px;color:#98A2B3;margin-top:9px}
 .au-verdict li .cl{display:block;font-size:11.5px;color:#667085;margin-top:1px}
 .au-rules .kb-act{color:#667085;margin-top:2px}
-.au-pairside{display:flex;flex-direction:column;gap:10px}
-.au-quick{display:flex;flex-direction:column;gap:6px}
-.au-quick button{text-align:left;border:1px solid var(--line);background:#fff;border-radius:7px;padding:7px 9px;font:inherit;font-size:12px;color:#344054;cursor:pointer}
-.au-quick button:hover{border-color:#B8C6DA;background:#F9FAFB}
+.au-pairlegend{margin:10px 2px 0;font-size:11.5px}
 .au-pairnote{font-size:12px;color:#667085;line-height:1.7}
 .au-pairnote b{color:#344054}
+.au-pairs tbody tr{cursor:pointer;outline:none}
+.au-pairs tbody tr:hover td{background:#FAFBFC}
+.au-pairs tbody tr:focus-visible{outline:2px solid var(--pri);outline-offset:-2px}
+.au-crewcell{display:flex;align-items:center;align-content:center;flex-wrap:wrap;gap:4px 10px}
+.au-pm{display:inline-flex;align-items:baseline;gap:4px;white-space:nowrap}
+.au-pm b{font-weight:600;color:#1D2939}
+.au-pm small{font-size:10px;color:#667085}
+.au-count{font-size:10px;color:#667085;background:#F2F4F7;border:1px solid #E4E7EC;border-radius:999px;padding:0 6px;line-height:1.6}
+.au-count.met{color:#067647;background:#ECFDF3;border-color:#A6F4C5}
+.au-count.missing{color:#B54708;background:#FFFAEB;border-color:#FEC84B}
+.au-hint{margin-left:auto;font-size:10.5px;font-weight:400;color:#98A2B3}
 
 /* 规则库 */
 .au-kb{display:flex;flex-direction:column;gap:12px}
@@ -345,9 +390,7 @@
   .au-rail{grid-template-columns:1fr}
   .au-rail .au-card:last-child{grid-column:auto}
   .au-pair{grid-template-columns:1fr}
-  .au-pairside{order:-1}
-  .au-pick{grid-template-columns:1fr}
-  .au-pick .sw{display:none}
+  .au-field{grid-template-columns:52px minmax(0,1fr)}
   .au-rules th:nth-child(5),.au-rules td:nth-child(5){display:none}
   .au-src .stats{grid-template-columns:repeat(2,1fr)}
   .au-topscope .lb{display:none}
@@ -357,7 +400,7 @@
   .au-banner .sub{font-size:11px}
 }
 @media print{
-  .side,.mnav,.mnav-mask,.topbar,.au-tabs,.au-toolbar,.au-banner .x,.au-drawer,.au-mask,.au-actions{display:none!important}
+  .side,.mnav,.mnav-mask,.topbar,.au-tabs,.au-days,.au-toolbar,.au-banner .x,.au-drawer,.au-mask,.au-actions{display:none!important}
   .audit-page{gap:8px}
   .au-band{background:#fff!important;color:#000!important;border:1px solid #ccc;box-shadow:none}
   .au-band .sub,.au-band .right .t,.au-band .right .n{color:#333!important}
