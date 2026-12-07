@@ -136,13 +136,22 @@
   function daysHtml(A, tab) {
     const days = (A && A.days) || [];
     if (days.length < 2) return "";
-    return '<div class="au-days" role="tablist" aria-label="选择任务表日期">' + days.map(function (d, i) {
+    return '<div class="au-days" role="tablist" aria-label="选择任务表日期，共 ' + days.length + ' 天">' + days.map(function (d, i) {
       const st = d.stats || {};
       const wd = d.weekday || (d.date && S ? S.weekdayCn(d.date) : "");
       const on = i === (A.dayIndex || 0);
       return '<button type="button" role="tab" aria-selected="' + (on ? "true" : "false") + '" class="au-day' + (on ? " on" : "") + '" data-day="' + U.esc(d.date || ("#" + i)) + '">' +
         "<b>" + U.esc(dayLabel(d, i)) + "</b><small>" + U.esc((wd ? wd + " · " : "") + (st.flights || 0) + " 班") + "</small></button>";
     }).join("") + "</div>";
+  }
+  /* 多天时日期条横向滚动，把选中日带到可视区中间，避免一打开停在月初。 */
+  function centerDayStrip(page) {
+    const strip = page.querySelector(".au-days");
+    const on = strip && strip.querySelector(".au-day.on");
+    if (!strip || !on || strip.scrollWidth <= strip.clientWidth) return;
+    const sr = strip.getBoundingClientRect(), br = on.getBoundingClientRect();
+    if (br.left >= sr.left && br.right <= sr.right) return;
+    strip.scrollLeft += br.left - sr.left - (strip.clientWidth - br.width) / 2;
   }
   function dateRange(d) {
     const days = (d && d.days) || [];
@@ -248,6 +257,10 @@
   }
   function rankName(c) { return S ? S.rankName(c.rank) : (c.rankCn || c.rank); }
   function rankShort(c) { return S ? S.rankShort(c.rank) : (c.rank || "?"); }
+  /* 职责（机长/一副/二副）按排班表顺序；等级优先用台账晋升阶段（A1…E）。 */
+  function gradeLabel(c) { return (c && c.stageLabel) || rankName(c); }
+  function crewLabel(c) { return c ? ((c.roleCn ? c.roleCn + " · " : "") + gradeLabel(c)) : ""; }
+  function shortRole(c) { return c && c.role === "so" ? "观察员" : (c && c.roleCn) || ""; }
   function fnoShort(f) {
     const nums = String(f.fno || "").split("/").filter(Boolean);
     let head = nums[0] || "";
@@ -379,7 +392,7 @@
         return '<div class="au-pcard ' + cls + ' c-' + d.key + '" data-prow="' + f.row + '" title="查看航班详情" role="button" tabindex="0">' +
           '<div class="au-pav">' + U.esc(String(p.name || "").slice(-2)) + "</div>" +
           '<div class="who"><b>' + U.esc(p.name) + '</b>' + catChip(p) +
-          '<div class="meta">' + U.esc(rankName(p)) + " · " + U.esc(fnoShort(f)) + " " + U.esc(f.dep || "") + " · " + (f.crew || []).length + " 人 · " + U.esc(p.zk ? (p.zk.level || "未定级") : "排班表标★ 级别待核") + "</div>" +
+          '<div class="meta">' + U.esc(gradeLabel(p)) + " · " + U.esc(fnoShort(f)) + " " + U.esc(f.dep || "") + " · " + (f.crew || []).length + " 人 · " + U.esc(p.zk ? (p.zk.level || "未定级") : "排班表标★ 级别待核") + "</div>" +
           "</div></div>";
       }).join("") + "</div>"
       : '<div class="au-empty" style="padding:18px">当前视角无重点人员</div>';
@@ -596,7 +609,7 @@
 
   function copyFlight(f) {
     const lines = ["【审班提示 · 仅参考】", (f.fno || "") + " " + (f.route || "") + " " + (f.dep || "") + "–" + (f.arr || ""),
-      "机组：" + f.crew.map((c) => c.name + "(" + rankName(c) + ")").join("、")];
+      "机组：" + f.crew.map((c) => c.name + "(" + crewLabel(c) + ")").join("、")];
     uniqRisks(f).forEach((r) => lines.push((r.level === "red" ? "红线：" : r.level === "amber" ? "需核对：" : "需关注：") + r.text));
     lines.push("信息提示，不作为运行依据；不执行审批、不放行。");
     copy(lines.join("\n"));
@@ -627,7 +640,7 @@
     const dc = c0 || pid(first && first.crew[2]);
     const sa = page.querySelector("#auA"), sb = page.querySelector("#auB"), sc = page.querySelector("#auC");
     if (!sa || !sb || !sc) return;
-    const opt = (c) => '<option value="' + U.esc(c.id || c.name) + '">' + U.esc(c.name) + "（" + U.esc(rankName(c)) + "）" + (c.zk ? " · " + U.esc(catOf(c).label) : "") + "</option>";
+    const opt = (c) => '<option value="' + U.esc(c.id || c.name) + '">' + U.esc(c.name) + "（" + U.esc(crewLabel(c)) + "）" + (c.zk ? " · " + U.esc(catOf(c).label) : "") + "</option>";
     sa.innerHTML = '<option value="">选择第一人</option>' + crew.map(opt).join("");
     sb.innerHTML = '<option value="">选择第二人</option>' + crew.map(opt).join("");
     sc.innerHTML = '<option value="">不补第三位（两人制）</option>' + crew.map(opt).join("");
@@ -653,7 +666,7 @@
       box.innerHTML =
         '<div class="au-vtop"><span class="au-vtag ' + (v.level || "unknown") + '">' + U.esc(v.tag) + '</span><span class="au-vsize">' + picked.length + ' 人</span></div>' +
         '<div class="au-vwho">' + (picked.length
-          ? picked.map((c) => '<span class="au-vp"><b>' + U.esc(c.name) + '</b><small>' + U.esc(rankShort(c)) + '</small></span>').join('<i>·</i>')
+          ? picked.map((c) => '<span class="au-vp"><b>' + U.esc(c.name) + '</b><small>' + U.esc(shortRole(c)) + '</small></span>').join('<i>·</i>')
           : '<span class="mini gray">请选择机组人员</span>') + '</div>' +
         '<div class="au-vthree ' + threeStatus + '"><span>三人制</span><b>' + threeText + '</b></div>' +
         (v.reasons.length ? "<ul>" + v.reasons.map((r) => "<li>" + U.esc(r.text) + '<span class="cl">条款 ' + U.esc(r.clause) + "</span></li>").join("") + "</ul>" : "") +
@@ -679,7 +692,7 @@
       listBox.innerHTML = '<table class="au-rules au-pairs"><thead><tr><th>时间</th><th>航班</th><th>机组</th><th>判定</th></tr></thead><tbody>' +
         rowsP.map(function (r) {
           const members = r.crew.map(function (c) {
-            return '<span class="au-pm" title="' + U.esc(rankName(c)) + (c.zk ? " · " + U.esc(c.zk.cat) : "") + '"><b>' + U.esc(c.name) + '</b><small>' + U.esc(rankShort(c)) + "</small></span>";
+            return '<span class="au-pm" title="' + U.esc(crewLabel(c)) + (c.zk ? " · " + U.esc(c.zk.cat) : "") + '"><b>' + U.esc(c.name) + '</b><small>' + U.esc(shortRole(c)) + "</small></span>";
           }).join("");
           const qa = pid(r.crew[0]), qb = pid(r.crew[1]), qc = pid(r.crew[2]);
           const threeTag = r.v.threeStatus === "met"
@@ -749,7 +762,13 @@
     const page = U.el("div", "audit-page");
     page.innerHTML = tab === "pair" ? pairHtml(A, scope) : tab === "kb" ? kbHtml(A, scope) : todayHtml(A, scope);
     host.appendChild(page);
-    /* 日期条只切查看范围：三天各自算各自的，不合并成一份。 */
+    /* 等页面真正可见后再横向定位；否则刚插入时尺寸还是 0。 */
+    requestAnimationFrame(function () {
+      if (!document.body.contains(page)) return;
+      centerDayStrip(page);
+      setTimeout(function () { if (document.body.contains(page)) centerDayStrip(page); }, 60);
+    });
+    /* 日期条只切查看范围：每天各自算各自的，不合并成一份。 */
     page.querySelectorAll("[data-day]").forEach(function (b) {
       b.onclick = function () {
         go(U.hashFor("audit", { scope: scope, tab: tab === "today" ? "" : tab, day: b.getAttribute("data-day") }));
@@ -812,7 +831,7 @@
     const crewLen = (f.crew || []).length;
     return '<div class="sec">关注人员</div>' + crew.map(function (c) {
       const kind = needText(c, crewLen);
-      return '<div class="prow"><b>' + U.esc(c.name) + "</b>" + catChip(c) +
+      return '<div class="prow"><b>' + U.esc((c.role === "capt" ? "机长 " : c.role === "fo" ? "一副 " : c.role === "so" ? "二副 " : "") + c.name) + "</b>" + catChip(c) +
         '<span class="lv">' + U.esc(c.zk ? "级别 " + (c.zk.level || "未定级") : "未识别") + "</span>" +
         '<span class="need">' + kind + "</span></div>";
     }).join("");
@@ -879,7 +898,7 @@
         '<div class="verdict ' + v[0] + '"><b>' + U.esc(v[1]) + "</b></div>" +
         focusWhoHtml(f) +
         '<div class="sec">机组（' + f.crew.length + " 人）</div>" +
-        f.crew.map((c) => '<div class="pc"><div class="av">' + U.esc(c.name.slice(-2)) + '</div><div class="who"><b>' + U.esc(c.name) + '</b><span class="r">' + U.esc(rankName(c)) + "</span>" +
+        f.crew.map((c) => '<div class="pc"><div class="av">' + U.esc(c.name.slice(-2)) + '</div><div class="who"><b>' + U.esc(c.name) + '</b><span class="r">' + U.esc(crewLabel(c)) + "</span>" +
           '<div class="tg">' + (c.is55 ? "<i>55岁</i>" : "") + (c.is3 ? "<i>③ C类三人制</i>" : "") + ((c.zk || c.star) ? catChip(c) : "") +
           (c.cat3 ? "<i>Ⅲ类</i>" : "") + (c.zk ? "<i>" + U.esc(c.zk.level || "未定级") + "</i>" : (c.inLedger ? "<i>已建档</i>" : "<i>未建档</i>")) + "</div></div></div>").join("") +
         riskCardsHtml(f);

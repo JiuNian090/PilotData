@@ -27,6 +27,18 @@
     FOD: "D类副驾", FOE: "E类副驾", FOS: "S类副驾",
     CAPT: "机长（未标类）", CAP: "机长（未标类）", FOX: "副驾（未标类）"
   };
+  /* 台账「晋升」阶段（engine.js 计算并写入 DATA.people.stage）：
+     副驾驶 A1→A2→B→C→D→E，机长 A→C→D→E→F，教员单独一级。
+     等级数字越大越资深，「B 类以上副驾」= 数字 ≥ 3（D、E 类也满足）。 */
+  const FO_STAGE = { CP_A1: 1, CP_A2: 2, CP_B: 3, CP_C: 4, CP_D: 5, CP_E: 6 };
+  const CAP_STAGE = { CAP_Z: 2, CAP_A: 2, CAP_C: 3, CAP_D: 4, CAP_E: 5, CAP_F: 6, INS: 7 };
+  const STAGE_NAME = {
+    STU: "学员", CP_A1: "A1 类副驾驶", CP_A2: "A2 类副驾驶", CP_B: "B 类副驾驶",
+    CP_C: "C 类副驾驶", CP_D: "D 类副驾驶", CP_E: "E 类副驾驶",
+    CAP_Z: "Z 类机长", CAP_A: "A 类机长", CAP_C: "C 类机长",
+    CAP_D: "D 类机长", CAP_E: "E 类机长", CAP_F: "F 类机长", INS: "教员"
+  };
+  const ROLE_CN = { capt: "机长", fo: "一副", so: "二副/观察员" };
   const CREW_RE = /\[(\d{5,7})\]\s*([^\(\s]+)\s*\(([^\)]*)\)/g;
   const REQ3 = /三人制|55\s*岁|C 类机长|4 段|国际|19:00/;
 
@@ -66,6 +78,27 @@
     if (/^FO/.test(r)) return "副驾";
     if (r === "CAPT" || r === "CAP") return "机长";
     return r || "?";
+  }
+  /* 机组职责按排班表里的出现顺序定：第 1 人机长、第 2 人一副、第 3 人起二副/观察员。
+     （打印表不写职责，但行文顺序固定是这个顺序；标签里的 CAP/FO 只作兜底。） */
+  function crewRole(c) {
+    if (!c) return "";
+    return c.roleCn || (c.role === "capt" ? "机长" : c.role === "fo" ? "一副" : c.role === "so" ? "二副/观察员" : "");
+  }
+  /* 晋升等级优先取台账（DATA.people.stage），没有台账时退回排班表标签里的 CAPx/FOx。 */
+  function gradeName(c) {
+    if (!c) return "等级未知";
+    return c.stageLabel || STAGE_NAME[c.stage] || rankName(c.rank);
+  }
+  function foLevelOf(c) {
+    if (!c) return 0;
+    if (FO_STAGE[c.stage]) return FO_STAGE[c.stage];
+    return FO_LEVEL[c.rank] || 0;
+  }
+  function capLevelOf(c) {
+    if (!c) return 0;
+    if (CAP_STAGE[c.stage]) return CAP_STAGE[c.stage];
+    return CAP_LEVEL[c.rank] || 0;
   }
   function weekdayCn(date) {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date || "");
@@ -254,11 +287,17 @@
       const { p, z } = matchPerson(id, name, ctx);
       crew.push({
         id: id, name: name, rank: t.rank, rankCn: rankName(t.rank),
+        stage: (p && p.stage) || "", stageLabel: (p && p.stageLabel) || "",
         is3: t.is3, is55: t.is55, star: t.star, cat3: t.cat3, i4: t.i4,
         grade: (p && p.gradeRaw) || (z && z.grade) || "",
         inLedger: !!p, zk: z
       });
     }
+    crew.forEach(function (c, i) {
+      c.pos = i;
+      c.role = i === 0 ? "capt" : i === 1 ? "fo" : "so";
+      c.roleCn = ROLE_CN[c.role];
+    });
     return crew;
   }
 
@@ -322,8 +361,19 @@
     });
   }
   function is180Sheet(sh) {
-    const head = ((sh && sh.rows) || []).slice(0, 2).map(function (r) { return (r || []).join(" "); }).join(" ");
-    return /180\s*天/.test(head);
+    /* 只有同时出现「员工号/姓名/180天」表头才算名单表；
+       日表标题里偶尔会写“180天未飞人员提示”，不能因此把整张日表跳过。 */
+    const rows = ((sh && sh.rows) || []).slice(0, 8);
+    let has180 = false, hasId = false, hasName = false;
+    rows.forEach(function (r) {
+      (r || []).forEach(function (c) {
+        const t = s(c);
+        if (/180\s*天/.test(t)) has180 = true;
+        if (/员工号/.test(t)) hasId = true;
+        if (/^姓名$/.test(t)) hasName = true;
+      });
+    });
+    return has180 && hasId && hasName;
   }
   function findSheet2(list) {
     for (const sh of list || []) if (is180Sheet(sh)) return sh;
@@ -410,7 +460,7 @@
     const yearHint = fileYear(fileName) || workbookYear(list);
     const days = [];
     list.forEach(function (sh) {
-      if (!sh || sh === sh2 || !hasCrewRows(sh)) return;
+      if (!sh || !hasCrewRows(sh)) return;
       const rows = sh.rows || [];
       const flights = parseDayFlights(rows, ctx);
       if (!flights.length) return;
@@ -460,8 +510,10 @@
       const risks = [];
       const add = (level, text, rule, who) => risks.push({ level: level, text: text, rule: rule, clause: clauseOf(rule), who: who || [] });
       const crew = f.crew;
-      const caps = crew.filter((c) => /^(CAP|CAT)/.test(c.rank || ""));
-      const fos = crew.filter((c) => /^FO/.test(c.rank || ""));
+      /* 职责按排班表顺序：第 1 人机长、第 2 人一副、第 3 人起二副/观察员。 */
+      const captain = crew[0] || null;
+      const caps = captain ? [captain] : [];
+      const fos = crew.slice(1);
       const zkCrew = crew.filter((c) => c.zk);
       // 互斥只数「作风类/技术类」：三关、健康类不是“最多 1 名”的管控口径。
       const zkExcl = zkCrew.filter((c) => zkExclusive(c.zk));
@@ -482,19 +534,30 @@
         });
 
         caps.filter((c) => c.is55).forEach((cap) => {
-          const bad = fos.filter((fo) => (FO_LEVEL[fo.rank] || 0) < 3);
-          bad.forEach((fo) => add("red", "55 岁以上机长 " + cap.name + " 搭配非 B 类以上副驾 " + fo.name, "A08", [cap.name, fo.name]));
-          if (crew.length >= 3) add("yellow", cap.name + " 55 岁以上机长，三人制已满足，需关注一副 B 类以上", "A08", [cap.name]);
-          else add("amber", cap.name + " 55 岁以上机长，需三人制且一副 B 类以上", "A08", [cap.name]);
+          /* 一副按顺序取第 2 人；等级看台账晋升阶段，B 类以上含 D、E 类。
+             二人制直接判红（知识库 A08：二人制或副驾<B 不合规）。 */
+          const fo = fos[0] || null;
+          const fl = foLevelOf(fo);
+          if (crew.length < 3) {
+            add("red", "55 岁以上机长 " + cap.name + " 二人制，需三人制且一副 B 类以上", "A08", [cap.name]);
+          } else if (!fo) {
+            add("red", "55 岁以上机长 " + cap.name + " 未识别副驾，无法确认 B 类以上", "A08", [cap.name]);
+          } else if (!fl) {
+            add("amber", "55 岁以上机长 " + cap.name + "，一副 " + fo.name + " 台账无晋升等级，需核对是否 B 类以上", "A08", [cap.name, fo.name]);
+          } else if (fl < 3) {
+            add("red", "55 岁以上机长 " + cap.name + " 搭配非 B 类以上副驾 " + fo.name + "（" + gradeName(fo) + "）", "A08", [cap.name, fo.name]);
+          } else {
+            add("yellow", "55 岁以上机长 " + cap.name + "，三人制已满足，一副 " + fo.name + "（" + gradeName(fo) + "）达 B 类以上，需关注", "A08", [cap.name, fo.name]);
+          }
         });
 
         caps.forEach((cap) => {
-          if (cap.rank === "CAPC") {
-            fos.filter((fo) => fo.rank === "FOB").forEach((fo) => {
-              if (crew.length >= 3) add("yellow", "C 类机长 " + cap.name + " + B 类副驾 " + fo.name + "，三人制已满足，需关注", "A13", [cap.name, fo.name]);
-              else add("amber", "C 类机长 " + cap.name + " + B 类副驾 " + fo.name + "，需三人制", "A13", [cap.name, fo.name]);
-            });
-          }
+          const capC = cap.stage === "CAP_C" || cap.rank === "CAPC";
+          if (!capC) return;
+          fos.filter((fo) => fo.stage === "CP_B" || fo.rank === "FOB").forEach((fo) => {
+            if (crew.length >= 3) add("yellow", "C 类机长 " + cap.name + " + B 类副驾 " + fo.name + "，三人制已满足，需关注", "A13", [cap.name, fo.name]);
+            else add("amber", "C 类机长 " + cap.name + " + B 类副驾 " + fo.name + "，需三人制", "A13", [cap.name, fo.name]);
+          });
         });
         if (f.segs >= 4) add("yellow", f.segs + " 段航班，尽量三人制", "A11");
         if (f.intl) add("yellow", "国际/地区航线，尽量三人制", "A10");
@@ -504,9 +567,9 @@
 
         (f.watchAps || []).forEach((ap) => {
           const cap = caps[0];
-          const lv = cap ? (CAP_LEVEL[cap.rank] || 0) : 0;
+          const lv = cap ? capLevelOf(cap) : 0;
           if (lv < ap.min) {
-            add("red", ap.name + " 需 " + (ap.min >= 5 ? "E" : "D") + " 类以上机长，当前 " + (cap ? cap.name + " 为 " + rankName(cap.rank) : "未识别机长"), "A16", cap ? [cap.name] : []);
+            add("red", ap.name + " 需 " + (ap.min >= 5 ? "E" : "D") + " 类以上机长，当前 " + (cap ? cap.name + " 为 " + gradeName(cap) : "未识别机长"), "A16", cap ? [cap.name] : []);
           } else {
             add("yellow", ap.name + " 受关注航线，机长需 " + (ap.min >= 5 ? "E" : "D") + " 类以上", "A16", cap ? [cap.name] : []);
           }
@@ -556,13 +619,19 @@
     if (!a || !b) return { level: "unknown", tag: "数据不足", title: "请选择两名机组人员", reasons: [] };
     if (a.id && a.id === b.id) return { level: "red", tag: "不符合搭组限制", title: "同一人不能重复上组", reasons: [{ text: "员工号相同：" + a.name, clause: clauseOf("A14") }] };
     const reasons = [];
-    const cap = /^(CAP|CAT)/.test(a.rank || "") ? a : (/^(CAP|CAT)/.test(b.rank || "") ? b : null);
+    /* 搭组核查里职责按排班顺序（a=第 1 人机长、b=第 2 人一副）优先，缺顺序信息时退回标签 CAP/FO。 */
+    const cap = a.role === "capt" ? a : b.role === "capt" ? b
+      : (/^(CAP|CAT)/.test(a.rank || "") ? a : (/^(CAP|CAT)/.test(b.rank || "") ? b : null));
     const fo = cap === a ? b : a;
     if (a.zk && b.zk) reasons.push({ level: "red", text: "同组 2 名关注人员，超过每套机组最多 1 名", clause: clauseOf("A01") });
-    if (cap && cap.is55 && fo && /^FO/.test(fo.rank || "") && (FO_LEVEL[fo.rank] || 0) < 3) {
-      reasons.push({ level: "red", text: "55 岁以上机长需一副 B 类以上；" + fo.name + " 为 " + rankName(fo.rank), clause: clauseOf("A08") });
+    if (cap && cap.is55 && fo) {
+      const fl = foLevelOf(fo);
+      if (!fl) reasons.push({ level: "amber", text: "55 岁以上机长需一副 B 类以上；" + fo.name + " 台账无晋升等级，需核对", clause: clauseOf("A08") });
+      else if (fl < 3) reasons.push({ level: "red", text: "55 岁以上机长需一副 B 类以上；" + fo.name + " 为 " + gradeName(fo), clause: clauseOf("A08") });
     }
-    if (cap && cap.rank === "CAPC" && fo && fo.rank === "FOB") reasons.push({ level: "amber", text: "C 类机长 + B 类副驾，需三人制", clause: clauseOf("A13") });
+    if (cap && (cap.stage === "CAP_C" || cap.rank === "CAPC") && fo && (fo.stage === "CP_B" || fo.rank === "FOB")) {
+      reasons.push({ level: "amber", text: "C 类机长 + B 类副驾，需三人制", clause: clauseOf("A13") });
+    }
     if (cap && cap.zk) reasons.push({ level: "amber", text: cap.name + "·" + cap.zk.cat + "·" + (cap.zk.level || "未定级") + "，关注人员搭组", clause: clauseOf("A02") });
     if (!cap && fo && fo.zk) reasons.push({ level: "amber", text: fo.name + " 为关注人员，需核对与机长的搭配", clause: clauseOf("A02") });
     if (cap && cap.is55) reasons.push({ level: "amber", text: "55 岁以上机长，需三人制且一副 B 类以上", clause: clauseOf("A08") });
@@ -591,8 +660,9 @@
       seen[k] = 1;
     }
     const reasons = [];
-    const cap = crew.filter((c) => /^(CAP|CAT)/.test(c.rank || ""))[0] || null;
-    const fos = crew.filter((c) => /^FO/.test(c.rank || ""));
+    /* 顺序即职责：第 1 人机长、第 2 人一副、第 3 人二副/观察员。 */
+    const cap = crew[0] || null;
+    const fos = crew.slice(1);
     const fo = fos[0] || null;
     const three = size >= 3;
     const zks = crew.filter((c) => c.zk);
@@ -600,11 +670,14 @@
     if (zks.length > 1) reasons.push({ level: "red", text: "同组 " + zks.length + " 名关注人员，超过每套机组最多 1 名", clause: clauseOf("A01") });
     if (cap && cap.is55) {
       need3 = true;
-      const hasB = fos.some((f) => (FO_LEVEL[f.rank] || 0) >= 3);
+      const fl = foLevelOf(fo);
       if (!three) reasons.push({ level: "red", text: "55 岁以上机长，需三人制且一副 B 类以上", clause: clauseOf("A08") });
-      else if (!hasB) reasons.push({ level: "amber", text: "三人制已满足，但副驾均未达 B 类以上", clause: clauseOf("A08") });
+      else if (!fo) reasons.push({ level: "red", text: "55 岁以上机长，未识别一副，无法确认 B 类以上", clause: clauseOf("A08") });
+      else if (!fl) reasons.push({ level: "amber", text: "三人制已满足，但一副 " + fo.name + " 台账无晋升等级，需核对是否 B 类以上", clause: clauseOf("A08") });
+      else if (fl < 3) reasons.push({ level: "red", text: "三人制已满足，但一副 " + fo.name + " 为 " + gradeName(fo) + "，未达 B 类以上", clause: clauseOf("A08") });
+      else reasons.push({ level: "info", text: "三人制已满足，一副 " + fo.name + " 为 " + gradeName(fo) + "，达 B 类以上", clause: clauseOf("A08") });
     }
-    if (cap && cap.rank === "CAPC" && fo && fo.rank === "FOB") {
+    if (cap && (cap.stage === "CAP_C" || cap.rank === "CAPC") && fo && (fo.stage === "CP_B" || fo.rank === "FOB")) {
       need3 = true;
       if (!three) reasons.push({ level: "amber", text: "C 类机长 + B 类副驾，需三人制", clause: clauseOf("A13") });
     }
@@ -653,9 +726,15 @@
       day.date = day.date || "";
       day.weekday = day.weekday || weekdayCn(day.date);
       day.flights.forEach(function (f) {
-        (f.crew || []).forEach(function (c) {
+        (f.crew || []).forEach(function (c, i) {
           const z = (c.id && ctx.zkById.get(String(c.id))) || (c.name && ctx.zkByName.get(c.name)) || null;
           c.zk = z;
+          /* 台账更新后晋升阶段可能变化：按顺序刷新职责，并从当前台账取等级。 */
+          c.pos = i;
+          c.role = i === 0 ? "capt" : i === 1 ? "fo" : "so";
+          c.roleCn = ROLE_CN[c.role];
+          const p = (c.id && ctx.peopleById.get(String(c.id))) || (c.name && ctx.byName.get(c.name)) || null;
+          if (p) { c.stage = p.stage || ""; c.stageLabel = p.stageLabel || ""; }
         });
       });
       evaluate(day.flights);
@@ -771,6 +850,7 @@
     pullCloud: pullCloud, pushCloud: pushCloud, clearCloud: clearCloud,
     pullAcks: pullAcks, pushAck: pushAck,
     rankName: rankName, rankShort: rankShort, clauseOf: clauseOf, evaluate: evaluate, weekdayCn: weekdayCn, nowStamp: nowStamp,
+    crewRole: crewRole, gradeName: gradeName, foLevelOf: foLevelOf, capLevelOf: capLevelOf,
     pickDayIndex: pickDayIndex, defaultDayIndex: defaultDayIndex, todayDate: todayDate,
     ruleInfo: ruleInfo, zkExclusive: zkExclusive, zkNeeds3: zkNeeds3 /* 供详情抽屉按人员/规则展示“谁有什么问题” */
   };

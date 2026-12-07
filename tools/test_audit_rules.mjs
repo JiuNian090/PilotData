@@ -98,14 +98,15 @@ function ok(cond, name) {
     { name: "新副驾", rank: "FOB", id: "P2" },
     { name: "第三位", rank: "FOC", id: "P3" },
   ]);
-  ok(three55.level === "ok" && three55.threeStatus === "met", "evaluateCrew()：补第三位后 55 岁机长限制满足");
+  ok(three55.level === "ok" && three55.threeStatus === "met", "evaluateCrew()：补第三位且一副 B 类以上 → 满足");
+  ok(three55.reasons.some((r) => /达 B 类以上/.test(r.text)), "evaluateCrew()：满足时说明一副等级达 B 类以上");
 
   const three55Low = D.evaluateCrew([
     { name: "老机长", rank: "CAPA", id: "P1", is55: true },
     { name: "低等级副驾", rank: "FOA1", id: "P2" },
     { name: "低等级第三位", rank: "FOA2", id: "P3" },
   ]);
-  ok(three55Low.level === "amber" && three55Low.threeStatus === "met", "evaluateCrew()：三人制满足但副驾低于 B 类仍提示核对");
+  ok(three55Low.level === "red" && three55Low.threeStatus === "met", "evaluateCrew()：三人制但一副低于 B 类 → 红线（副驾不合规）");
 
   const threeC = D.evaluateCrew([
     { name: "C 类机长", rank: "CAPC", id: "C1" },

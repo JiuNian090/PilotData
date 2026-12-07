@@ -8,6 +8,7 @@
  *   4. 三人制条件已满足（机组 3 人）→ 落「需关注」（黄），不进「需核对」（橙）
  *   5. 台账不参与审班：台账有、名单没有的人不再提示；排班表标★只提示“类别未识别”
  *   6. 类别识别：健康类在审班页有「健康类」标签与配色；综治/安全已不存在的标签不再显示
+ *   7. 机组职责按排班顺序（机长/一副/二副）；「一副 B 类以上」按台账晋升阶段判断，D 类也算满足
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -120,6 +121,56 @@ d = A.parseSheets(sheet("[90001] 钱九(329:CAPT ★)"), D2, "x.xlsx");
 const a03 = risksOf(d.flights[0], "A03");
 ok(a03.length === 1 && /关注类别未识别/.test(a03[0].text) && !/台账/.test(a03[0].text), "排班表标★但名单无该人 → A03 只提示类别未识别");
 
+/* 7b. 多日工作表：三天分开解析，日期从表内/表名取，默认日与切换 */
+function daySheet(name, crewText, dateRow) {
+  const rows = [];
+  if (dateRow) rows.push([dateRow]);
+  rows.push(["飞行部\nA320\nB-1234", "CZ1234\n08:00-10:00\nSZX-PEK", crewText]);
+  return { name: name, rows: rows };
+}
+d = A.parseSheets({ list: [
+  daySheet("12月5日", "[10003] 王五(329:CAPT)"),
+  daySheet("12月6日", "[10004] 赵六(329:CAPT)", "任务日期 2026-12-06"),
+  daySheet("12月7日", "[10001] 张三(329:CAPT)"),
+] }, D, "审班表-2026.xlsx");
+ok(d.days.length === 3, "三张日工作表 → 解析出 3 天，不合并");
+ok(d.days.map((x) => x.date).join(",") === "2026-12-05,2026-12-06,2026-12-07", "日期优先取表内，缺省用表名 + 文件年份补齐");
+ok(d.days.every((x) => x.stats && x.stats.flights === 1), "每天各自统计 1 班，不把三天加在一起");
+const defI = A.defaultDayIndex(d.days);
+ok(d.flights === d.days[defI].flights && d.date === d.days[defI].date, "顶层 date/flights 指向默认日（兼容旧客户端）");
+ok(A.pickDayIndex(d, "2026-12-06") === 1 && A.pickDayIndex(d, "#0") === 0, "?day= 支持完整日期与 #序号");
+
+/* 7c. 180 天名单不误当第二天；名单仍挂到每一天的机组 */
+d = A.parseSheets({ list: [
+  daySheet("12月5日", "[10003] 王五(329:CAPT)"),
+  daySheet("12月6日", "[10004] 赵六(329:CAPT)"),
+  { name: "180天", rows: [["员工号", "姓名", "180天"], ["10003", "王五", "是"], ["10004", "赵六", ""]] },
+] }, D, "审班表-2026.xlsx");
+ok(d.days.length === 2, "表头含「180 天」的表不当日工作表");
+ok(d.sheet2.length === 2, "180 天名单单独解析");
+ok(d.days[0].flights[0].crew[0].days180 === "是" && d.days[1].flights[0].crew[0].days180 === "是",
+  "名单按员工号挂到对应机组（空值也标为「是」）");
+
+/* 7c2. 首表标题里提到「180天」但实际是日表，不能把整张表当名单跳过（用户 8/9/10 只出 9/10 的回归） */
+d = A.parseSheets({ list: [
+  { name: "12月8日", rows: [
+    ["飞行任务表（含 180 天未飞人员提示）"],
+    ["飞行部\nA320\nB-1234", "CZ1234\n08:00-10:00\nSZX-PEK", "[10003] 王五(329:CAPT)"],
+  ] },
+  daySheet("12月9日", "[10004] 赵六(329:CAPT)"),
+  daySheet("12月10日", "[10001] 张三(329:CAPT)"),
+] }, D, "审班表-2026.xlsx");
+ok(d.days.length === 3, "首表标题含「180天」但仍应按日表解析，不能少一天");
+ok(d.days[0].date === "2026-12-08", "首表日期仍按表名/表内取到 12 月 8 日");
+
+/* 7d. 旧版单日 localStorage 数据读入后迁移成 days，不丢日期 */
+const legacy = { v: 1, date: "2026-12-06", weekday: "周日", source: "旧文件.xlsx", importedAt: "2026-12-06 08:00", flights: d.days[1].flights, stats: d.days[1].stats };
+sandbox.localStorage.setItem(A.KEY, JSON.stringify(legacy));
+const migrated = A.load();
+ok(!!migrated && migrated.days.length === 1 && migrated.days[0].date === "2026-12-06", "旧单日数据迁移为 1 天，日期保留");
+ok(migrated.flights.length === 1 && migrated.date === "2026-12-06", "迁移后顶层仍指向该天");
+sandbox.localStorage.removeItem(A.KEY);
+
 /* 8. 类别识别：健康类必须能在审班页出标签 */
 sandbox.SZAuditData = A;
 sandbox.SZUI = { esc: (s) => String(s) };
@@ -154,6 +205,40 @@ ok(V.needText(need3zk, 2) === "名单要求三人制", "机组 2 人时仍提示
 ok(V.needText({ zk: { cat: "健康类", level: "4A" } }, 2) === "关注人员搭组，需留意", "非三人制类别显示「需关注/留意」，不再叫「需核对搭组」");
 ok(/互斥/.test(V.needText({ zk: { cat: "作风类", level: "高度关注类" } }, 3)), "作风类走「互斥」口径，不混入三人制措辞");
 ok(/类别未识别/.test(V.needText({ star: true }, 2)), "排班表标★但名单无记录时提示类别未识别");
+
+/* 10. 职责按排班表顺序 + 副驾等级取台账晋升（D 类满足 B 类以上） */
+const D3 = { raw: {}, people: [
+  { id: "20001", name: "老机长", kind: "CAP", stage: "CAP_D", stageLabel: "D 类机长" },
+  { id: "20002", name: "小副驾", kind: "FO", stage: "CP_A2", stageLabel: "A2 类副驾驶" },
+  { id: "20003", name: "老副驾", kind: "FO", stage: "CP_D", stageLabel: "D 类副驾驶" },
+] };
+d = A.parseSheets(sheet("[20001] 老机长(★55岁329:CAPD)\n[20002] 小副驾(329:FOA2)"), D3, "x.xlsx");
+let f10 = d.flights[0];
+ok(f10.crew[0].role === "capt" && f10.crew[0].roleCn === "机长" && f10.crew[1].role === "fo" && f10.crew[1].roleCn === "一副",
+  "职责按排班顺序：第 1 人机长、第 2 人一副");
+ok(f10.crew[1].stage === "CP_A2" && A.gradeName(f10.crew[1]) === "A2 类副驾驶", "副驾等级从台账晋升阶段取 stageLabel");
+ok(risksOf(f10, "A08").length === 1 && risksOf(f10, "A08")[0].level === "red" && /二人制/.test(risksOf(f10, "A08")[0].text),
+  "55 岁机长二人制 → A08 红线");
+
+d = A.parseSheets(sheet("[20001] 老机长(★55岁329:CAPD)\n[20003] 老副驾(329:FOD)\n[20002] 小副驾(329:FOA2)"), D3, "x.xlsx");
+f10 = d.flights[0];
+ok(f10.crew[2].role === "so" && f10.crew[2].roleCn === "二副/观察员", "第 3 人职责为二副/观察员");
+ok(f10.crew[1].stage === "CP_D" && f10.crew[2].stage === "CP_A2", "三名机组的晋升等级都从台账取到");
+const a08d = risksOf(f10, "A08");
+ok(a08d.length === 1 && a08d[0].level === "yellow" && /D 类副驾驶/.test(a08d[0].text) && !/非 B 类/.test(a08d[0].text),
+  "一副是 D 类副驾驶 → 视为满足 B 类以上，只落需关注");
+
+d = A.parseSheets(sheet("[20001] 老机长(★55岁329:CAPD)\n[20002] 小副驾(329:FOA2)\n[20003] 老副驾(329:FOD)"), D3, "x.xlsx");
+f10 = d.flights[0];
+const a08e = risksOf(f10, "A08");
+ok(a08e.length === 1 && a08e[0].level === "red" && /非 B 类|未达 B 类/.test(a08e[0].text) && /小副驾/.test(a08e[0].text),
+  "一副是 A2 类（低于 B）→ A08 红线，点名一副");
+ok(risksOf(f10, "A13").length === 0, "非 C 类机长不误触发 A13");
+
+const ev2 = A.evaluateCrew([f10.crew[0], f10.crew[1]]);
+ok(ev2.level === "red" && /需三人制/.test(ev2.reasons.map((r) => r.text).join(" ")), "搭组核查：二人制 55 岁机长 → 红线需三人制");
+const ev3 = A.evaluateCrew([f10.crew[0], f10.crew[2], f10.crew[1]]);
+ok(ev3.level === "ok" && /D 类副驾驶/.test(ev3.reasons.map((r) => r.text).join(" ")), "搭组核查：三人制时按第 2 人（一副）判 B 类以上，D 类满足");
 
 console.log(fail ? "RESULT: FAIL " + fail + " 项" : "RESULT: PASS");
 process.exit(fail ? 1 : 0);
