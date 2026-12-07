@@ -102,7 +102,7 @@
       html += '<div class="au-now end"><b>现在 ' + nowText + '</b><span>今日时限已过；如有调整按当日流程处理。</span></div>';
     }
     html += '<div class="foot">' + (live
-      ? "绿点为按当前时间推定，不代表实际完成；系统不记录、不跟踪实际状态。"
+      ? "按当前时间推定，不代表实际完成。"
       : "任务表日期与当前审班日不一致，仅展示制度时限。") + "</div>";
     return html;
   }
@@ -298,11 +298,11 @@
     const red = effCount(A, scope, "red"), amb = effCount(A, scope, "amber"), yel = effCount(A, scope, "yellow");
     const ppl = stars(A, scope).length, gap = gapCount(A, scope), ack = ackCount(A, scope);
     return '<div class="au-kpis">' +
-      '<div class="au-kpi red" data-kpi="red"><div class="lb">红线提示</div><div class="vv">' + red + '</div><div class="sb">需调整机组或增派人员</div></div>' +
+      '<div class="au-kpi red" data-kpi="red"><div class="lb">红线提示</div><div class="vv">' + red + '</div><div class="sb">机组搭配或人数需调整</div></div>' +
       '<div class="au-kpi amber" data-kpi="amber"><div class="lb">需核对 / 需补人</div><div class="vv">' + amb + '</div><div class="sb">' + gap + " 班仅 2 人" + (ack ? " · 已阅 " + ack + " 班" : "") + "</div></div>" +
-      '<div class="au-kpi info" data-kpi="star"><div class="lb">在班重点人员</div><div class="vv">' + ppl + '</div><div class="sb">' + (scope === "unit" ? "本分部" : "全基地") + "命中人员</div></div>" +
+      '<div class="au-kpi info" data-kpi="star"><div class="lb">在班重点人员</div><div class="vv">' + ppl + '</div><div class="sb">' + (scope === "unit" ? "本分部在班" : "全基地在班") + "</div></div>" +
       "</div>" +
-      '<div class="au-note"><b>信息提示，不作为运行依据。</b>本页不执行审批或放行，不替代天健/南航智飞；运行决策以公司手册与值班领导决定为准。<br><span class="acknote">联网登录时，“已阅”状态对所有登录者可见；本地模式仅在本机。</span></div>';
+      '<div class="au-note"><b>信息提示，不作为运行依据。</b>本页不执行审批或放行，不替代天健/南航智飞；运行决策以公司手册与值班领导决定为准。</div>';
   }
 
   function banner(A, scope) {
@@ -312,12 +312,12 @@
     let sub;
     if (base) {
       sub = red
-        ? "55 岁以上机长未搭配 B 类以上副驾驶。建议在 18:40 前调整，或增派 B 类以上副驾驶转三人制。"
+        ? "55 岁以上机长未搭配 B 类以上副驾驶，须在 18:40 前调整机组或增派 B 类以上副驾驶。"
         : (amb + " 班需核对，" + ppl + " 名重点人员。" + (ack ? "已阅 " + ack + " 班。" : ""));
     } else {
       const br = effCount(A, "base", "red");
-      sub = (red ? "请优先处理红线；" : "") + amb + " 班需核对，" + ppl + " 名重点人员。" + (ack ? "已阅 " + ack + " 班。" : "") +
-        (br ? "全基地另有 <b>" + br + "</b> 条红线，均未匹配到本单位机组；" : "全基地红线均未匹配到本单位机组；") +
+      sub = amb + " 班需核对，" + ppl + " 名重点人员。" + (ack ? "已阅 " + ack + " 班。" : "") +
+        (br ? "全基地另有 <b>" + br + "</b> 条红线未匹配本单位机组。" : "全基地红线均未匹配本单位机组。") +
         '<button type="button" class="link" data-goto-scope="base">查看全基地</button>';
     }
     return '<div class="au-banner ' + tone + '">' +
@@ -352,7 +352,7 @@
       const d = CATS[k], n = cnt[k] || 0;
       return '<span class="ci c-' + k + (n ? "" : " zero") + (cat === k ? " on" : "") + '" data-cat="' + k + '" title="筛选：' + d.label + (k === "sanxin" ? "（新机长 / 新高阶机长 / 新改装）" : k === "sanguan" ? "（关注 / 关爱 / 关心）" : "") + '"><i></i>' + d.label + "<b>" + n + "</b></span>";
     }).join("") +
-      '<span class="note">三新：新机长、新高阶机长、新改装；三关：关注、关爱、关心。多重身份按更具体类别着色。</span></div>';
+      '<span class="note">三新：新机长、新高阶机长、新改装；三关：关注、关爱、关心。多重身份按更具体类别标注。</span></div>';
   }
 
   function railHtml(A, scope) {
@@ -360,17 +360,17 @@
     const unitN = unitFlights(A).length, unitCrew = unitCrewCount(A);
     const matched = st.matched || 0, allCrew = st.uniqueCrew || 0;
     return '<aside class="au-rail">' +
-      '<section class="au-card"><header><h4>审班时限参考</h4><span class="hint">参考</span></header><div class="body"><div class="au-time" id="auTimeBody">' +
+      '<section class="au-card"><header><h4>审班时限参考</h4></header><div class="body"><div class="au-time" id="auTimeBody">' +
       timeBody(A) + "</div></div></section>" +
-      '<section class="au-card"><header><h4>' + (scope === "unit" ? "本单位重点人员" : "今日重点人员") + '</h4><span class="hint">' + stars(A, scope).length + " 人</span></header><div class=\"body\">" + peopleHtml(A, scope) + "</div></section>" +
-      '<section class="au-card"><header><h4>数据体检</h4><span class="hint">任务表校验</span></header><div class="body"><div class="au-health">' +
+      '<section class="au-card"><header><h4>' + (scope === "unit" ? "本单位重点人员" : "今日重点人员") + "（" + stars(A, scope).length + ' 人）</h4></header><div class="body">' + peopleHtml(A, scope) + "</div></section>" +
+      '<section class="au-card"><header><h4>数据校验</h4></header><div class="body"><div class="au-health">' +
       '<div class="row"><span>任务表日期</span><b>' + U.esc(A.date || "—") + "</b></div>" +
       '<div class="row"><span>全基地 / 本单位</span><b>' + (st.flights || 0) + " 班 / " + unitN + " 班</b></div>" +
       '<div class="row"><span>全基地 / 本单位机组</span><b>' + allCrew + " / " + unitCrew + " 人</b></div>" +
       '<div class="row"><span>台账命中</span><b>' + matched + " / " + allCrew + "</b></div>" +
       '<div class="row"><span>未建档</span><b>' + (st.unmatched || 0) + "</b></div>" +
       '<div class="row"><span>180 天名单</span><b>' + ((A.sheet2 || []).length) + " 人</b></div>" +
-      '<div class="note">本单位按姓名与员工号匹配台账；未建档人员仅适用排班表通用规则，不判断关注级别与三新。审班数据独立存储，不参与台账预警。</div>' +
+      '<div class="note">按姓名与员工号匹配台账；未建档人员仅适用排班表通用规则。审班数据独立存储，不参与台账预警。</div>' +
       "</div></div></section></aside>";
   }
 
@@ -397,9 +397,9 @@
       '<div class="au-pair"><div class="au-pairbox"><div class="au-pick">' +
       '<select id="auA"></select><button class="sw" id="auSwap" title="交换">⇄</button><select id="auB"></select></div>' +
       '<div id="auVerdict"></div>' +
-      '<div class="au-pairnote"><b>提示分档：</b>未触发提示、可以同飞（建议三人制）、可以同飞（建议核对）、存在搭组风险、数据不足。每条结论均可追溯至规则与条款原文。</div>' +
-      '</div><div class="au-pairside"><div class="au-card"><header><h4>快速选择</h4><span class="hint">今日航班</span></header><div class="body"><div class="au-quick" id="auQuick"></div></div></div>' +
-      '<div class="au-card"><header><h4>查看说明</h4></header><div class="body"><div class="au-pairnote">此处仅提示两人组合，不作批准或不批准结论。实际搭组按当天气象、运行要求与值班领导决定执行。</div></div></div></div></div>';
+      '<div class="au-pairnote"><b>判定分档：</b>未触发提示、可同飞（建议三人制）、可同飞（建议核对）、存在搭组风险、数据不足。</div>' +
+      '</div><div class="au-pairside"><div class="au-card"><header><h4>快速选择</h4></header><div class="body"><div class="au-quick" id="auQuick"></div></div></div>' +
+      '<div class="au-card"><header><h4>说明</h4></header><div class="body"><div class="au-pairnote">此处仅提示两人组合，不作批准或不批准结论。实际搭组按当天气象、运行要求与值班领导决定执行。</div></div></div></div></div>';
   }
 
   function kbHtml(A, scope) {
@@ -416,8 +416,8 @@
     host.innerHTML = "";
     if (!A) {
       const box = U.el("div", "au-blank");
-      const waitText = "正在检查云端审班表…";
-      const emptyText = "请先在「数据源」页的「审班数据源」导入本基地 320/330 飞行任务表（.xlsx）。文件仅在本机解析，可同步至云端；不影响人员台账、预警与晋升数据。";
+      const waitText = "正在读取云端审班表";
+      const emptyText = "本基地 320/330 飞行任务表尚未导入。任务表在「数据源」页的「审班数据源」导入（.xlsx）；文件仅在本机解析，可同步至云端，不影响人员台账、预警与晋升数据。";
       box.innerHTML = '<h3>尚未导入审班任务表</h3>' +
         '<p>' + waitText + '</p>' +
         '<div class="acts"><button class="btn primary" id="auGoData">导入审班数据</button><button class="btn" id="auGoHome">返回运行总览</button></div>';
@@ -430,21 +430,6 @@
       });
       return;
     }
-  }
-
-  function bind(A, scope, page) {
-    const tb = page.querySelector(".au-tabs");
-    function goTab(tab) {
-      if (tab === "today") { location.hash = U.hashFor("audit", { scope: scope }); return; }
-      location.hash = U.hashFor("audit", { scope: scope, tab: tab });
-    }
-    function setScope(s) {
-      try { localStorage.setItem("sz_audit_scope_v1", s); } catch (e) {}
-      location.hash = U.hashFor("audit", { scope: s, tab: tabNow() });
-    }
-    if (tb) tb.addEventListener("click", function () {});
-    page.__goTab = goTab;
-    page.__setScope = setScope;
   }
 
   function bindList(A, scope, page) {
@@ -560,22 +545,6 @@
     host.innerHTML = arr.map((x) => stripHtml(x, scope, A)).join("") || '<div class="au-empty">无匹配航班</div>';
   }
 
-  function clauseFor(f) {
-    const K = root.SZAUDIT_KB;
-    const r = uniqRisks(f)[0];
-    if (r && K && K.sections) {
-      const parts = String(r.clause || "").split(".");
-      for (let n = parts.length; n > 0; n--) {
-        const key = parts.slice(0, n).join(".");
-        const sec = K.sections.find((s) => String(s.id) === key);
-        if (sec && (sec.text || (sec.paras && sec.paras.length))) return sec.text || sec.paras.join("\n");
-      }
-      const sec = K.sections.find((s) => s.id === r.clause);
-      if (sec) return sec.text || (sec.paras || []).join("\n");
-    }
-    return "规则来自《飞行部三级审班管理规定》（2026-11-16 修订）。";
-  }
-
   function copyFlight(f) {
     const lines = ["【审班提示 · 仅参考】", (f.fno || "") + " " + (f.route || "") + " " + (f.dep || "") + "–" + (f.arr || ""),
       "机组：" + f.crew.map((c) => c.name + "(" + rankName(c) + ")").join("、")];
@@ -592,12 +561,6 @@
   function fallback(text) {
     const t = document.createElement("textarea"); t.value = text; t.style.position = "fixed"; t.style.opacity = "0";
     document.body.appendChild(t); t.select(); try { document.execCommand("copy"); } catch (e) {} t.remove();
-  }
-
-  function goPair(f) {
-    const a = f.crew[0], b = f.crew[1];
-    const cur = scopeNow();
-    location.hash = U.hashFor("audit", { scope: cur, tab: "pair", a: a ? (a.id || a.name) : "", b: b ? (b.id || b.name) : "" });
   }
 
   function paintPair(A, scope, page) {
@@ -625,7 +588,7 @@
       box.className = "au-verdict " + (v.level || "unknown");
       box.innerHTML = "<h4>" + U.esc(v.tag) + "</h4><div class=\"who\">" + (a ? U.esc(a.name) + "（" + U.esc(rankName(a)) + "）" : "—") + " 与 " +
         (b ? U.esc(b.name) + "（" + U.esc(rankName(b)) + "）" : "—") + "</div>" +
-        (v.reasons.length ? "<ul>" + v.reasons.map((r) => "<li>" + U.esc(r.text) + "<span style=\"display:block;font-size:10px;color:#98A2B3\">条款 " + U.esc(r.clause) + "</span></li>").join("") + "</ul>" : "") +
+        (v.reasons.length ? "<ul>" + v.reasons.map((r) => "<li>" + U.esc(r.text) + '<span class="cl">条款 ' + U.esc(r.clause) + "</span></li>").join("") + "</ul>" : "") +
         '<div class="cl">不构成审批或放行；实际搭组按当天气象、运行要求与值班领导决定。</div>';
     }
     sa.onchange = draw; sb.onchange = draw;
@@ -643,7 +606,7 @@
     let listBox = page.querySelector("#auPairList");
     if (!listBox) {
       const wrap = U.el("div", "au-card au-pairlist");
-      wrap.innerHTML = '<header><h4>今日搭组</h4><span class="hint">点击一行载入上方核查</span></header><div class="body"><div id="auPairList"></div></div>';
+      wrap.innerHTML = '<header><h4>今日搭组</h4></header><div class="body"><div id="auPairList"></div></div>';
       const pair = page.querySelector(".au-pair");
       if (pair) pair.parentNode.insertBefore(wrap, pair.nextSibling);
       listBox = wrap.querySelector("#auPairList");
@@ -689,8 +652,8 @@
       const q = (input.value || "").trim().toLowerCase();
       const rows = (K.rules || []).filter((r) => !q || [r.id, r.title, r.trigger, r.action, r.clause, r.quote].join(" ").toLowerCase().indexOf(q) >= 0);
       cnt.textContent = "共 " + (K.rules || []).length + " 条 · 当前 " + rows.length + " 条";
-      box.innerHTML = '<table class="au-rules"><thead><tr><th>规则</th><th>级别</th><th>主题</th><th>触发条件 / 建议</th><th>条款</th></tr></thead><tbody>' +
-        rows.map((r) => "<tr><td class=\"c\">" + U.esc(r.id) + "</td><td><span class=\"lv " + U.esc(r.level) + "\">" + U.esc(r.level === "red" ? "红线" : r.level === "amber" ? "需核对" : r.level === "yellow" ? "提示" : "参考") + "</span></td><td>" + U.esc(r.title) + "</td><td>" + U.esc(r.trigger || "") + (r.action ? '<div style="color:#667085;margin-top:2px">建议：' + U.esc(r.action) + "</div>" : "") + '</td><td class="c">' + U.esc(r.clause || "") + "</td></tr>").join("") +
+      box.innerHTML = '<table class="au-rules"><thead><tr><th>规则</th><th>级别</th><th>主题</th><th>触发条件 / 处理</th><th>条款</th></tr></thead><tbody>' +
+        rows.map((r) => "<tr><td class=\"c\">" + U.esc(r.id) + "</td><td><span class=\"lv " + U.esc(r.level) + "\">" + U.esc(r.level === "red" ? "红线" : r.level === "amber" ? "需核对" : r.level === "yellow" ? "提示" : "参考") + "</span></td><td>" + U.esc(r.title) + "</td><td>" + U.esc(r.trigger || "") + (r.action ? '<div class="kb-act">处理：' + U.esc(r.action) + "</div>" : "") + '</td><td class="c">' + U.esc(r.clause || "") + "</td></tr>").join("") +
         "</tbody></table>";
     }
     input.oninput = draw;
@@ -758,19 +721,19 @@
   /* 详情抽屉：把每一条提示拆成「谁 · 问题 · 要求 · 怎么做」，依据直接取知识库字段，
      不再把整段话一次性堆在抽屉里。 */
   const LV_TXT = { red: "红线", amber: "需核对", yellow: "提示", info: "已满足" };
-  const GRP_TXT = { "组": "搭组问题", "班": "航班条件", "人": "人员提示", "数据": "名单数据", "流程": "流程参考", "流程参考": "流程参考" };
+  const GRP_TXT = { "组": "搭组限制", "班": "航班条件", "人": "人员类别", "数据": "名单数据", "流程": "流程要求", "流程参考": "流程要求" };
   function focusWhoHtml(f) {
     const crew = (f.crew || []).filter((c) => c.zk || c.star);
     if (!crew.length) return "";
-    return '<div class="sec">关注人员 · 谁有什么情况</div>' + crew.map(function (c) {
+    return '<div class="sec">关注人员</div>' + crew.map(function (c) {
       const excl = c.zk && S && S.zkExclusive ? S.zkExclusive(c.zk) : false;
       const need3 = c.zk && S && S.zkNeeds3 ? S.zkNeeds3(c.zk) : false;
-      const kind = !c.zk ? "排班表标★，上传名单里没有，类别未识别"
-        : excl ? "作风类/技术类互斥：每班最多 1 名"
-          : need3 ? "按名单要求需三人制"
-            : "搭组需核对";
+      const kind = !c.zk ? "排班表标注★，名单无记录，类别未识别"
+        : excl ? "作风类/技术类互斥，每班最多 1 人"
+          : need3 ? "名单要求三人制"
+            : "需核对搭组";
       return '<div class="prow"><b>' + U.esc(c.name) + "</b>" + catChip(c) +
-        '<span class="lv">' + U.esc(c.zk ? (c.zk.level || "未定级") : "未识别") + "</span>" +
+        '<span class="lv">' + U.esc(c.zk ? "级别 " + (c.zk.level || "未定级") : "未识别") + "</span>" +
         '<span class="need">' + kind + "</span></div>";
     }).join("");
   }
@@ -791,17 +754,17 @@
         return '<div class="hitcard ' + r.level + '">' +
           '<div class="hh"><em>' + (LV_TXT[r.level] || "提示") + "</em><b>" + U.esc(head) + "</b></div>" +
           '<div class="hl"><i>问题</i><span>' + U.esc(r.text) + "</span></div>" +
-          (info && info.quote ? '<div class="hl"><i>要求</i><span>' + U.esc(info.quote) + "</span></div>" : "") +
-          (info && info.action && !r.satisfied ? '<div class="hl"><i>怎么做</i><span>' + U.esc(info.action) + "</span></div>" : "") +
+          (info && info.quote ? '<div class="hl"><i>依据</i><span>' + U.esc(info.quote) + "</span></div>" : "") +
+          (info && info.action && !r.satisfied ? '<div class="hl"><i>处理</i><span>' + U.esc(info.action) + "</span></div>" : "") +
           "</div>";
       }).join("");
     }).join("");
   }
   function verdictOf(f) {
-    if (f.level === "red") return ["red", "✕ 不能按当前搭配执行", "先调整机组（换人、拆分或增派），调整后重新审班。"];
-    if (f.level === "amber") return ["amber", "△ 核对后再执行", "按下面各条逐项核对；需要补足人数的先补足，确认后再执行。"];
-    if (f.level === "yellow") return ["yellow", "○ 未触发限制", "按提示写进班前风险提示即可。"];
-    return ["ok", "✓ 未触发提示", "仍需按当天气象与运行要求复核。"];
+    if (f.level === "red") return ["red", "红线：不得按当前机组搭配执行，须调整机组后重新审班。"];
+    if (f.level === "amber") return ["amber", "橙线：核对后执行，人数不足的先补足。"];
+    if (f.level === "yellow") return ["yellow", "黄线：提示项，纳入班前风险提示。"];
+    return ["ok", "未触发红线、橙线。"];
   }
 
   function bindDrawer(A, scope, page) {
@@ -824,9 +787,9 @@
       drawer.querySelector("#auDwT").textContent = f.fno || "备份组";
       drawer.querySelector("#auDwM").textContent = (f.route || "") + " · " + (f.dep || "") + "–" + (f.arr || "") + " · " + (f.fleet || "") + "/" + (f.tail || "") + " · " + f.crew.length + " 人";
       drawer.querySelector("#auDwB").innerHTML =
-        '<div class="verdict ' + v[0] + '"><b>' + v[1] + "</b><span>" + U.esc(v[2]) + "</span></div>" +
+        '<div class="verdict ' + v[0] + '"><b>' + U.esc(v[1]) + "</b></div>" +
         focusWhoHtml(f) +
-        '<div class="sec">机组 · ' + f.crew.length + " 人</div>" +
+        '<div class="sec">机组（' + f.crew.length + " 人）</div>" +
         f.crew.map((c) => '<div class="pc"><div class="av">' + U.esc(c.name.slice(-2)) + '</div><div class="who"><b>' + U.esc(c.name) + '</b><span class="r">' + U.esc(rankName(c)) + "</span>" +
           '<div class="tg">' + (c.is55 ? "<i>55岁</i>" : "") + (c.is3 ? "<i>③ C类三人制</i>" : "") + ((c.zk || c.star) ? catChip(c) : "") +
           (c.cat3 ? "<i>Ⅲ类</i>" : "") + (c.zk ? "<i>" + U.esc(c.zk.level || "未定级") + "</i>" : (c.inLedger ? "<i>已建档</i>" : "<i>未建档</i>")) + "</div></div></div>").join("") +

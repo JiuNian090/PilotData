@@ -456,8 +456,8 @@
 
   /* ---------- 两人提示 ---------- */
   function evaluatePair(a, b) {
-    if (!a || !b) return { level: "unknown", tag: "数据不足", title: "请选择两名机组", reasons: [] };
-    if (a.id && a.id === b.id) return { level: "red", tag: "不建议同飞", title: "同一人不能重复上组", reasons: [{ text: "员工号相同：" + a.name, clause: clauseOf("A14") }] };
+    if (!a || !b) return { level: "unknown", tag: "数据不足", title: "请选择两名机组人员", reasons: [] };
+    if (a.id && a.id === b.id) return { level: "red", tag: "不符合搭组限制", title: "同一人不能重复上组", reasons: [{ text: "员工号相同：" + a.name, clause: clauseOf("A14") }] };
     const reasons = [];
     const cap = /^(CAP|CAT)/.test(a.rank || "") ? a : (/^(CAP|CAT)/.test(b.rank || "") ? b : null);
     const fo = cap === a ? b : a;
@@ -473,8 +473,8 @@
     const amber = reasons.some((r) => r.level === "amber");
     return {
       level: red ? "red" : amber ? "amber" : "ok",
-      tag: red ? "存在搭组风险" : amber ? "需人工核对" : "未触发提示",
-      title: red ? "不建议按当前组合执行" : amber ? "可以同飞，但需核对" : "未触发搭组提示",
+      tag: red ? "存在搭组风险" : amber ? "需人工核对" : "未触发限制",
+      title: red ? "当前组合不符合搭组限制" : amber ? "可同飞，需核对" : "未触发搭组限制",
       reasons: reasons
     };
   }
