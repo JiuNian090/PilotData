@@ -328,19 +328,8 @@
       '<button type="button" class="x" aria-label="收起">×</button></div>';
   }
 
-  function baseFocus(A, scope) {
-    const S = root.SZAuditData;
-    const list = (S && S.focusList) ? S.focusList(root.DATA) : [];
-    if (scope === "unit") return list.filter(function (x) { return x.inLedger; });
-    return list;
-  }
-
   function peopleHtml(A, scope) {
     const list = stars(A, scope);
-    const base = baseFocus(A, scope);
-    const onIds = new Set();
-    list.forEach(function (p) { if (p.id) onIds.add(String(p.id)); if (p.name) onIds.add(String(p.name)); });
-    const duty = function (x) { return onIds.has(String(x.id || x.name)); };
     const head = list.length
       ? '<div class="au-people">' + list.map((p) => {
         const cls = p.zk && p.zk.level === "重点关注" ? "p1" : "p2";
@@ -353,19 +342,7 @@
           "</div></div>";
       }).join("") + "</div>"
       : '<div class="au-empty" style="padding:18px">当前视角无重点人员</div>';
-    const rows = base.map(function (x) {
-      return '<div class="au-frow">' +
-        '<b>' + U.esc(x.name) + "</b>" +
-        '<span class="fc">' + U.esc(x.cat) + " · " + U.esc(x.level) + "</span>" +
-        '<span class="fs ' + (duty(x) ? "on" : "") + '">' + (duty(x) ? "今日在班" : "未排班") + "</span>" +
-        "</div>";
-    }).join("");
-    const detail = base.length
-      ? '<details class="au-allfocus"><summary>基础表全部 ' + base.length + ' 人（含今日未排班）</summary>' +
-        '<div class="au-flist">' + rows + "</div>" +
-        '<div class="note">来源：数据源「重点人员管控」；与审班任务表按员工号、姓名匹配。</div></details>'
-      : '<div class="note">未加载「重点人员管控」基础表。</div>';
-    return head + detail;
+    return head;
   }
 
   function catLegend(A, scope, cat) {
@@ -454,17 +431,8 @@
       return;
     }
     const scope = scopeNow();
-    // 云端旧快照可能没带「重点人员管控」工作表：按需从台账接口补一次，再重绘。
-    if (S && S.focusReady && S.ensureRaw && root.DATA && !S.focusReady(root.DATA) && !root.DATA.__focusTried) {
-      S.ensureRaw(root.DATA).then(function () { if (host.isConnected) render(host); });
-    }
     const page = U.el("div", "audit-page");
     page.innerHTML = todayHtml(A, scope);
-    if (root.DATA && root.DATA.__focusTried && S && S.focusReady && !S.focusReady(root.DATA)) {
-      const warn = U.el("div", "au-note");
-      warn.innerHTML = "<b>当前台账未包含「重点人员管控」表。</b>重点人员分类与其他分部人员搭组提示无法显示；请重新推送整份 WPS 快照，或导入整份工作簿。";
-      page.insertBefore(warn, page.firstChild);
-    }
     host.appendChild(page);
     bind(A, scope, page);
 

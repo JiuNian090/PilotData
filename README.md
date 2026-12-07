@@ -95,7 +95,7 @@ tools/          本机脚本（不进网页，全部可提交）
   regress.mjs               全量回归入口：门禁 + 信息型自测，末行 PASS n/n
   release_check.mjs         发布物版本号：按内容重写 index.html 的 ?v= 与 sw.js 的 CACHE（--write / --check）
   test_audit_archive.mjs    审计归档校验：骨架/字段/总账三方一致
-  test_audit_roster.mjs     名单与审班联动回归：互斥只算作风/技术、健康三人制、三关只标注、名单优先台账兜底
+  test_audit_roster.mjs     名单与审班联动回归：互斥只算作风/技术、健康三人制、三关只标注、台账不参与审班
   test_audit_rules.mjs      审班规则条款单一来源：条款号只从 audit-kb.js 取（不再手写分叉）
   test_boot_cloud.mjs       云端刷新 / 5 分钟自动同步 / 本地模式不轮询（vm 造环境，不启浏览器）
   test_boot_rebase.mjs      快照重算：data.js 的 tables 载入后按今天重算，asOf 保留（vm 造环境）
@@ -147,7 +147,7 @@ web/            发布物（可直接静态托管）
       training.js     训练大纲检索页：章节索引 + 全文检索 + 按页抽屉
     app2.js               应用外壳：5 组 18 个独立入口、路由与旧 hub 地址跳转、面包屑、数据与规则页、打印页眉
     apple-touch-icon.png  iOS 主屏图标
-    audit-data.js         审班规则与判定（条款号只从 audit-kb.js 取；名单优先、台账兜底）
+    audit-data.js         审班规则与判定（条款号只从 audit-kb.js 取；审班只认上传名单，台账只在台账页）
     audit-kb.js           审班条款知识库（生成物：docs/kb/audit/*.json）
     audit.css             审班页版式（只作用于 #/audit）
     boot.js               引导：数据来源选择、云端快照、缓存、退出清缓存、启动自检

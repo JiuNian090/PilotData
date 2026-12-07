@@ -6,7 +6,7 @@
  *   2. 互斥只数 作风类/技术类：三关、健康类再多也不会误报「超过 1 名」
  *   3. 一般/高度关注作风类、高度健康类提示里补「需三人制」；预防关注类不补
  *   4. 三人制已满足（机组 3 人）时降为 info，不制造假红线
- *   5. 台账里有、名单里没有的人仍然按台账提示（兜底不丢）
+ *   5. 台账不参与审班：台账有、名单没有的人不再提示；排班表标★只提示“类别未识别”
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -102,10 +102,13 @@ const amberReq = all6.filter((r) => r.rule === "A02" && r.level !== "info" && /�
 ok(amberReq.length === 0 && all6.some((r) => r.level === "info" && /已满足/.test(r.text)), "机组 3 人时「需三人制」降为 info");
 ok(d.stats.crew === 3, "stats 统计到 3 名机组");
 
-/* 7. 台账兜底：名单里没有的人，仍按台账 sheet 的 关注类别 提示 */
+/* 7. 台账不参与审班：台账有、名单没有的人不再提示 */
 const D2 = { raw: { "重点人员管控": { cols: ["姓名", "员工号", "关注类别", "关注级别"], rows: [["钱九", "90001", "作风类", "一般关注类"]] } }, people: [] };
 d = A.parseSheets(sheet("[90001] 钱九(329:CAPT)"), D2, "x.xlsx");
-ok(risksOf(d.flights[0], "A02").length === 1 && /作风类/.test(risksOf(d.flights[0], "A02")[0].text), "名单没有时台账关注信息仍能提示");
+ok(risksOf(d.flights[0], "A02").length === 0, "台账有、名单没有 → 不再按台账提示（A02 不出现）");
+d = A.parseSheets(sheet("[90001] 钱九(329:CAPT ★)"), D2, "x.xlsx");
+const a03 = risksOf(d.flights[0], "A03");
+ok(a03.length === 1 && /关注类别未识别/.test(a03[0].text) && !/台账/.test(a03[0].text), "排班表标★但名单无该人 → A03 只提示类别未识别");
 
 console.log(fail ? "RESULT: FAIL " + fail + " 项" : "RESULT: PASS");
 process.exit(fail ? 1 : 0);

@@ -83,14 +83,6 @@
     return (raw.cols || []).indexOf("关注类别") >= 0;
   }
 
-  function zkOfPerson(p) {
-    if (!p) return null;
-    const r = p.risk || {};
-    const cat = s(r.focusCategory || p.focusCategory), level = s(r.focusLevel || p.focusLevel);
-    if (!cat && !level && !r.focusText && !p.focusText) return null;
-    return { cat: cat || "未分类", level: level || "未定级", reason: s(r.focusText || p.focusText), grade: s(p.gradeRaw) };
-  }
-
   function focusList(D) {
     const t = focusTable(D);
     if (!t) return [];
@@ -185,42 +177,12 @@
     dupName.forEach((n) => byName.delete(n));
 
     const zkById = new Map(), zkByName = new Map();
-    let raw = focusTable(D);
-    if (raw) {
-      const cols = raw.cols || [];
-      const idx = (name) => cols.indexOf(name);
-      const iName = idx("姓名"), iId = idx("员工号"), iCat = idx("关注类别"), iLv = idx("关注级别");
-      const iReason = idx("具体原因"), iGrade = idx("技术等级"), iOut = idx("退出时间");
-      (raw.rows || []).forEach((r) => {
-        if (!Array.isArray(r)) return;
-        const name = s(r[iName]);
-        if (!name) return;
-        if (iOut >= 0 && s(r[iOut])) return; // 已退出，不再作为在控
-        const z = {
-          cat: s(r[iCat]) || "未分类",
-          level: s(r[iLv]) || "未定级",
-          reason: s(r[iReason]),
-          grade: s(r[iGrade])
-        };
-        const id = s(r[iId]);
-        if (id && !zkById.has(id)) zkById.set(id, z);
-        if (!zkByName.has(name)) zkByName.set(name, z);
-      });
-    }
-    // 云端旧快照可能没带工作表；人员模型里的关注字段可兜底分类。
-    peopleById.forEach((p, id) => {
-      const z = zkOfPerson(p);
-      if (!z) return;
-      if (!zkById.has(id)) zkById.set(id, z);
-      const n = s(p.name);
-      if (n && !zkByName.has(n)) zkByName.set(n, z);
-    });
-    // 名单优先：管理员上传的名单比台账新，命中就覆盖分类/级别；台账里有原因/措施时保留。
+    // 审班只看管理员上传的基地名单；分部台账（重点人员管控表）不并入，
+    // 台账关注信息只在「重点人员关注」页展示，避免两套口径互相打架。
     rosterItems().forEach(function (it) {
       const id = s(it.id), name = s(it.name);
       if (!id && !name) return;
-      const base = (id && zkById.get(id)) || (name && zkByName.get(name)) || null;
-      const z = rosterZk(it, base);
+      const z = rosterZk(it, null);
       if (id) zkById.set(id, z);
       if (name) zkByName.set(name, z);
     });
@@ -410,7 +372,7 @@
           add("amber", c.name + "·" + zkCatText(c.zk) + "·" + (c.zk.level || "未定级") + "，关注人员搭组，需核对" + tail, "A02");
         });
         crew.filter((c) => c.star && !c.zk).forEach((c) => {
-          add("amber", c.name + " 排班表标★关注人员（未匹配到台账级别）", "A03");
+          add("amber", c.name + " 排班表标★，关注类别未识别，需核对", "A03");
         });
 
         caps.filter((c) => c.is55).forEach((cap) => {
