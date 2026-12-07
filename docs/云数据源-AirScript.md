@@ -134,7 +134,7 @@ WPS 各版本入口略有差异；如果找不到「执行 AirScript 脚本」�
 1. 本地 Excel 模式导入的 xlsx（`kind:"xlsx", local:true`）——一直用到用户切换数据源；
 2. 密码模式下手动导入的 xlsx（5 分钟内优先，之后让位云端）；
 3. 本地开发用的 `../data/build/data.js`（`window.DATA`）；
-4. **云端快照** `/api/ledger`：5 分钟内直接用 localStorage 缓存；
+4. **云端快照** `/api/ledger`：1 小时内直接用 localStorage 缓存；
 5. 旧缓存兜底。
 
 细节：

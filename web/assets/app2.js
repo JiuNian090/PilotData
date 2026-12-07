@@ -253,10 +253,13 @@ const NAV_FLAT = [];
     return src && src.name ? src.name : "\u672a\u5bfc\u5165";
   }
 
-  /* 界面命名：取导入/云端文档名（去掉扩展名与路径）；没有数据时用通用名 */
+  /* 界面命名：取导入/云端文档名（去掉扩展名与路径）；没有台账时用审班任务表名；都没有才用通用名 */
   function docLabel() {
     const n = String(srcName() || "").replace(/^.*[\\/]/, "").replace(/\.(xlsx|xls|csv|dbt)$/i, "").trim();
-    return n && n !== "未导入" ? n : "飞行员资质台账";
+    if (n && n !== "未导入") return n;
+    const A = auditOnly() ? auditRoster() : null;
+    const s = A && A.source ? String(A.source).replace(/^.*[\\/]/, "").replace(/\.(xlsx|xls|csv|dbt)$/i, "").trim() : "";
+    return s || "飞行员资质台账";
   }
 
   /* 打印页眉的时间戳（本机时区，精确到分钟） */
@@ -585,14 +588,14 @@ const NAV_FLAT = [];
       (D.meta && D.meta.updatedCount || 0) + " 条近期变更</b></div>" +
       "</div>";
     const head = info.querySelector(".ds-head");
-    const refresh = U.el("button", "btn ds-refresh", "刷新");
+    const refresh = U.el("button", "btn ds-refresh", "同步");
     refresh.type = "button";
-    refresh.title = "立即从云端取一次最新数据，不受 5 分钟缓存限制";
+    refresh.title = "立即从云端同步一次最新数据，不受 1 小时缓存限制";
     refresh.onclick = function () {
-      if (!root.SZBoot || !root.SZBoot.refresh) { toast("当前页面不支持刷新，请按 Ctrl+F5 重新加载。", true); return; }
+      if (!root.SZBoot || !root.SZBoot.refresh) { toast("当前页面不支持同步，请按 Ctrl+F5 重新加载。", true); return; }
       refresh.disabled = true;
       const old = refresh.textContent;
-      refresh.textContent = "刷新中…";
+      refresh.textContent = "同步中…";
       root.SZBoot.refresh().then(function (r) {
         refresh.disabled = false;
         refresh.textContent = old;
@@ -612,7 +615,7 @@ const NAV_FLAT = [];
     }
 
     info.appendChild(dataActions());
-    wrap.appendChild(U.card({ title: "数据源", hint: "当前使用的数据来源，每 5 分钟检查更新", body: info }));
+    wrap.appendChild(U.card({ title: "数据源", hint: "当前使用的数据来源，每 1 小时检查更新", body: info }));
 
     /* 审班数据源：独立于人员台账，只影响审班提示；紧跟在“数据源”板块下面 */
     if (root.SZAuditView && root.SZAuditView.dataSourceCard) {
@@ -726,6 +729,8 @@ const NAV_FLAT = [];
     const isPerson = !!pm;
     /* 仅审班模式只开放两个页面：其余地址一律送回审班页 */
     if (auditOnly() && key !== "audit" && key !== "data") { location.replace("#/audit"); return; }
+    /* 数据被清空（例如清掉审班表）后不要再往空壳上渲染，回到导入引导页 */
+    if (!hasData() && !auditOnly()) { location.reload(); return; }
     if (!isPerson) root.__backHash = location.hash || "#/overview";
 
     /* 旧 hub 地址（#/people?tab=quals 等）跳到独立页；旧独立地址保持原样 */
@@ -806,8 +811,11 @@ const NAV_FLAT = [];
     buildMNav(key);
     const sub = ph.querySelector(".ph-s");
     if (sub) {
-      sub.textContent = (TITLES[key] || TITLES.overview)[0] + " · 数据源 " + srcName() +
-        " · 在册 " + (((root.DATA && root.DATA.people) || []).length) + " 人 · 打印 " + stamp();
+      const ppl = (root.DATA && root.DATA.people) || [];
+      const auRow = auditOnly() ? auditRoster() : null;
+      sub.textContent = (TITLES[key] || TITLES.overview)[0] + " · 数据源 " +
+        (ppl.length ? srcName() : (auRow && auRow.source ? auRow.source : "未导入")) + " · " +
+        (ppl.length ? "在册 " + ppl.length + " 人" : "仅审班") + " · 打印 " + stamp();
     }
     const tb = document.querySelector(".topbar");
     if (tb) document.documentElement.style.setProperty("--top-h", tb.offsetHeight + "px");

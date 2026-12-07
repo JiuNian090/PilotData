@@ -4,7 +4,7 @@
  * 覆盖：
  *   1. 手动刷新：云端 at 变了 → 写缓存 + 整页重开
  *   2. 手动刷新：云端没变 → 不重开，返回 changed:false（页面给“已是最新”提示）
- *   3. 自动轮询：定时器到点发现新 at → 写缓存 + 重开
+ *   3. 自动轮询：1 小时定时器到点发现新 at → 写缓存 + 重开
  *   4. 本地 Excel 模式（entry=local）：不轮询、刷新直接拒绝
  */
 import fs from "node:fs";
@@ -104,7 +104,7 @@ function makeEnv(opts) {
 /* 3. 自动轮询：定时器到点检查，发现新 at 就重开 */
 {
   const env = makeEnv({ seed: "cloud", cachedAt: "2026-12-04T19:00:00.000Z", at: "2026-12-04T19:00:00.000Z" });
-  ok(env.interval() && env.interval().ms === 300000, "自动同步：注册了 5 分钟定时器");
+  ok(env.interval() && env.interval().ms === 3600000, "自动同步：注册了 1 小时定时器");
   env.payload.at = "2026-12-04T21:00:00.000Z";
   env.interval().fn();
   await new Promise((r) => setTimeout(r, 30));

@@ -374,9 +374,13 @@
       if (!f.backup) {
         if (zkExcl.length >= 2) add("red", "同组 " + zkExcl.length + " 名关注人员，超过每套机组最多 1 名", "A01", zkExcl.map((c) => c.name));
         zkCrew.forEach((c) => {
-          // 列表头：姓名·类别·级别；一般/高度作风类、高度健康类再补“需三人制”
-          const tail = zkNeeds3(c.zk) ? "，需三人制" : "";
-          add("amber", c.name + "·" + zkCatText(c.zk) + "·" + (c.zk.level || "未定级") + "，关注人员搭组，需核对" + tail, "A02", [c.name]);
+          /* 关注人员搭组：三人制要求已满足只算「需关注」，未满足才进「需核对」；
+             三关、健康类 4A 等本身不涉及三人制，也只提示关注。 */
+          const need3 = zkNeeds3(c.zk);
+          const met = need3 && crew.length >= 3;
+          const head = c.name + "·" + zkCatText(c.zk) + "·" + (c.zk.level || "未定级");
+          if (need3 && !met) add("amber", head + "，关注人员搭组，需核对，需三人制", "A02", [c.name]);
+          else add("yellow", head + "，关注人员搭组，需关注" + (met ? "（三人制已满足）" : ""), "A02", [c.name]);
         });
         crew.filter((c) => c.star && !c.zk).forEach((c) => {
           add("amber", c.name + " 排班表标★，关注类别未识别，需核对", "A03", [c.name]);
@@ -385,17 +389,19 @@
         caps.filter((c) => c.is55).forEach((cap) => {
           const bad = fos.filter((fo) => (FO_LEVEL[fo.rank] || 0) < 3);
           bad.forEach((fo) => add("red", "55 岁以上机长 " + cap.name + " 搭配非 B 类以上副驾 " + fo.name, "A08", [cap.name, fo.name]));
-          add("amber", cap.name + " 55 岁以上机长，需三人制且一副 B 类以上", "A08", [cap.name]);
+          if (crew.length >= 3) add("yellow", cap.name + " 55 岁以上机长，三人制已满足，需关注一副 B 类以上", "A08", [cap.name]);
+          else add("amber", cap.name + " 55 岁以上机长，需三人制且一副 B 类以上", "A08", [cap.name]);
         });
 
         caps.forEach((cap) => {
           if (cap.rank === "CAPC") {
             fos.filter((fo) => fo.rank === "FOB").forEach((fo) => {
-              add("amber", "C 类机长 " + cap.name + " + B 类副驾 " + fo.name + "，需三人制", "A13", [cap.name, fo.name]);
+              if (crew.length >= 3) add("yellow", "C 类机长 " + cap.name + " + B 类副驾 " + fo.name + "，三人制已满足，需关注", "A13", [cap.name, fo.name]);
+              else add("amber", "C 类机长 " + cap.name + " + B 类副驾 " + fo.name + "，需三人制", "A13", [cap.name, fo.name]);
             });
           }
         });
-        if (f.segs >= 4) add("amber", f.segs + " 段航班，尽量三人制", "A11");
+        if (f.segs >= 4) add("yellow", f.segs + " 段航班，尽量三人制", "A11");
         if (f.intl) add("yellow", "国际/地区航线，尽量三人制", "A10");
         if (f.special.length) add("yellow", "特殊机场航线（" + f.special.join("、") + "），尽量三人制", "A09");
         if (f.dep && f.dep >= "18:00") add("yellow", f.dep + " 后起飞，人员富裕时优先三人制", "A15");
@@ -421,13 +427,8 @@
         });
       }
 
-      // 3 人制已满足：把“尽量三人制”类降为 info，不制造假红线
-      const out = risks.map((r) => {
-        if (crew.length >= 3 && REQ3.test(r.text) && !/非 B 类|不满足|需调整|超过/.test(r.text)) {
-          return { level: "info", text: "已满足 · " + r.text.replace(/，?需三人制.*$/, "").replace(/，尽量三人制.*$/, "").replace(/，需核对$/, ""), rule: r.rule, clause: r.clause, who: r.who || [], satisfied: true };
-        }
-        return r;
-      });
+      /* 等级口径：红=违反限制；橙=需核对（有未满足但不严重）；黄=需关注（条件均满足，仅提示）。 */
+      const out = risks;
       const order = { red: 0, amber: 1, yellow: 2, info: 3 };
       out.sort((a, b) => order[a.level] - order[b.level]);
       f.risks = out;

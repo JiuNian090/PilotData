@@ -11,6 +11,7 @@
 1. 双击 `web/index.html`（Chrome/Edge）。
 2. 线上打开 https://szxpd.776645.xyz ，两种进入方式：**输入密码**（读云端最新快照）或**选择 Excel**（本机解析，免密码）。
 3. 云端数据取回后自动打开看板，并缓存在本机浏览器；本机 Excel 导入只在那台电脑生效，不写云端。
+4. 只有审班任务表、没有人台账时（免密码）：进入后只开放「审班提示」与「数据源」两页，重点人员名单也在数据源页管理；人员台账之后可在数据源页补导入。
 
 命令行/离线方式：
 
@@ -97,7 +98,7 @@ tools/          本机脚本（不进网页，全部可提交）
   test_audit_archive.mjs    审计归档校验：骨架/字段/总账三方一致
   test_audit_roster.mjs     名单与审班联动回归：互斥只算作风/技术、健康三人制、三关只标注、台账不参与审班
   test_audit_rules.mjs      审班规则条款单一来源：条款号只从 audit-kb.js 取（不再手写分叉）
-  test_boot_cloud.mjs       云端刷新 / 5 分钟自动同步 / 本地模式不轮询（vm 造环境，不启浏览器）
+  test_boot_cloud.mjs       云端同步 / 1 小时自动检查 / 本地模式不轮询（vm 造环境，不启浏览器）
   test_boot_rebase.mjs      快照重算：data.js 的 tables 载入后按今天重算，asOf 保留（vm 造环境）
   test_boot_selfcheck.mjs   启动自检：缺脚本时点名文件，不再留白屏（vm 造环境）
   test_cache_sensitive.mjs

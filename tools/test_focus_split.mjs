@@ -22,7 +22,7 @@ ck("EXPORT_FOCUS", /root\.SZFocus\s*=\s*\{\s*render:\s*renderFocus\s*\}/.test(te
 ck("FOCUS_TAB_SEPARATE", /const FOCUS\s*=\s*\["重点人员管控"/.test(team));
 ck("TEAM_TABS_NO_FOCUS", !/const TABS\s*=\s*\[[\s\S]*?重点人员管控/.test(team.slice(0, team.indexOf("const HIDE"))));
 ck("INDEX_HAS_TEAM", /views\/team\.js\?v=/.test(index));
-ck("AUDIT_PIN_BEFORE_DIRECTORY", /const pin = auditPin\(view\);[\s\S]*?const dir =/.test(app2));
+ck("AUDIT_PIN_BEFORE_NAV", /const pin = auditPin\(view\);[\s\S]*?const tree = navTree\(view\);/.test(app2));
 ck("NO_NAV_SEARCH", !/navsearch/.test(app2) && !/navsearch/.test(fs.readFileSync(path.join(ROOT, "web/assets/v2.css"), "utf8")));
 
 console.log(failed ? "RESULT FAIL" : "RESULT PASS");

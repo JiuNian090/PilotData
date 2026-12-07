@@ -2,7 +2,7 @@
    四种来源，优先级从高到低：
      1. localStorage 里"用户亲手导入的 xlsx" —— 刚拖进来的工作簿优先，否则刷新后又变回 data.js
      2. window.DATA —— 页面同级 ../data/build/data.js 存在时（本地开发用）
-     3. 云端快照 —— /api/ledger（WPS 多维表格经 AirScript 推送到 Cloudflare KV）；5 分钟内直接用缓存
+     3. 云端快照 —— /api/ledger（WPS 多维表格经 AirScript 推送到 Cloudflare KV）；1 小时内直接用缓存
      4. localStorage 旧缓存 —— 上一次算出来的结果
    都没有则渲染引导页，让用户拖一份表格进来就地计算。
    除 /api/ledger 外不发起任何网络请求；导入的文件不会上传。 */
@@ -13,8 +13,10 @@
   const SRC_KEY = "szw5_data_src_v1";
   const REPORT_KEY = "szw5_import_report_v1";
   const REQUIRED = "人员基础信息";
-  const CLOUD_TTL = 5 * 60 * 1000;
-  const AUTO_SYNC_MS = 5 * 60 * 1000;
+  const CLOUD_TTL = 60 * 60 * 1000;
+  const AUTO_SYNC_MS = 60 * 60 * 1000;
+  /* 手动导入的 xlsx 与云端抢优先级时仍按 5 分钟算，不随数据源刷新频率放宽 */
+  const RECENT_IMPORT_MS = 5 * 60 * 1000;
   const SYNCED_KEY = "szw5_synced_at";
   /* 登录页带来的进入方式：cloud=密码进入（只认云端）、local=选 Excel 进入（只认本地文件） */
   const ENTRY = (function () {
@@ -295,7 +297,7 @@
     const m = String(at || "").match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
     if (!m) return false;
     const t = Date.parse(m[1] + "-" + m[2] + "-" + m[3] + "T" + m[4] + ":" + m[5] + ":00");
-    return t > 0 && Date.now() - t < CLOUD_TTL;
+    return t > 0 && Date.now() - t < RECENT_IMPORT_MS;
   }
 
   /** 首页没有数据：必须等云端结果，成功就写成缓存并重开看板 */
@@ -332,7 +334,7 @@
     });
   }
 
-  /** 手动刷新：绕过 5 分钟缓存，直接问一次云端；有变化就整页重开 */
+  /** 手动刷新：绕过 1 小时缓存，直接问一次云端；有变化就整页重开 */
   function refreshCloudNow() {
     if (!cloudAllowed || ENTRY === "local") return Promise.resolve({ ok: false, reason: "not-cloud" });
     return fetchLedger().then(function (payload) {
@@ -354,15 +356,18 @@
     });
   }
 
-  /** 开着页面也能收到新数据：每 5 分钟（以及切回前台时）问一次 /api/ledger，at 变了就重开 */
+  /** 开着页面也能收到新数据：每 1 小时问一次 /api/ledger；切回前台若距上次检查不满 1 小时则跳过 */
   function startAutoSync() {
     if (!cloudAllowed || ENTRY === "local") return;
     if (!cached || !cached.people) return;
     if (cachedSrc && cachedSrc.kind !== "cloud") return;
     let checking = false;
-    function check() {
+    let lastCheckAt = Date.now();
+    function check(force) {
       if (checking) return;
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      if (!force && Date.now() - lastCheckAt < AUTO_SYNC_MS) return;
+      lastCheckAt = Date.now();
       checking = true;
       fetchLedger().then(function (payload) {
         checking = false;
@@ -379,10 +384,10 @@
         location.reload();
       }, function () { checking = false; });
     }
-    setInterval(check, AUTO_SYNC_MS);
+    setInterval(function () { check(true); }, AUTO_SYNC_MS);
     if (typeof document !== "undefined") {
       document.addEventListener("visibilitychange", function () {
-        if (document.visibilityState === "visible") check();
+        if (document.visibilityState === "visible") check(false);
       });
     }
   }

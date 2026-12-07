@@ -5,7 +5,7 @@
  *   1. 名单命中的机组自动带出「姓名·类别·级别」提示
  *   2. 互斥只数 作风类/技术类：三关、健康类再多也不会误报「超过 1 名」
  *   3. 一般/高度关注作风类、高度健康类提示里补「需三人制」；预防关注类不补
- *   4. 三人制已满足（机组 3 人）时降为 info，不制造假红线
+ *   4. 三人制条件已满足（机组 3 人）→ 落「需关注」（黄），不进「需核对」（橙）
  *   5. 台账不参与审班：台账有、名单没有的人不再提示；排班表标★只提示“类别未识别”
  *   6. 类别识别：健康类在审班页有「健康类」标签与配色；综治/安全已不存在的标签不再显示
  */
@@ -96,14 +96,21 @@ ok(risksOf(d.flights[0], "A01").length === 0, "1 作风 + 1 健康 → 不触发
 d = A.parseSheets(sheet("[10005] 孙七(329:CAPT)"), D, "x.xlsx");
 ok(!/需三人制/.test(risksOf(d.flights[0], "A02")[0].text), "预防关注类不补三人制");
 
-/* 6. 三人制已满足 → 降 info */
+/* 6. 三人制条件已满足 → 需关注（黄），不再进需核对（橙） */
 d = A.parseSheets(sheet("[10004] 赵六(329:CAPT)\n[10002] 李四(329:FO)\n[10006] 周八(329:FO)"), D, "x.xlsx");
 const all6 = d.flights[0].risks;
-const amberReq = all6.filter((r) => r.rule === "A02" && r.level !== "info" && /需三人制/.test(r.text));
-ok(amberReq.length === 0 && all6.some((r) => r.level === "info" && /已满足/.test(r.text)), "机组 3 人时「需三人制」降为 info");
-const satA2 = all6.find((r) => r.level === "info" && r.rule === "A02");
-ok(!!satA2 && !/需三人制|需核对/.test(satA2.text), "已满足的 A02 不再带「需三人制/需核对」字样");
+const amberReq = all6.filter((r) => r.rule === "A02" && r.level === "amber" && /需三人制/.test(r.text));
+const satA2 = all6.find((r) => r.rule === "A02" && r.level === "yellow");
+ok(amberReq.length === 0, "机组 3 人时 A02 不再落「需核对」");
+ok(!!satA2 && /三人制已满足/.test(satA2.text) && !/需核对/.test(satA2.text), "机组 3 人时 A02 落「需关注」，文案注明三人制已满足");
+ok(d.flights[0].level === "yellow", "机组 3 人且条件满足的航班级别为「需关注」（黄）");
 ok(d.stats.crew === 3, "stats 统计到 3 名机组");
+
+/* 6b. 三人制条件未满足 → 需核对（橙） */
+d = A.parseSheets(sheet("[10004] 赵六(329:CAPT)"), D, "x.xlsx");
+const unsat = risksOf(d.flights[0], "A02")[0];
+ok(unsat && unsat.level === "amber" && /需三人制/.test(unsat.text), "机组不足 3 人时 A02 落「需核对」并提示需三人制");
+ok(d.flights[0].level === "amber", "机组不足 3 人时航班级别为「需核对」（橙）");
 
 /* 7. 台账不参与审班：台账有、名单没有的人不再提示 */
 const D2 = { raw: { "重点人员管控": { cols: ["姓名", "员工号", "关注类别", "关注级别"], rows: [["钱九", "90001", "作风类", "一般关注类"]] } }, people: [] };
@@ -144,7 +151,7 @@ ok(typeof V.needText === "function", "审班视图导出 needText（供三人制
 const need3zk = { zk: { cat: "健康类", level: "高度关注" } };
 ok(V.needText(need3zk, 3) === "名单要求三人制，本班已满足", "机组 3 人时显示「本班已满足」而不是继续提三人制");
 ok(V.needText(need3zk, 2) === "名单要求三人制", "机组 2 人时仍提示「名单要求三人制」");
-ok(V.needText({ zk: { cat: "健康类", level: "4A" } }, 2) === "需核对搭组", "非三人制类别仍显示「需核对搭组」");
+ok(V.needText({ zk: { cat: "健康类", level: "4A" } }, 2) === "关注人员搭组，需留意", "非三人制类别显示「需关注/留意」，不再叫「需核对搭组」");
 ok(/互斥/.test(V.needText({ zk: { cat: "作风类", level: "高度关注类" } }, 3)), "作风类走「互斥」口径，不混入三人制措辞");
 ok(/类别未识别/.test(V.needText({ star: true }, 2)), "排班表标★但名单无记录时提示类别未识别");
 

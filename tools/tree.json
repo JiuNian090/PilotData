@@ -72,7 +72,7 @@
     "tools/ego-p18.mjs": "规则出处：条款节选不串下一条 / 依据只取手册 / 抽屉长度",
     "tools/test_clauses.mjs": "规则出处审计：50 条规则条款均在库或外部依据，节选 ≤320 字",
     "tools/test_training_kb.mjs": "P24 知识库：480 页/39 章/检索/节点页码",
-    "tools/test_boot_cloud.mjs": "云端刷新 / 5 分钟自动同步 / 本地模式不轮询（vm 造环境，不启浏览器）",
+    "tools/test_boot_cloud.mjs": "云端同步 / 1 小时自动检查 / 本地模式不轮询（vm 造环境，不启浏览器）",
     "tools/test_logout.mjs": "退出登录清本机缓存与离线页面 / 正常进入不误清（vm 造环境）",
     "tools/test_audit_rules.mjs": "审班规则条款单一来源：条款号只从 audit-kb.js 取（不再手写分叉）",
     "tools/test_boot_selfcheck.mjs": "启动自检：缺脚本时点名文件，不再留白屏（vm 造环境）",

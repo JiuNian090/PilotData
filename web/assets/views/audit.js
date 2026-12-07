@@ -108,7 +108,11 @@
   }
 
   function load() { return S ? S.load() : null; }
+  /* 没有人员台账时无法判断“机组属于哪个分部”，本单位视角会永远是 0：
+     直接按全基地显示，并在页头写清楚原因。 */
+  function hasLedger() { return !!(root.DATA && root.DATA.people && root.DATA.people.length); }
   function scopeNow() {
+    if (!hasLedger()) return "base";
     const q = U.qs ? U.qs() : {};
     if (q.scope === "unit" || q.scope === "base") return q.scope;
     try { const s = localStorage.getItem("sz_audit_scope_v1"); if (s === "unit" || s === "base") return s; } catch (e) {}
@@ -142,7 +146,7 @@
     viewFlights(A, scope).forEach((f) => f.crew.forEach((c) => set.add(c.id || c.name)));
     return set.size;
   }
-  function lvName(lv) { return lv === "red" ? "红线" : lv === "amber" ? "需三人制" : lv === "yellow" ? "提示" : "无提示"; }
+  function lvName(lv) { return lv === "red" ? "红线" : lv === "amber" ? "需核对" : lv === "yellow" ? "需关注" : "无提示"; }
 
   /* 已阅：会同步给所有登录者；仍不代表审批或放行。 */
   const ACK_KEY = "sz_audit_acks_v1";
@@ -268,7 +272,7 @@
     const u = unitFlights(A).length, b = baseFlights(A).length;
     const box = U.el("div", "au-topscope");
     box.innerHTML = '<span class="lb">视角</span>' +
-      '<button type="button" data-top-scope="unit" class="' + (cur === "unit" ? "on" : "") + '">本单位 <b>' + u + "</b></button>" +
+      (hasLedger() ? '<button type="button" data-top-scope="unit" class="' + (cur === "unit" ? "on" : "") + '">本单位 <b>' + u + "</b></button>" : "") +
       '<button type="button" data-top-scope="base" class="' + (cur === "base" ? "on" : "") + '">全基地 <b>' + b + "</b></button>";
     box.querySelectorAll("button").forEach((btn) => {
       btn.onclick = function () {
@@ -285,6 +289,7 @@
     return '<div class="au-band"><div>' +
       '<div class="d">' + U.esc(A.date || "日期未识别") + "<small>" + U.esc(A.weekday || "") + "</small></div>" +
       '<div class="sub"><b>本基地 320/330</b><span>·</span><b>' + (scope === "unit" ? "本单位视角" : "全基地视角") + "</b>" +
+      (hasLedger() ? "" : "<span>·</span>未导入人员台账，按全基地显示") +
       "<span>·</span>" + n + " 班 / " + stats.crew + " 人<span>·</span>任务表 " + U.esc(A.importedAt || "已导入") +
       '<span class="ro">只读 · 仅提示</span></div>' +
       "</div>" +
@@ -525,7 +530,7 @@
     if (f === "focus" || f === "all") {
       const groups = f === "focus"
         ? [["red", "红线", "red"], ["amber", "需核对", "amber"]]
-        : [["red", "红线", "red"], ["amber", "需核对", "amber"], ["yellow", "提示", "yellow"], ["ok", "未触发", "ok"]];
+        : [["red", "红线", "red"], ["amber", "需核对", "amber"], ["yellow", "需关注", "yellow"], ["ok", "未触发", "ok"]];
       host.innerHTML = groups.map(function (g) {
         const rows = arr.filter(function (x) { return x.level === g[0]; });
         return rows.length
@@ -540,7 +545,7 @@
   function copyFlight(f) {
     const lines = ["【审班提示 · 仅参考】", (f.fno || "") + " " + (f.route || "") + " " + (f.dep || "") + "–" + (f.arr || ""),
       "机组：" + f.crew.map((c) => c.name + "(" + rankName(c) + ")").join("、")];
-    uniqRisks(f).forEach((r) => lines.push((r.level === "red" ? "红线：" : "提示：") + r.text));
+    uniqRisks(f).forEach((r) => lines.push((r.level === "red" ? "红线：" : r.level === "amber" ? "需核对：" : "需关注：") + r.text));
     lines.push("信息提示，不作为运行依据；不执行审批、不放行。");
     copy(lines.join("\n"));
   }
@@ -645,7 +650,7 @@
       const rows = (K.rules || []).filter((r) => !q || [r.id, r.title, r.trigger, r.action, r.clause, r.quote].join(" ").toLowerCase().indexOf(q) >= 0);
       cnt.textContent = "共 " + (K.rules || []).length + " 条 · 当前 " + rows.length + " 条";
       box.innerHTML = '<table class="au-rules"><thead><tr><th>规则</th><th>级别</th><th>主题</th><th>触发条件 / 处理</th><th>条款</th></tr></thead><tbody>' +
-        rows.map((r) => "<tr><td class=\"c\">" + U.esc(r.id) + "</td><td><span class=\"lv " + U.esc(r.level) + "\">" + U.esc(r.level === "red" ? "红线" : r.level === "amber" ? "需核对" : r.level === "yellow" ? "提示" : "参考") + "</span></td><td>" + U.esc(r.title) + "</td><td>" + U.esc(r.trigger || "") + (r.action ? '<div class="kb-act">处理：' + U.esc(r.action) + "</div>" : "") + '</td><td class="c">' + U.esc(r.clause || "") + "</td></tr>").join("") +
+        rows.map((r) => "<tr><td class=\"c\">" + U.esc(r.id) + "</td><td><span class=\"lv " + U.esc(r.level) + "\">" + U.esc(r.level === "red" ? "红线" : r.level === "amber" ? "需核对" : r.level === "yellow" ? "需关注" : "参考") + "</span></td><td>" + U.esc(r.title) + "</td><td>" + U.esc(r.trigger || "") + (r.action ? '<div class="kb-act">处理：' + U.esc(r.action) + "</div>" : "") + '</td><td class="c">' + U.esc(r.clause || "") + "</td></tr>").join("") +
         "</tbody></table>";
     }
     input.oninput = draw;
@@ -712,7 +717,7 @@
 
   /* 详情抽屉：把每一条提示拆成「谁 · 问题 · 要求 · 怎么做」，依据直接取知识库字段，
      不再把整段话一次性堆在抽屉里。 */
-  const LV_TXT = { red: "红线", amber: "需核对", yellow: "提示", info: "已满足" };
+  const LV_TXT = { red: "红线", amber: "需核对", yellow: "需关注", info: "已满足" };
   const GRP_TXT = { "组": "搭组限制", "班": "航班条件", "人": "人员类别", "数据": "名单数据", "流程": "流程要求", "流程参考": "流程要求" };
   /* 关注人员的处置要求：三人制按本班实际人数区分“要求”与“已满足”，
      避免机组已经是 3 人时还显示“名单要求三人制”，看起来像在重复提建议。 */
@@ -720,7 +725,7 @@
     if (!c.zk) return "排班表标注★，名单无记录，类别未识别";
     if (S && S.zkExclusive && S.zkExclusive(c.zk)) return "作风类/技术类互斥，每班最多 1 人";
     if (S && S.zkNeeds3 && S.zkNeeds3(c.zk)) return (crewLen || 0) >= 3 ? "名单要求三人制，本班已满足" : "名单要求三人制";
-    return "需核对搭组";
+    return "关注人员搭组，需留意";
   }
   function focusWhoHtml(f) {
     const crew = (f.crew || []).filter((c) => c.zk || c.star);
@@ -752,7 +757,7 @@
            该规则里“安排三人制”的原文，避免和已满足的现状打架。 */
         let act = info ? info.action : "";
         let actReplaced = false;
-        if (act && !r.satisfied && crewLen >= 3 && /三人制|第三名/.test(act) && !/非 B 类|不满足/.test(r.text)) {
+        if (act && crewLen >= 3 && /三人制|第三名/.test(act) && !/非 B 类|不满足/.test(r.text)) {
           act = "本班机组已 3 人，三人制要求已满足；核对该人员的搭组条件即可。";
           actReplaced = true;
         }
@@ -760,16 +765,16 @@
           '<div class="hh"><em>' + (LV_TXT[r.level] || "提示") + "</em><b>" + U.esc(head) + "</b></div>" +
           '<div class="hl"><i>问题</i><span>' + U.esc(r.text) + "</span></div>" +
           (info && info.quote && !actReplaced ? '<div class="hl"><i>依据</i><span>' + U.esc(info.quote) + "</span></div>" : "") +
-          (act && !r.satisfied ? '<div class="hl"><i>处理</i><span>' + U.esc(act) + "</span></div>" : "") +
+          (act ? '<div class="hl"><i>处理</i><span>' + U.esc(act) + "</span></div>" : "") +
           "</div>";
       }).join("");
     }).join("");
   }
   function verdictOf(f) {
     if (f.level === "red") return ["red", "红线：不得按当前机组搭配执行，须调整机组后重新审班。"];
-    if (f.level === "amber") return ["amber", (f.crew || []).length >= 3 ? "橙线：核对下列搭组条件后执行。" : "橙线：核对后执行，人数不足的先补足。"];
-    if (f.level === "yellow") return ["yellow", "黄线：提示项，纳入班前风险提示。"];
-    return ["ok", "未触发红线、橙线。"];
+    if (f.level === "amber") return ["amber", (f.crew || []).length >= 3 ? "需核对：核对下列搭组条件后执行。" : "需核对：搭组条件未满足，先调整后执行。"];
+    if (f.level === "yellow") return ["yellow", "需关注：无不符合项，留意下列提示。"];
+    return ["ok", "未触发：无提示项。"];
   }
 
   function bindDrawer(A, scope, page) {
