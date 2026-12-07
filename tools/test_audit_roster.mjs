@@ -7,7 +7,7 @@
  *   3. 一般/高度关注作风类、高度健康类提示里补「需三人制」；预防关注类不补
  *   4. 三人制已满足（机组 3 人）时降为 info，不制造假红线
  *   5. 台账不参与审班：台账有、名单没有的人不再提示；排班表标★只提示“类别未识别”
- *   6. 类别识别：健康类在审班页有「健康类」标签与配色（不再落未分类）
+ *   6. 类别识别：健康类在审班页有「健康类」标签与配色；综治/安全已不存在的标签不再显示
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -131,6 +131,11 @@ const v2Css = fs.readFileSync(path.join(ROOT, "web/assets/v2.css"), "utf8");
 const teamJs = fs.readFileSync(path.join(ROOT, "web/assets/views/team.js"), "utf8");
 ok(v2Css.includes(".chip.teal{") && teamJs.indexOf('return "teal"') >= 0,
   "台账页健康类用 teal 胶囊（v2.css + team.js）");
+ok(catOf("综治类").key === "other" && catOf("安全类").key === "other",
+  "综治/安全已不注册标签，落未分类（名单不再产生这两类）");
+ok(!themeCss.includes(".c-zongzhi") && !themeCss.includes(".c-anquan") &&
+  !auditCss.includes(".c-zongzhi") && !auditCss.includes(".c-anquan"),
+  "两套审班样式表已删除综治/安全配色");
 
 console.log(fail ? "RESULT: FAIL " + fail + " 项" : "RESULT: PASS");
 process.exit(fail ? 1 : 0);
