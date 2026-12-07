@@ -218,7 +218,8 @@
 .au-field select{width:100%;font:inherit;font-size:12px;border:1px solid var(--line);border-radius:8px;padding:7px 8px;background:#fff;color:var(--ink)}
 .au-field select:focus{outline:0;border-color:var(--pri);box-shadow:0 0 0 3px rgba(27,78,143,.12)}
 .au-pairside{display:flex;flex-direction:column;gap:10px;min-width:0}
-.au-verdict{border:1px solid var(--line);border-radius:10px;padding:14px;background:#fff;flex:1;min-width:0}
+.au-verdict{border:1px solid var(--line);border-radius:10px;padding:14px;background:#fff;flex:1;min-width:0;display:flex;flex-direction:column}
+.au-verdict>.cl:last-child{margin-top:auto}
 .au-verdict.red{border-color:#FDA29B;background:#FFF8F7}
 .au-verdict.amber{border-color:#FEC84B;background:#FFFCF5}
 .au-verdict.ok{border-color:#A6F4C5;background:#F6FEF9}
