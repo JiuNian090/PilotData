@@ -127,6 +127,26 @@ const NAV_FLAT = [];
   }
 
   /* 审班提示：单独放在“功能索引”上方，作为进入审班的醒目入口 */
+  function auditScope() {
+    try {
+      if (root.SZAuditView && root.SZAuditView.scope) {
+        const s = root.SZAuditView.scope();
+        if (s === "unit" || s === "base") return s;
+      }
+    } catch (e) {}
+    if (!(root.DATA && root.DATA.people && root.DATA.people.length)) return "base";
+    try {
+      const s = localStorage.getItem("sz_audit_scope_v1");
+      if (s === "unit" || s === "base") return s;
+    } catch (e) {}
+    return "unit";
+  }
+  function auditInUnit(f) { return (f.crew || []).some(function (c) { return c.inLedger; }); }
+  function auditScopeFlights(flights, scope) {
+    return (flights || []).filter(function (f) {
+      return !f.backup && (scope !== "unit" || auditInUnit(f));
+    });
+  }
   function auditPin(view, onPick) {
     const it = NAV_FLAT.filter(function (x) { return x.k === "audit"; })[0];
     if (!it) return null;
@@ -134,22 +154,32 @@ const NAV_FLAT = [];
     b.type = "button";
     let hasAudit = false;
     let sub = "导入任务表后查看";
+    let scope = "base";
     try {
       const A = root.SZAuditData && root.SZAuditData.load && root.SZAuditData.load();
-      hasAudit = !!(A && (A.flights || []).length);
+      const ds = (A && A.days) || [];
+      hasAudit = !!(A && (ds.length || (A.flights || []).length));
       if (hasAudit) {
-        let st = null;
-        try { st = root.SZAuditData.stats ? root.SZAuditData.stats(A) : null; } catch (e) {}
-        if (st) {
-          const pend = (st.red || 0) + (st.amber || 0);
-          sub = st.flights + " 班 · " + (pend ? pend + " 班待关注" : "暂无待关注");
+        scope = auditScope();
+        let n = 0, pend = 0;
+        if (ds.length) {
+          ds.forEach(function (d) {
+            const fs = auditScopeFlights(d.flights, scope);
+            n += fs.length;
+            fs.forEach(function (f) { if (f.level === "red" || f.level === "amber") pend++; });
+          });
         } else {
-          sub = A.flights.length + " 班 · 已导入任务表";
+          const fs = auditScopeFlights(A.flights, scope);
+          n = fs.length;
+          fs.forEach(function (f) { if (f.level === "red" || f.level === "amber") pend++; });
         }
+        sub = (scope === "unit" ? "本单位 · " : "") +
+          (ds.length > 1 ? ds.length + " 天 · " : "") + n + " 班" +
+          (pend ? " · " + pend + " 班待关注" : (scope === "unit" ? "" : " · 暂无待关注"));
       }
     } catch (e) {}
     if (hasAudit) b.classList.add("has");
-    b.title = it.t + " · " + sub;
+    b.title = it.t + " · " + (hasAudit && scope !== "unit" ? "全基地 · " : "") + sub;
     b.innerHTML = '<span class="pin-ic" aria-hidden="true">' + U.esc(it.ic || "\u2708") + "</span>" +
       '<span class="pin-tx"><b>' + U.esc(it.t) + "</b><small>" + U.esc(sub) + "</small></span>" +
       '<span class="pin-go" aria-hidden="true">\u203a</span>';
