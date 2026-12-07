@@ -1430,17 +1430,17 @@ html{ scroll-padding-top:calc(var(--top-h, 64px) + 12px); }
   overflow-y:auto;
   overflow-x:hidden;
   overscroll-behavior:contain;
-  padding:6px 0 0;
+  padding:8px 0 0;
   scroll-padding-top:8px;
 }
-.mnav .navscroll{ padding-top:2px; }
+.mnav .navscroll{ padding-top:4px; }
 
-/* 分组：组与组之间固定 32px */
+/* 分组：默认全部收起；组间距压紧，给功能索引行留出呼吸 */
 .side .navgroups, .mnav .navgroups{
   flex:0 0 auto;
   display:flex;
   flex-direction:column;
-  gap:32px;
+  gap:20px;
   padding:0 10px;
 }
 .side .ng, .mnav .ng{ margin:0; }
@@ -1452,8 +1452,8 @@ html{ scroll-padding-top:calc(var(--top-h, 64px) + 12px); }
   align-items:center;
   gap:8px;
   width:100%;
-  min-height:26px;
-  padding:0 8px 9px;
+  min-height:24px;
+  padding:0 8px 6px;
   border:0;
   border-radius:4px;
   background:none;
@@ -1547,53 +1547,118 @@ html{ scroll-padding-top:calc(var(--top-h, 64px) + 12px); }
   font-weight:600;
 }
 
-/* 目录工具栏：放在分组上方 */
+/* 目录工具栏：与审班入口、分组都留出间距 */
 .side .navscroll .navrow, .mnav .navscroll .navrow{
   display:flex;
   align-items:center;
   justify-content:space-between;
   gap:8px;
-  margin:14px 10px 18px;
+  margin:18px 10px 22px;
   padding:0 8px;
-  font-size:11px;
-  letter-spacing:.04em;
-  color:rgba(255,255,255,.42);
+  font-size:11.5px;
+  letter-spacing:.02em;
+  color:rgba(255,255,255,.55);
 }
 .side .navscroll .navdir, .mnav .navscroll .navdir{
   flex:0 1 auto;
   padding:0;
   gap:5px;
-  color:rgba(255,255,255,.58);
-  font-size:11px;
+  color:rgba(255,255,255,.72);
+  font-size:11.5px;
 }
-.side .navscroll .navdir:hover, .mnav .navscroll .navdir:hover{ color:rgba(255,255,255,.9); }
+.side .navscroll .navdir:hover, .mnav .navscroll .navdir:hover{ color:rgba(255,255,255,.95); }
 .side .navscroll .navexp, .mnav .navscroll .navexp{
   flex:none;
   padding:0;
   border:0;
   background:none;
-  color:rgba(255,255,255,.5);
+  color:rgba(255,255,255,.58);
   font-family:var(--font);
-  font-size:11px;
+  font-size:11.5px;
   cursor:pointer;
 }
 .side .navscroll .navexp:hover, .mnav .navscroll .navexp:hover{ color:#fff; }
 
-/* 审班提示：压成一行入口，不再抢过整组标题 */
+/* 审班提示：两行入口，标题 + 当日规模/待关注，右侧箭头 */
 .side .navscroll .navpin, .mnav .navscroll .navpin{
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  gap:10px;
   width:auto;
   align-self:stretch;
-  margin:4px 10px 0;
-  padding:8px 10px;
-  border:1px solid rgba(255,255,255,.1);
-  border-radius:6px;
-  background:rgba(255,255,255,.05);
-  font-size:13px;
-  font-weight:600;
+  min-height:48px;
+  margin:8px 10px 0;
+  padding:9px 10px;
+  border:0;
+  border-radius:8px;
+  background:rgba(255,255,255,.06);
+  text-align:left;
 }
-.side .navscroll .navpin .ntx b, .mnav .navscroll .navpin .ntx b{
+.side .navscroll .navpin:hover, .mnav .navscroll .navpin:hover{
+  background:rgba(255,255,255,.1);
+}
+.side .navscroll .navpin.on, .mnav .navscroll .navpin.on{
+  background:rgba(255,255,255,.14);
+}
+.side .navscroll .navpin .pin-ic, .mnav .navscroll .navpin .pin-ic{
+  flex:none;
+  width:26px;
+  height:26px;
+  display:grid;
+  place-items:center;
+  border-radius:7px;
+  background:rgba(255,255,255,.08);
+  color:#E0603F;
+  font-size:13px;
+  line-height:1;
+}
+.side .navscroll .navpin.on .pin-ic, .mnav .navscroll .navpin.on .pin-ic{
+  background:rgba(255,255,255,.16);
+}
+.side .navscroll .navpin .pin-tx, .mnav .navscroll .navpin .pin-tx{
+  flex:1 1 auto;
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  gap:1px;
+}
+.side .navscroll .navpin .pin-tx b, .mnav .navscroll .navpin .pin-tx b{
   font-size:13px;
   font-weight:600;
+  line-height:1.35;
+  color:rgba(255,255,255,.92);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.side .navscroll .navpin .pin-tx small, .mnav .navscroll .navpin .pin-tx small{
+  font-size:10.5px;
+  font-weight:400;
+  line-height:1.35;
+  color:rgba(255,255,255,.52);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.side .navscroll .navpin:hover .pin-tx b,
+.side .navscroll .navpin.on .pin-tx b,
+.mnav .navscroll .navpin:hover .pin-tx b,
+.mnav .navscroll .navpin.on .pin-tx b{ color:#fff; }
+.side .navscroll .navpin .pin-go, .mnav .navscroll .navpin .pin-go{
+  flex:none;
+  font-size:15px;
+  line-height:1;
+  color:rgba(255,255,255,.32);
+  transition:color .16s ease, transform .16s ease;
+}
+.side .navscroll .navpin:hover .pin-go, .mnav .navscroll .navpin:hover .pin-go{
+  color:rgba(255,255,255,.72);
+  transform:translateX(1px);
+}
+.side .navscroll .navpin:focus-visible, .mnav .navscroll .navpin:focus-visible{
+  outline:2px solid rgba(255,255,255,.55);
+  outline-offset:1px;
 }
 
 /* 数据摘要：留在滚动区末尾，短内容时贴底 */

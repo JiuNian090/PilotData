@@ -85,8 +85,9 @@ const NAV_FLAT = [];
     person: ["人员档案", "阶段、资质、预警与晋升规则"]
   };
 
-  /* 侧栏展开状态只记“用户手动改过哪组”，没记过的组跟随当前页面自动展开 */
-  const NAV_OPEN_KEY = "szw5_nav_open_v1";
+  /* 侧栏展开状态只记“用户手动改过哪组”；没记过的组默认收起，
+     只有当前所在页面属于某组时才自动展开，避免遮住当前位置 */
+  const NAV_OPEN_KEY = "szw5_nav_open_v2";
   function readNavOpen() {
     try { const v = JSON.parse(localStorage.getItem(NAV_OPEN_KEY) || "{}"); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; }
   }
@@ -125,23 +126,33 @@ const NAV_FLAT = [];
     return "";
   }
 
-  /* 审班提示：单独放在“功能索引”上方，不和分组导航混在一起 */
+  /* 审班提示：单独放在“功能索引”上方，作为进入审班的醒目入口 */
   function auditPin(view, onPick) {
     const it = NAV_FLAT.filter(function (x) { return x.k === "audit"; })[0];
     if (!it) return null;
     const b = U.el("button", "navi navpin" + (view === "audit" ? " on" : ""));
     b.type = "button";
-    b.title = it.d || it.t;
     let hasAudit = false;
+    let sub = "导入任务表后查看";
     try {
       const A = root.SZAuditData && root.SZAuditData.load && root.SZAuditData.load();
       hasAudit = !!(A && (A.flights || []).length);
+      if (hasAudit) {
+        let st = null;
+        try { st = root.SZAuditData.stats ? root.SZAuditData.stats(A) : null; } catch (e) {}
+        if (st) {
+          const pend = (st.red || 0) + (st.amber || 0);
+          sub = st.flights + " 班 · " + (pend ? pend + " 班待关注" : "暂无待关注");
+        } else {
+          sub = A.flights.length + " 班 · 已导入任务表";
+        }
+      }
     } catch (e) {}
     if (hasAudit) b.classList.add("has");
-    const badge = navBadge(it.k);
-    b.innerHTML = '<span class="nic">' + U.esc(it.ic || "\u00b7") + "</span>" +
-      '<span class="ntx"><b>' + U.esc(it.t) + "</b></span>" +
-      (badge ? '<span class="nn' + (badge.hot ? " hot" : badge.warm ? " warm" : "") + '" title="' + U.esc(badgeTitle(it.k, badge.t)) + '">' + badge.t + "</span>" : "");
+    b.title = it.t + " · " + sub;
+    b.innerHTML = '<span class="pin-ic" aria-hidden="true">' + U.esc(it.ic || "\u2708") + "</span>" +
+      '<span class="pin-tx"><b>' + U.esc(it.t) + "</b><small>" + U.esc(sub) + "</small></span>" +
+      '<span class="pin-go" aria-hidden="true">\u203a</span>';
     b.onclick = function () { resetScroll(); if (onPick) onPick(); location.hash = "#/" + it.k; };
     return b;
   }
@@ -197,8 +208,8 @@ const NAV_FLAT = [];
     }
     function apply() {
       recs.forEach(function (r) {
-        const curGroup = view === PIN ? "" : (root.SZNav.groupOf(view) || "今日工作");
-        const auto = opened[r.g.g] !== undefined ? !!opened[r.g.g] : true;
+        const isHere = r.items.some(function (x) { return x.it.k === view; });
+        const auto = opened[r.g.g] !== undefined ? !!opened[r.g.g] : isHere;
         r.sec.classList.toggle("open", auto);
         r.hd.setAttribute("aria-expanded", auto ? "true" : "false");
       });
@@ -723,15 +734,15 @@ const NAV_FLAT = [];
 
   function route() {
     if (!auditOnly() && (!root.DATA || !root.DATA.people)) return; // 交给 boot.js 的引导页
-    const full = (location.hash || "#/overview").replace(/^#\/?/, "");
-    const key = full.split("?")[0] || "overview";
+    const full = (location.hash || "#/audit").replace(/^#\/?/, "");
+    const key = full.split("?")[0] || "audit";
     const pm = key.match(/^person\/(.+)$/);
     const isPerson = !!pm;
     /* 仅审班模式只开放两个页面：其余地址一律送回审班页 */
     if (auditOnly() && key !== "audit" && key !== "data") { location.replace("#/audit"); return; }
     /* 数据被清空（例如清掉审班表）后不要再往空壳上渲染，回到导入引导页 */
     if (!hasData() && !auditOnly()) { location.reload(); return; }
-    if (!isPerson) root.__backHash = location.hash || "#/overview";
+    if (!isPerson) root.__backHash = location.hash || "#/audit";
 
     /* 旧 hub 地址（#/people?tab=quals 等）跳到独立页；旧独立地址保持原样 */
     const params = U.qs();
@@ -957,11 +968,11 @@ const NAV_FLAT = [];
       root.DATA.ruleCoverage = cnt;
     }
     if (root.SZDB) root.DATA.db = root.SZDB.build(root.DATA);
-    mountShell("#/overview");
+    mountShell("#/audit");
   }
 
   /* 搭外壳：清 body、放 skip-link、就位身份与名单，然后按 hash 渲染。
-     默认 hash 由调用方给（完整模式 #/overview，仅审班模式 #/audit）。 */
+     默认落在审班提示（#/audit）；仅审班模式也走这里。 */
   function mountShell(defaultHash) {
     const app = document.createElement("div");
     app.className = "app";
