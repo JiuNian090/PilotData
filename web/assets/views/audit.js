@@ -364,8 +364,8 @@
   }
 
   function todayHtml(A, scope) {
-    return band(A, scope, { flights: viewFlights(A, scope).length, crew: scope === "unit" ? unitCrewCount(A) : crewCount(A, "base"), stars: stars(A, scope).length }) +
-      tabsHtml("today") +
+    return tabsHtml("today") +
+      band(A, scope, { flights: viewFlights(A, scope).length, crew: scope === "unit" ? unitCrewCount(A) : crewCount(A, "base"), stars: stars(A, scope).length }) +
       '<div class="au-toolbar">' + filterChips(A, scope) +
       '<label class="au-search"><input type="search" id="auQ" placeholder="航班号 / 姓名 / 航段"></label></div>' +
       '<div id="auCatLegend"></div>' +
@@ -373,19 +373,18 @@
   }
 
   function pairHtml(A, scope) {
-    return band(A, scope, { flights: viewFlights(A, scope).length, crew: scope === "unit" ? unitCrewCount(A) : crewCount(A, "base"), stars: stars(A, scope).length }) +
-      tabsHtml("pair") +
+    return tabsHtml("pair") +
+      band(A, scope, { flights: viewFlights(A, scope).length, crew: scope === "unit" ? unitCrewCount(A) : crewCount(A, "base"), stars: stars(A, scope).length }) +
       '<div class="au-pair"><div class="au-pairbox"><div class="au-pick">' +
       '<select id="auA"></select><button class="sw" id="auSwap" title="交换">⇄</button><select id="auB"></select></div>' +
       '<div id="auVerdict"></div>' +
-      '<div class="au-pairnote"><b>判定分档：</b>未触发提示、可同飞（建议三人制）、可同飞（建议核对）、存在搭组风险、数据不足。</div>' +
-      '</div><div class="au-pairside"><div class="au-card"><header><h4>快速选择</h4></header><div class="body"><div class="au-quick" id="auQuick"></div></div></div>' +
-      '<div class="au-card"><header><h4>说明</h4></header><div class="body"><div class="au-pairnote">此处仅提示两人组合，不作批准或不批准结论。实际搭组按当天气象、运行要求与值班领导决定执行。</div></div></div></div></div>';
+      '<div class="au-pairnote"><b>判定分档：</b>未触发提示、可同飞（建议三人制）、可同飞（建议核对）、存在搭组风险、数据不足。实际搭组按当天气象、运行要求与值班领导决定执行。</div>' +
+      '</div><div class="au-pairside"><div class="au-card"><header><h4>快速选择</h4></header><div class="body"><div class="au-quick" id="auQuick"></div></div></div></div></div>';
   }
 
   function kbHtml(A, scope) {
-    return band(A, scope, { flights: viewFlights(A, scope).length, crew: scope === "unit" ? unitCrewCount(A) : crewCount(A, "base"), stars: stars(A, scope).length }) +
-      tabsHtml("kb") +
+    return tabsHtml("kb") +
+      band(A, scope, { flights: viewFlights(A, scope).length, crew: scope === "unit" ? unitCrewCount(A) : crewCount(A, "base"), stars: stars(A, scope).length }) +
       '<div class="au-kb"><div class="au-kbsearch"><input type="search" id="auKbQ" placeholder="规则号、条款或关键词"><span class="cnt" id="auKbCnt"></span></div>' +
       '<div id="auKbTable"></div><div class="au-sections" id="auSections"></div></div>';
   }
