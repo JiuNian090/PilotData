@@ -1385,3 +1385,296 @@ html{ scroll-padding-top:calc(var(--top-h, 64px) + 12px); }
 
 /* 导航目录不显示逐行小图标 */
 .side .navi .nic, .mnav .navi .nic{ display:none !important; }
+
+/* ===========================================================
+   侧边栏 · 目录式分组导航
+   顶部品牌固定 / 中部列表单独滚动 / 底部用户区固定
+   分组间距 32px，组标题 11px 大写灰字
+   =========================================================== */
+.side{
+  padding:16px 0 0;
+  gap:0;
+  overflow:hidden;
+}
+/* 桌面侧栏：品牌固定 / 中部独立滚动 / 用户区固定 */
+@media (min-width:901px) and (orientation:landscape){
+  .side{
+    display:flex;
+    flex-direction:column;
+    align-self:start;
+    position:sticky;
+    top:0;
+    height:100vh;
+    min-height:0;
+  }
+}
+.mnav{
+  padding:0;
+  overflow:hidden;
+}
+
+/* 顶部品牌：高度与顶栏对齐，不参与滚动 */
+.side .brand{
+  height:calc(var(--head-h) - 16px);
+  margin:0;
+  padding:0 16px;
+  border-bottom:0;
+}
+
+/* 中部：唯一可滚动区域 */
+.side .navscroll, .mnav .navscroll{
+  flex:1 1 auto;
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+  overflow-y:auto;
+  overflow-x:hidden;
+  overscroll-behavior:contain;
+  padding:6px 0 0;
+  scroll-padding-top:8px;
+  scrollbar-width:thin;
+  scrollbar-color:rgba(255,255,255,.22) transparent;
+  scrollbar-gutter:stable;
+}
+.side .navscroll::-webkit-scrollbar, .mnav .navscroll::-webkit-scrollbar{
+  display:block;
+  width:4px;
+}
+.side .navscroll::-webkit-scrollbar-track, .mnav .navscroll::-webkit-scrollbar-track{
+  background:transparent;
+}
+.side .navscroll::-webkit-scrollbar-thumb, .mnav .navscroll::-webkit-scrollbar-thumb{
+  background:rgba(255,255,255,.2);
+  border-radius:2px;
+}
+.side .navscroll:hover::-webkit-scrollbar-thumb, .mnav .navscroll:hover::-webkit-scrollbar-thumb{
+  background:rgba(255,255,255,.32);
+}
+.mnav .navscroll{ padding-top:2px; }
+
+/* 分组：组与组之间固定 32px */
+.side .navgroups, .mnav .navgroups{
+  flex:0 0 auto;
+  display:flex;
+  flex-direction:column;
+  gap:32px;
+  padding:0 10px;
+}
+.side .ng, .mnav .ng{ margin:0; }
+.side .ng + .ng, .mnav .ng + .ng{ margin-top:0; }
+
+/* 组标题：11px、大写、灰色、可点击折叠 */
+.side .navtree .ngh, .mnav .navtree .ngh{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  width:100%;
+  min-height:24px;
+  padding:0 8px 9px;
+  border:0;
+  border-radius:4px;
+  background:none;
+  font-family:var(--font);
+  font-size:11px;
+  font-weight:600;
+  line-height:1.5;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+  text-align:left;
+  color:rgba(255,255,255,.58);
+  cursor:pointer;
+}
+.side .navtree .ng.open .ngh, .mnav .navtree .ng.open .ngh{
+  color:rgba(255,255,255,.58);
+}
+.side .navtree .ngh:hover, .mnav .navtree .ngh:hover{
+  color:rgba(255,255,255,.88);
+  background:rgba(255,255,255,.04);
+}
+.side .navtree .ngh .car, .mnav .navtree .ngh .car{
+  order:2;
+  margin-left:auto;
+  width:12px;
+  font-size:12px;
+  line-height:1;
+  text-align:center;
+  color:rgba(255,255,255,.5);
+  transition:transform .16s ease, color .16s ease;
+}
+.side .navtree .ngh:hover .car, .mnav .navtree .ngh:hover .car{
+  color:rgba(255,255,255,.6);
+}
+
+/* 组内条目：去掉左侧装饰竖线，与组标题左对齐 */
+.side .navtree .ngl, .mnav .navtree .ngl{
+  padding:0;
+  margin:0;
+  position:static;
+}
+.side .navtree .ngl::before, .mnav .navtree .ngl::before{
+  content:none;
+  display:none;
+}
+.side .navtree .ng.open .ngl, .mnav .navtree .ng.open .ngl{
+  display:flex;
+  flex-direction:column;
+  gap:1px;
+}
+
+.side .navtree .navi, .mnav .navtree .navi{
+  width:100%;
+  min-height:30px;
+  margin:0;
+  padding:6px 8px;
+  gap:8px;
+  border-radius:6px;
+  background:transparent;
+  color:rgba(255,255,255,.72);
+  font-family:var(--font);
+  font-size:13px;
+  line-height:1.5;
+}
+.side .navtree .navi:hover, .mnav .navtree .navi:hover{
+  background:rgba(255,255,255,.06);
+  color:#fff;
+}
+.side .navtree .navi.on, .mnav .navtree .navi.on{
+  background:rgba(255,255,255,.13);
+  color:#fff;
+  font-weight:600;
+}
+.side .navtree .navi.on:hover, .mnav .navtree .navi.on:hover{
+  background:rgba(255,255,255,.17);
+}
+.side .navtree .navi .ntx b, .mnav .navtree .navi .ntx b{
+  font-size:13px;
+  font-weight:500;
+}
+.side .navtree .navi.on .ntx b, .mnav .navtree .navi.on .ntx b{
+  font-weight:600;
+}
+
+/* 目录工具栏：放在分组上方 */
+.side .navscroll .navrow, .mnav .navscroll .navrow{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  margin:14px 10px 18px;
+  padding:0 8px;
+  font-size:11px;
+  letter-spacing:.04em;
+  color:rgba(255,255,255,.42);
+}
+.side .navscroll .navdir, .mnav .navscroll .navdir{
+  flex:0 1 auto;
+  padding:0;
+  gap:5px;
+  color:rgba(255,255,255,.58);
+  font-size:11px;
+}
+.side .navscroll .navdir:hover, .mnav .navscroll .navdir:hover{ color:rgba(255,255,255,.9); }
+.side .navscroll .navexp, .mnav .navscroll .navexp{
+  flex:none;
+  padding:0;
+  border:0;
+  background:none;
+  color:rgba(255,255,255,.5);
+  font-family:var(--font);
+  font-size:11px;
+  cursor:pointer;
+}
+.side .navscroll .navexp:hover, .mnav .navscroll .navexp:hover{ color:#fff; }
+
+/* 审班提示：压成一行入口，不再抢过整组标题 */
+.side .navscroll .navpin, .mnav .navscroll .navpin{
+  width:auto;
+  align-self:stretch;
+  margin:4px 10px 0;
+  padding:8px 10px;
+  border:1px solid rgba(255,255,255,.1);
+  border-radius:6px;
+  background:rgba(255,255,255,.05);
+  font-size:13px;
+  font-weight:600;
+}
+.side .navscroll .navpin .ntx b, .mnav .navscroll .navpin .ntx b{
+  font-size:13px;
+  font-weight:600;
+}
+
+/* 数据摘要：留在滚动区末尾，短内容时贴底 */
+.side .navscroll .foot, .mnav .navscroll .foot{
+  flex:0 0 auto;
+  margin-top:auto;
+  padding:22px 16px 12px;
+  border-top:0;
+  font-size:10.5px;
+  line-height:1.65;
+  color:rgba(255,255,255,.58);
+}
+.side .navscroll .foot .fi, .mnav .navscroll .foot .fi{ margin-bottom:7px; }
+.side .navscroll .foot .fl, .mnav .navscroll .foot .fl{
+  color:rgba(255,255,255,.58);
+  opacity:1;
+}
+.side .navscroll .foot .fv, .mnav .navscroll .foot .fv{ color:rgba(255,255,255,.74); }
+.side .navscroll .foot .fr, .mnav .navscroll .foot .fr{
+  color:rgba(255,255,255,.58);
+  opacity:1;
+}
+
+/* 底部固定用户区 */
+.side .sideuser, .mnav .sideuser{
+  flex:0 0 auto;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-height:56px;
+  padding:11px 16px;
+  border-top:1px solid rgba(255,255,255,.08);
+  background:#2F3E53;
+}
+.su-av{
+  flex:none;
+  display:grid;
+  place-items:center;
+  width:30px;
+  height:30px;
+  border-radius:50%;
+  border:1px solid rgba(255,255,255,.14);
+  background:rgba(255,255,255,.1);
+  color:#fff;
+  font-size:12.5px;
+  font-weight:600;
+  line-height:1;
+}
+.su-meta{
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  gap:1px;
+}
+.su-meta b{
+  font-size:12.5px;
+  font-weight:600;
+  line-height:1.35;
+  color:rgba(255,255,255,.92);
+}
+.su-meta small{
+  font-size:10.5px;
+  line-height:1.35;
+  color:rgba(255,255,255,.58);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+
+/* 键盘焦点 */
+.side .navtree .ngh:focus-visible, .side .navtree .navi:focus-visible,
+.mnav .navtree .ngh:focus-visible, .mnav .navtree .navi:focus-visible,
+.side .navscroll .navdir:focus-visible, .side .navscroll .navexp:focus-visible,
+.mnav .navscroll .navdir:focus-visible, .mnav .navscroll .navexp:focus-visible{
+  outline:2px solid rgba(255,255,255,.55);
+  outline-offset:-2px;
+}

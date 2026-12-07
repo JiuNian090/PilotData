@@ -163,6 +163,7 @@ const NAV_FLAT = [];
       hd.type = "button";
       hd.innerHTML = '<span class="car">\u25b8</span><span class="ngt">' + U.esc(g.g) + "</span>";
       hd.title = g.g;
+      hd.setAttribute("aria-expanded", "false");
       const list = U.el("div", "ngl");
       const items = [];
       normal.forEach(function (it) {
@@ -180,8 +181,10 @@ const NAV_FLAT = [];
       hd.onclick = function () {
         const isOpen = sec.classList.contains("open");
         sec.classList.toggle("open", !isOpen);
+        hd.setAttribute("aria-expanded", isOpen ? "false" : "true");
         opened[g.g] = !isOpen;
         saveNavOpen(opened);
+        if (tree.onChange) tree.onChange();
       };
       sec.appendChild(hd);
       sec.appendChild(list);
@@ -197,14 +200,21 @@ const NAV_FLAT = [];
         const curGroup = view === PIN ? "" : (root.SZNav.groupOf(view) || "今日工作");
         const auto = opened[r.g.g] !== undefined ? !!opened[r.g.g] : true;
         r.sec.classList.toggle("open", auto);
+        r.hd.setAttribute("aria-expanded", auto ? "true" : "false");
       });
     }
     tree.toggleAll = function () {
       const target = !allOpen();
-      recs.forEach(function (r) { r.sec.classList.toggle("open", target); opened[r.g.g] = target; });
+      recs.forEach(function (r) {
+        r.sec.classList.toggle("open", target);
+        r.hd.setAttribute("aria-expanded", target ? "true" : "false");
+        opened[r.g.g] = target;
+      });
       saveNavOpen(opened);
+      if (tree.onChange) tree.onChange();
       return target;
     };
+    tree.allOpen = allOpen;
     apply();
     return tree;
   }
@@ -393,27 +403,55 @@ const NAV_FLAT = [];
       "</div>";
   }
 
-  function side(view) {
-    const el = U.el("aside", "side");
-    el.innerHTML = '<div class="brand"><div class="mk"><img src="./assets/icon-192.png" alt="" width="38" height="38"></div><div><b>飞行技术台账</b><small>' + U.esc(docLabel()) + '</small></div></div>';
-    const pin = auditPin(view);
-    if (pin) el.appendChild(pin);
-    const tree = navTree(view);
+  /* 底部数据摘要：留在滚动区末尾，不占用固定用户区 */
+  function footBlock() {
+    const manual = String((root.SZRules && root.SZRules.meta && root.SZRules.meta.manual) || "R08-28")
+      .replace("CSN-FLT-02 ", "");
+    return U.el("div", "foot", footInfo() + '<div class="fr">规则 ' +
+      ((root.SZRules && root.SZRules.RULE_COUNT) || 50) + ' 条 · 手册 ' + manual +
+      '</div><div class="fr">数据不出本机</div>');
+  }
+
+  /* 目录工具栏：整组展开/收起 + 功能索引 */
+  function navRow(tree, onPick) {
     const row = U.el("div", "navrow");
     const dir = U.el("a", "navdir", '<span>\u25a6</span><b>功能索引</b>');
     dir.href = "#/directory";
+    if (onPick) dir.onclick = onPick;
     row.appendChild(dir);
-    const exp = U.el("button", "navexp", "展开");
+    const exp = U.el("button", "navexp", tree.allOpen && tree.allOpen() ? "收起" : "展开");
     exp.type = "button";
     exp.title = "展开或收起分组";
     exp.onclick = function () { exp.textContent = tree.toggleAll() ? "收起" : "展开"; };
+    tree.onChange = function () { exp.textContent = tree.allOpen() ? "收起" : "展开"; };
     row.appendChild(exp);
-    el.appendChild(row);
-    el.appendChild(tree);
-    el.appendChild(U.el("div", "foot", footInfo() + '<div class="fr">规则 ' +
-      ((root.SZRules && root.SZRules.RULE_COUNT) || 50) + ' 条 · 手册 ' +
-      String((root.SZRules && root.SZRules.meta.manual) || "R08-28").replace("CSN-FLT-02 ", "") +
-      "</div><div class=\"fr\">数据不出本机</div>"));
+    return row;
+  }
+
+  /* 底部固定用户区：本机模式显示本机身份，云端会话显示管理员/普通用户 */
+  function sideUser() {
+    let role = null;
+    try { role = root.SZSession && root.SZSession.role ? root.SZSession.role() : null; } catch (e) {}
+    const who = role === "admin" ? "管理员" : role === "user" ? "普通用户" : "本机用户";
+    const sub = role === "admin" || role === "user" ? "云端会话 · 数据不出本机" : "本机模式 · 数据不出本机";
+    const box = U.el("div", "sideuser");
+    box.innerHTML = '<span class="su-av" aria-hidden="true">' + U.esc(who.charAt(0)) + "</span>" +
+      '<span class="su-meta"><b>' + U.esc(who) + '</b><small>' + U.esc(sub) + "</small></span>";
+    return box;
+  }
+
+  function side(view) {
+    const el = U.el("aside", "side");
+    el.innerHTML = '<div class="brand"><div class="mk"><img src="./assets/icon-192.png" alt="" width="38" height="38"></div><div><b>飞行技术台账</b><small>' + U.esc(docLabel()) + '</small></div></div>';
+    const scroll = U.el("div", "navscroll");
+    const pin = auditPin(view);
+    if (pin) scroll.appendChild(pin);
+    const tree = navTree(view);
+    scroll.appendChild(navRow(tree));
+    scroll.appendChild(tree);
+    scroll.appendChild(footBlock());
+    el.appendChild(scroll);
+    el.appendChild(sideUser());
     return el;
   }
 
@@ -432,25 +470,15 @@ const NAV_FLAT = [];
     x.onclick = closeMNav;
     head.appendChild(x);
     mnavEl.appendChild(head);
+    const scroll = U.el("div", "navscroll");
     const pin = auditPin(view, closeMNav);
-    if (pin) mnavEl.appendChild(pin);
+    if (pin) scroll.appendChild(pin);
     const tree = navTree(view, closeMNav);
-    const row = U.el("div", "navrow");
-    const dir = U.el("a", "navdir", '<span>\u25a6</span><b>功能索引</b>');
-    dir.href = "#/directory";
-    dir.onclick = function () { closeMNav(); };
-    row.appendChild(dir);
-    const exp = U.el("button", "navexp", "展开");
-    exp.type = "button";
-    exp.title = "展开或收起分组";
-    exp.onclick = function () { exp.textContent = tree.toggleAll() ? "收起" : "展开"; };
-    row.appendChild(exp);
-    mnavEl.appendChild(row);
-    mnavEl.appendChild(tree);
-    const manual = (root.SZRules && root.SZRules.meta && root.SZRules.meta.manual) || "R08-28";
-    mnavEl.appendChild(U.el("div", "foot", footInfo() + '<div class="fr">规则 ' +
-      ((root.SZRules && root.SZRules.RULE_COUNT) || 50) + ' 条 · 手册 ' +
-      String(manual).replace("CSN-FLT-02 ", "") + '</div><div class="fr">数据不出本机</div>'));
+    scroll.appendChild(navRow(tree, closeMNav));
+    scroll.appendChild(tree);
+    scroll.appendChild(footBlock());
+    mnavEl.appendChild(scroll);
+    mnavEl.appendChild(sideUser());
     document.body.appendChild(mmaskEl);
     document.body.appendChild(mnavEl);
   }
