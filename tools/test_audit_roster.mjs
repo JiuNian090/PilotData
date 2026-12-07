@@ -296,8 +296,8 @@ d = A.parseSheets(sheet("[40001] 甲机长(329:CAPD)\n[40002] 乙副驾(329:FOD)
 f10 = d.flights[0];
 ok(f10.layover === true && f10.to === "HET", "航段落点 HET（非本基地）→ 标记驻外过夜");
 const over = (f10.risks || []).filter((r) => /驻外过夜/.test(r.text));
-ok(over.length === 1 && over[0].level === "yellow" && over[0].rule === "" && over[0].clause === "", "驻外过夜按需关注提示，不绑定条款号");
-ok(f10.level === "yellow", "只有驻外过夜的航班落入「需关注」");
+ok(over.length === 1 && over[0].level === "note" && over[0].rule === "" && over[0].clause === "", "驻外过夜按需提示，不绑定条款号");
+ok(f10.level === "note", "只有驻外过夜的航班落入「需提示」");
 d = A.parseSheets(sheet("[40001] 甲机长(329:CAPD)\n[40002] 乙副驾(329:FOD)", 1, "SZX--PEK--SZX"), D4, "x.xlsx");
 ok(d.flights[0].layover === false && !(d.flights[0].risks || []).some((r) => /驻外过夜/.test(r.text)), "当天返回 SZX → 不提示驻外过夜");
 

@@ -203,7 +203,7 @@
     viewFlights(A, scope).forEach((f) => f.crew.forEach((c) => set.add(c.id || c.name)));
     return set.size;
   }
-  function lvName(lv) { return lv === "red" ? "红线" : lv === "amber" ? "需核对" : lv === "yellow" ? "需关注" : "无提示"; }
+  function lvName(lv) { return lv === "red" ? "红线" : lv === "amber" ? "需核对" : lv === "note" ? "需提示" : lv === "yellow" ? "需关注" : "无提示"; }
 
   /* 已阅：会同步给所有登录者；仍不代表审批或放行。 */
   const ACK_KEY = "sz_audit_acks_v1";
@@ -217,9 +217,9 @@
   function ackId(A, f) {
     return [A.date || "", f.row, f.fno || "", f.dep || "", (f.crew || []).map((c) => c.id || c.name).sort().join(",")].join("|");
   }
-  function isAck(A, f) { return f && f.level === "amber" && !!ackAll()[ackId(A, f)]; }
+  function isAck(A, f) { return f && (f.level === "amber" || f.level === "note") && !!ackAll()[ackId(A, f)]; }
   function setAck(A, f, on) {
-    if (!f || f.level !== "amber") return false;
+    if (!f || (f.level !== "amber" && f.level !== "note")) return false;
     const m = ackAll(), k = ackId(A, f);
     if (on) m[k] = { at: Date.now() }; else delete m[k];
     try { localStorage.setItem(ACK_KEY, JSON.stringify(m)); } catch (e) {}
@@ -325,7 +325,7 @@
       '<div class="crew">' + (f.crew || []).map(crewCap).join("") + "</div>" +
       riskHtml(f) +
       '<div class="bd"><span class="au-badge ' + (acked ? "ack" : f.level) + '">' + badge + "</span>" +
-      (f.level === "amber" ? '<button type="button" class="au-ack' + (acked ? " undo" : "") + '" data-ack="' + f.row + '">' + (acked ? "撤销" : "已阅") + "</button>" : "") +
+      ((f.level === "amber" || f.level === "note") ? '<button type="button" class="au-ack' + (acked ? " undo" : "") + '" data-ack="' + f.row + '">' + (acked ? "撤销" : "已阅") + "</button>" : "") +
       (uniqRisks(f).length > 2 ? '<span class="au-sat">+' + (uniqRisks(f).length - 2) + " 条</span>" : "") + "</div>" +
       "</div>";
   }
@@ -367,13 +367,13 @@
 
   /* 单行筛选条：数字与筛选合并，不再另摆一排 KPI 卡片 */
   function filterChips(A, scope) {
-    const red = effCount(A, scope, "red"), amb = effCount(A, scope, "amber"), yel = effCount(A, scope, "yellow");
+    const red = effCount(A, scope, "red"), amb = effCount(A, scope, "amber"), nte = effCount(A, scope, "note"), yel = effCount(A, scope, "yellow");
     const backup = viewFlights(A, scope).filter(function (x) { return x.backup; }).length;
     return '<div class="au-chips">' +
+      '<button class="au-chip on" data-f="focus">待处理 <b>' + (red + amb + nte + yel) + "</b></button>" +
       '<button class="au-chip" data-f="all">全部 <b>' + viewFlights(A, scope).length + "</b></button>" +
-      '<button class="au-chip on" data-f="focus">待处理 <b>' + (red + amb) + "</b></button>" +
       '<button class="au-chip red" data-f="red"><i class="dt r"></i>红线 <b>' + red + "</b></button>" +
-      '<button class="au-chip yellow" data-f="yellow"><i class="dt y"></i>需关注 <b>' + yel + "</b></button>" +
+      '<button class="au-chip note" data-f="note"><i class="dt b"></i>需提示 <b>' + nte + "</b></button>" +
       '<button class="au-chip" data-f="star">重点人员 <b>' + stars(A, scope).length + "</b></button>" +
       (backup ? '<button class="au-chip" data-f="backup">备份 <b>' + backup + "</b></button>" : "") +
       '<button class="au-chip" data-f="ack">已阅 <b>' + ackCount(A, scope) + "</b></button>" +
@@ -534,8 +534,9 @@
       saveFilter(page);
     }
     const pairs = {
-      focus: effCount(A, scope, "red") + effCount(A, scope, "amber"),
+      focus: effCount(A, scope, "red") + effCount(A, scope, "amber") + effCount(A, scope, "note") + effCount(A, scope, "yellow"),
       red: effCount(A, scope, "red"),
+      note: effCount(A, scope, "note"),
       yellow: effCount(A, scope, "yellow"),
       all: viewFlights(A, scope).length,
       star: stars(A, scope).length,
@@ -553,8 +554,9 @@
     const f = page.__filter || "focus";
     const q = String((page.querySelector("#auQ") || {}).value || "").trim().toLowerCase();
     let arr = viewFlights(A, scope);
-    if (f === "focus") arr = arr.filter((x) => x.level === "red" || (x.level === "amber" && !isAck(A, x)));
+    if (f === "focus") arr = arr.filter((x) => x.level === "red" || ((x.level === "amber" || x.level === "note" || x.level === "yellow") && !isAck(A, x)));
     else if (f === "red") arr = arr.filter((x) => x.level === "red");
+    else if (f === "note") arr = arr.filter((x) => x.level === "note");
     else if (f === "yellow") arr = arr.filter((x) => x.level === "yellow");
     else if (f === "ack") arr = arr.filter((x) => isAck(A, x));
     else if (f === "star") arr = arr.filter((x) => (x.crew || []).some((c) => c.zk || c.star));
@@ -580,7 +582,7 @@
       });
     }
     arr.sort((a, b) => {
-      const w = { red: 0, amber: 1, yellow: 2, ok: 3 };
+      const w = { red: 0, amber: 1, note: 2, yellow: 3, ok: 4 };
       return (w[a.level] - w[b.level]) || String(a.dep).localeCompare(String(b.dep));
     });
     if (f === "star" && scope === "unit") {
@@ -595,12 +597,14 @@
         '<div class="au-empty">无匹配航班</div>';
       return;
     }
-    if (f === "focus" || f === "all" || f === "yellow") {
+    if (f === "focus" || f === "all" || f === "yellow" || f === "note") {
       const groups = f === "focus"
-        ? [["red", "红线", "red"], ["amber", "需核对", "amber"]]
-        : f === "yellow"
-          ? [["yellow", "需关注", "yellow"]]
-          : [["red", "红线", "red"], ["amber", "需核对", "amber"], ["yellow", "需关注", "yellow"], ["ok", "未触发", "ok"]];
+        ? [["red", "红线", "red"], ["amber", "需核对", "amber"], ["note", "需提示", "note"], ["yellow", "需关注", "yellow"]]
+        : f === "note"
+          ? [["note", "需提示", "note"]]
+          : f === "yellow"
+            ? [["yellow", "需关注", "yellow"]]
+            : [["red", "红线", "red"], ["amber", "需核对", "amber"], ["note", "需提示", "note"], ["yellow", "需关注", "yellow"], ["ok", "未触发", "ok"]];
       host.innerHTML = groups.map(function (g) {
         const rows = arr.filter(function (x) { return x.level === g[0]; });
         return rows.length
@@ -879,6 +883,7 @@
   function verdictOf(f) {
     if (f.level === "red") return ["red", "红线：不得按当前机组搭配执行，须调整机组后重新审班。"];
     if (f.level === "amber") return ["amber", (f.crew || []).length >= 3 ? "需核对：核对下列搭组条件后执行。" : "需核对：搭组条件未满足，先调整后执行。"];
+    if (f.level === "note") return ["note", "需提示：与机组核实，并提醒休息与外出纪律。"];
     if (f.level === "yellow") return ["yellow", "需关注：无不符合项，留意下列提示。"];
     return ["ok", "未触发：无提示项。"];
   }
@@ -1005,9 +1010,9 @@
         : "尚未上传名单；上传后本机审班提示立即按新名单重算，并同步云端。";
       return '<div class="focus-admin"><div class="top"><div><div class="nm">重点人员名单（机密）<span class="tag' + (store ? " on" : "") + '">' + tag + "</span></div>" +
         '<div class="meta">' + meta + "</div></div>" +
-        '<div class="acts"><button class="btn ghost" data-a="focusPull">从云端刷新</button>' +
-        '<button class="btn" data-a="focusImport">' + (store ? "替换名单" : "上传名单") + "</button>" +
-        (store && store.cloud ? '<button class="btn danger" data-a="focusClear">清除云端名单</button>' : "") + "</div></div>" +
+        '<div class="acts"><button class="btn ghost" data-a="focusPull">同步</button>' +
+        '<button class="btn" data-a="focusImport">' + (store ? "更换名单" : "上传名单") + "</button>" +
+        (store && store.cloud ? '<button class="btn danger" data-a="focusClear">清除云端</button>' : "") + "</div></div>" +
         (st ? '<div class="stats"><div class="st"><span>在控人数</span><b>' + (st.people || 0) + " 人</b></div>" +
           '<div class="st"><span>作风类</span><b>' + (c["作风类"] || 0) + " 人</b></div>" +
           '<div class="st"><span>技术类</span><b>' + (c["技术类"] || 0) + " 人</b></div>" +
@@ -1029,24 +1034,25 @@
           ? "任务表日期 " + U.esc(dateRange(A) || "—") + (isMulti() ? " · 共 " + storeDays().length + " 天" : "") + " · " + (shared ? "已同步全员版本" : "本机导入")
           : "尚未同步。点「同步」获取管理员发布的最新审班提示。");
       const acts = admin
-        ? (A ? '<button class="btn ghost" data-a="view">查看审班提示</button>' +
-            '<button class="btn" data-a="upload">' + (shared ? "重新上传云端" : "上传云端") + '</button>' +
-            '<button class="btn ghost" data-a="clearLocal">清除本地</button>' +
-            '<button class="btn danger" data-a="clearCloud">清除云端</button>' : "") +
-          '<button class="btn primary" data-a="import">' + (A ? "重新导入" : "导入审班表") + "</button>"
+        ? '<button class="btn primary" data-a="import">' + (A ? "更换任务表" : "选择任务表") + "</button>" +
+          '<button class="btn ghost" data-a="sync">同步</button>' +
+          (A ? '<button class="btn" data-a="upload">推送</button>' +
+            '<button class="btn ghost" data-a="view">查看提示</button>' +
+            '<button class="btn ghost" data-a="clearLocal">清除本机</button>' +
+            '<button class="btn danger" data-a="clearCloud">清除云端</button>' : "")
         : '<button class="btn primary" data-a="sync">同步</button>' +
-          '<button class="btn ghost" data-a="clearLocal">清除</button>';
+          '<button class="btn ghost" data-a="clearLocal">清除本机</button>';
       const name = admin
         ? (A ? U.esc(A.source || "飞行任务表.xlsx") : "未导入")
         : "审班提示";
       const statsHtml = A ? '<div class="stats">' +
         '<div class="st"><span>' + (isMulti() ? "全基地（" + storeDays().length + " 天合计）" : "全基地") + '</span><b>' + totalFlights() + " 班</b></div>" +
-        '<div class="st"><span>本单位</span><b>' + (isMulti() ? totalUnit() + " 班" : unitStats()) + "</b></div>" +
+        (hasLedger() ? '<div class="st"><span>本单位</span><b>' + (isMulti() ? totalUnit() + " 班" : unitStats()) + "</b></div>" : "") +
         (admin ? '<div class="st"><span>重点人员（全基地）</span><b>' + totalStars() + " 人</b></div>" : "") +
         '<div class="st"><span>未建档</span><b>' + totalUnmatched() + " 人</b></div></div>" : "";
       const note = admin
-        ? "本机导入仅保存在本机；上传云端后所有登录者可查看。清除本地仅影响本机；清除云端不影响本机数据。"
-        : "审班提示是只读的：同步获取全员最新版本，清除只影响本机。名单由管理员维护。";
+        ? "本机导入只保存在这台电脑；推送后所有登录者刷新可见。清除本机只影响这台电脑；清除云端不影响本机数据。"
+        : "审班提示是只读的：同步拉取全员最新版本，清除只影响本机。名单由管理员维护。";
 
       box.innerHTML = '<input type="file" data-file="audit" accept=".xlsx" style="display:none">' +
         '<input type="file" data-file="focus" accept=".xlsx" style="display:none">' +
@@ -1077,26 +1083,26 @@
         const hasStar = crew.some(function (c) { return c.star; });
         const hasZk = crew.some(function (c) { return c.zk; });
         if (hasStar && !hasZk) {
-          toast("本机数据缺少关注类别，无法覆盖云端。请刷新页面从云端同步，或重新导入最新任务表。", true);
+          toast("本机数据缺少关注类别，不能推送。请先点「同步」拉取云端版本，或重新导入最新任务表。", true);
           return;
         }
         const isShared = !!A.sharedAt;
         U.ask({
-          title: isShared ? "重新上传云端？" : "上传到云端？",
+          title: isShared ? "重新推送到云端？" : "推送到云端？",
           desc: isShared
             ? "将用本机审班表覆盖云端当前版本，所有登录者刷新后看到新表。"
-            : "上传后所有登录者刷新可见；本机导入不会自动上传。",
-          options: [{ label: isShared ? "覆盖云端" : "上传云端", value: "ok" }]
+            : "推送后所有登录者刷新可见；本机导入不会自动推送。",
+          options: [{ label: isShared ? "覆盖云端" : "推送", value: "ok" }]
         }).then(function (v) {
           if (v !== "ok") return;
-          upload.disabled = true; upload.textContent = "上传中…";
+          upload.disabled = true; upload.textContent = "推送中…";
           S.pushCloud(A).then(function () {
             A = load(); paint();
-            toast("已上传云端：" + (dateRange(A) || "") + " · 共 " + totalFlights() + " 班");
+            toast("已推送云端：" + (dateRange(A) || "") + " · 共 " + totalFlights() + " 班");
             if (opts.onChange) opts.onChange(A);
           }).catch(function (e) {
             paint();
-            toast("上传云端失败：" + (e && e.message ? e.message : e), true);
+            toast("推送失败：" + (e && e.message ? e.message : e), true);
           });
         });
       };
@@ -1118,7 +1124,7 @@
       if (clearCloud) clearCloud.onclick = function () {
         U.ask({
           title: "清除云端审班表？",
-          desc: "清除后所有登录者刷新均无法看到云端审班表；本机数据保留，标记为“未同步”，可再次上传。人员台账、预警与晋升数据不受影响。",
+          desc: "清除后所有登录者刷新均无法看到云端审班表；本机数据保留，标记为“未同步”，可再次推送。人员台账、预警与晋升数据不受影响。",
           options: [{ label: "清除云端", value: "ok", kind: "danger" }]
         }).then(function (v) {
           if (v !== "ok") return;
@@ -1151,7 +1157,7 @@
     async function doFocusPull(btn) {
       const F = root.SZFocusData;
       if (!F || !F.pullCloud) return;
-      if (btn) { btn.disabled = true; btn.textContent = "刷新中…"; }
+      if (btn) { btn.disabled = true; btn.textContent = "同步中…"; }
       try {
         const got = await F.pullCloud(false);
         if (!got) {
@@ -1162,10 +1168,10 @@
         const fresh = S.load();
         if (fresh) A = fresh;
         paint();
-        toast("已从云端刷新名单：" + (got.items ? got.items.length : 0) + " 人" + (fresh ? "，本机审班提示已按新名单重算" : ""));
+        toast("已同步名单：" + (got.items ? got.items.length : 0) + " 人" + (fresh ? "，本机审班提示已按新名单重算" : ""));
       } catch (e) {
         paint();
-        toast("刷新名单失败：" + (e && e.message ? e.message : e), true);
+        toast("同步名单失败：" + (e && e.message ? e.message : e), true);
       }
     }
 
@@ -1252,7 +1258,7 @@
         clearAcks();
         S.save(d);
         paint();
-        toast("已导入本机：" + (dateRange(d) || file.name) + " · 共 " + daysTotal(d) + " 班" + (((d.days || []).length > 1) ? "（" + d.days.length + " 天，可在顶部按天切换）" : "") + (isAdmin() ? "；如需全员可见，请上传云端" : ""));
+        toast("已导入本机：" + (dateRange(d) || file.name) + " · 共 " + daysTotal(d) + " 班" + (((d.days || []).length > 1) ? "（" + d.days.length + " 天，可在顶部按天切换）" : "") + (isAdmin() ? "；如需全员可见，请推送" : ""));
         if (opts.onChange) opts.onChange(d);
       } catch (e) {
         toast("审班表处理失败：" + (e && e.message ? e.message : e), true);

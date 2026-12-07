@@ -428,3 +428,11 @@
 .au-frow .fc{flex:1;min-width:0;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .au-frow .fs{flex:0 0 auto;font-size:11px;color:var(--muted)}
 .au-frow .fs.on{color:var(--green);font-weight:600}
+.au-chip.note b{color:#175CD3}.au-chip.on.note b{color:#fff}
+.au-chip .dt.b{background:#175CD3}
+.au-group.note .gt::before{background:#175CD3}
+.au-strip.note{border-left-color:#175CD3;background:#F5F9FF}
+.au-badge.note{background:#EFF8FF;color:#175CD3;border-color:#B2DDFF}
+.au-drawer .verdict.note{border-left-color:#175CD3;background:#F5F9FF}
+.au-drawer .hitcard.note .hh em{border-color:#B2DDFF;background:#EFF8FF;color:#175CD3}
+.au-tag.over{color:#175CD3;background:#EFF8FF;border-color:#B2DDFF}

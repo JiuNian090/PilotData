@@ -626,13 +626,13 @@
         crew.filter((c) => c.days180).forEach((c) => {
           add("amber", c.name + " 180 天未飞 " + c.days180 + "，需提示", "A17", [c.name]);
         });
-        /* 驻外过夜：不属于手册搭组限制，按「需关注」提示休息与外出纪律（不绑定条款号）。 */
-        if (f.layover) add("yellow", "驻外过夜（" + f.to + "），注意休息和外出纪律，不得违规外出", "", []);
+        /* 驻外过夜：不属于手册搭组限制，归「需提示」并计入待处理，提示需与机组核实并提醒纪律。 */
+        if (f.layover) add("note", "驻外过夜（" + f.to + "），需与机组核实并提醒注意休息和外出纪律，不得违规外出", "", []);
       }
 
-      /* 等级口径：红=违反限制；橙=需核对（有未满足但不严重）；黄=需关注（条件均满足，仅提示）。 */
+      /* 等级口径：红=违反限制；橙=需核对（有未满足但不严重）；蓝=需提示（驻外过夜等需与机组核实）；黄=需关注（条件均满足，仅提示）。 */
       const out = risks;
-      const order = { red: 0, amber: 1, yellow: 2, info: 3 };
+      const order = { red: 0, amber: 1, note: 2, yellow: 3, info: 4 };
       out.sort((a, b) => order[a.level] - order[b.level]);
       f.risks = out;
       /* 只有「已满足」条目的航班不算提示航班，避免机组已达标仍落进「提示」组。 */
@@ -655,7 +655,7 @@
     return {
       flights: flights.length, backups: (data.flights || []).length - flights.length,
       crew: crew, uniqueCrew: names.size, matched: matched.size, unmatched: Math.max(0, names.size - matched.size),
-      red: cnt("red"), amber: cnt("amber"), yellow: cnt("yellow"), ok: cnt("ok"), stars: stars.size
+      red: cnt("red"), amber: cnt("amber"), note: cnt("note"), yellow: cnt("yellow"), ok: cnt("ok"), stars: stars.size
     };
   }
 
