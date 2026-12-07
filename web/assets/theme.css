@@ -1767,7 +1767,7 @@ html{ scroll-padding-top:calc(var(--top-h, 64px) + 12px); }
 }
 .sm-row > span{
   flex:0 0 42px;
-  color:rgba(255,255,255,.4);
+  color:rgba(255,255,255,.55);
   font-weight:400;
 }
 .sm-row > b{
