@@ -1085,7 +1085,7 @@ html{ scroll-padding-top:calc(var(--top-h, 64px) + 12px); }
 .au-tabs{ border-bottom:1px solid var(--line); gap:2px; }
 .au-tabs button{ font-size:13px; color:var(--ink-3); padding:10px 12px 9px; font-weight:600; }
 .au-tabs button.on{ color:var(--pri); border-bottom-color:var(--pri); font-weight:650; }
-.au-chip{ border-radius:4px; font-size:11.5px; color:var(--ink-2); padding:5px 9px; }
+.au-chip{ border-radius:4px; font-size:11.5px; color:var(--ink-2); padding:5px 9px; margin:0; }
 .au-chip.on{ background:var(--pri); border-color:var(--pri); color:#fff; }
 .au-chip.red b{ color:var(--red); }
 .au-search input{ border-radius:6px; font-size:12px; }
@@ -1118,6 +1118,18 @@ html{ scroll-padding-top:calc(var(--top-h, 64px) + 12px); }
 .au-strip.amber{ background:#FFFCF6; border-color:#EFDCC2; }
 .au-strip.yellow{ background:#FFFDF4; border-color:#E8DFC0; }
 .au-strip.ack{ opacity:.72; }
+/* 需提示：沿用主色，不再另起一套亮蓝；与红/橙/黄共用同一套状态面 */
+.au-strip.note, .au-badge.note, .au-group.note,
+.au-drawer .verdict.note, .au-drawer .hitcard.note{ margin:0; }
+.au-strip.note{ background:var(--pri-50); border-color:var(--pri-100); }
+.au-badge.note{ background:var(--pri); color:#fff; border-color:var(--pri); }
+.au-chip.note b{ color:var(--pri); }
+.au-group.note .gt::before{ background:var(--pri); }
+.au-tag.intl,.au-tag.over{ color:var(--pri); background:var(--pri-50); border-color:var(--pri-100); }
+/* 航段标签统一右对齐，避免跟随机段长度左右浮动 */
+.au-strip .rt-tags{ display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin-left:auto; min-width:0; }
+.au-drawer .verdict.note{ background:var(--pri-50); border-color:var(--pri-100); border-left-color:var(--pri); color:var(--pri); }
+.au-drawer .hitcard.note .hh em{ background:var(--pri-50); border-color:var(--pri-100); color:var(--pri); }
 
 /* 重点人员卡：去掉左侧色条，用头像与文字层级区分 */
 .au-pcard{ border-radius:8px; border:1px solid var(--line); background:#fff; }
@@ -1856,9 +1868,9 @@ html{ scroll-padding-top:calc(var(--top-h, 64px) + 12px); }
   flex-direction:column;
 }
 .side .navscroll .navgroups, .mnav .navscroll .navgroups{
-  flex:1 1 auto;
-  gap:clamp(18px, 2.6vh, 30px);
-  justify-content:space-between;
+  flex:0 0 auto;
+  gap:12px;
+  justify-content:flex-start;
 }
 .side .navscroll .ng + .ng, .mnav .navscroll .ng + .ng{ margin-top:0; }
 /* 底部数据源信息压紧，减少底部空白 */

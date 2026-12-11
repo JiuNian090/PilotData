@@ -321,7 +321,8 @@
       U.esc([f.fno, f.route, f.dep, (f.crew || []).map((c) => c.name).join(" ")].join(" ")) + '">' +
       '<div class="t">' + U.esc(f.dep || "--:--") + "<small>" + U.esc((f.arr || "").slice(0, 5)) + "</small></div>" +
       '<div class="fn" title="' + U.esc(f.fno + (f.route ? " · " + f.route : "")) + '">' + U.esc(fnoShort(f)) + "<small>" + U.esc((f.model || f.fleet || "") + " · " + (f.tail || "")) + "</small></div>" +
-      '<div class="rt"><span>' + U.esc(f.route || (f.backup ? "备份组" : "")) + "</span>" + tags.join("") + "</div>" +
+      '<div class="rt"><span>' + U.esc(f.route || (f.backup ? "备份组" : "")) + "</span>" +
+      (tags.length ? '<span class="rt-tags">' + tags.join("") + "</span>" : "") + "</div>" +
       '<div class="crew">' + (f.crew || []).map(crewCap).join("") + "</div>" +
       riskHtml(f) +
       '<div class="bd"><span class="au-badge ' + (acked ? "ack" : f.level) + '">' + badge + "</span>" +
@@ -372,8 +373,8 @@
     return '<div class="au-chips">' +
       '<button class="au-chip on" data-f="focus">待处理 <b>' + (red + amb + nte + yel) + "</b></button>" +
       '<button class="au-chip" data-f="all">全部 <b>' + viewFlights(A, scope).length + "</b></button>" +
-      '<button class="au-chip red" data-f="red"><i class="dt r"></i>红线 <b>' + red + "</b></button>" +
-      '<button class="au-chip note" data-f="note"><i class="dt b"></i>需提示 <b>' + nte + "</b></button>" +
+      '<button class="au-chip red" data-f="red">红线 <b>' + red + "</b></button>" +
+      '<button class="au-chip note" data-f="note">需提示 <b>' + nte + "</b></button>" +
       '<button class="au-chip" data-f="star">重点人员 <b>' + stars(A, scope).length + "</b></button>" +
       (backup ? '<button class="au-chip" data-f="backup">备份 <b>' + backup + "</b></button>" : "") +
       '<button class="au-chip" data-f="ack">已阅 <b>' + ackCount(A, scope) + "</b></button>" +
