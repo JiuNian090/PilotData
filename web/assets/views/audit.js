@@ -31,7 +31,7 @@
     try { return JSON.parse(localStorage.getItem(FILTER_KEY) || "{}") || {}; } catch (e) { return {}; }
   }
   function saveFilter(page) {
-    try { localStorage.setItem(FILTER_KEY, JSON.stringify({ f: page.__filter || "focus", cat: page.__cat || "" })); } catch (e) {}
+    try { localStorage.setItem(FILTER_KEY, JSON.stringify({ f: page.__filter || "note", cat: page.__cat || "" })); } catch (e) {}
   }
   function catSub(kind, s) {
     if (kind === "sanxin") {
@@ -376,16 +376,21 @@
       "</div>";
   }
 
-  /* 单行筛选条：数字与筛选合并，不再另摆一排 KPI 卡片 */
+  /* 单行筛选条：数字与筛选合并，不再另摆一排 KPI 卡片。
+     需提示放最前并默认选中；待处理=红线+需核对（需要人工处置的），不再重复统计需提示。 */
   function filterChips(A, scope) {
     const red = effCount(A, scope, "red"), amb = effCount(A, scope, "amber"), nte = effCount(A, scope, "note");
-    const pend = viewFlights(A, scope).filter((x) => levelOf(x, scope) === "red" || levelOf(x, scope) === "amber" || levelOf(x, scope) === "note" || (levelOf(x, scope) === "yellow" && !focusMark(x))).length;
+    /* 待处理=要人工处置的：红线 + 需核对 + 未识别重点的需关注；只提示的（需提示）单独放最前。 */
+    const todo = viewFlights(A, scope).filter(function (x) {
+      const lv = levelOf(x, scope);
+      return lv === "red" || lv === "amber" || (lv === "yellow" && !focusMark(x)) ? !isAck(A, x, scope) : false;
+    }).length;
     const backup = viewFlights(A, scope).filter(function (x) { return x.backup; }).length;
     return '<div class="au-chips">' +
-      '<button class="au-chip on" data-f="focus">待处理 <b>' + pend + "</b></button>" +
+      '<button class="au-chip note on" data-f="note">需提示 <b>' + nte + "</b></button>" +
       '<button class="au-chip" data-f="all">全部 <b>' + viewFlights(A, scope).length + "</b></button>" +
+      '<button class="au-chip" data-f="todo">待处理 <b>' + todo + "</b></button>" +
       '<button class="au-chip red" data-f="red">红线 <b>' + red + "</b></button>" +
-      '<button class="au-chip note" data-f="note">需提示 <b>' + nte + "</b></button>" +
       '<button class="au-chip" data-f="star">重点人员 <b>' + stars(A, scope).length + "</b></button>" +
       (backup ? '<button class="au-chip" data-f="backup">备份 <b>' + backup + "</b></button>" : "") +
       '<button class="au-chip" data-f="ack">已阅 <b>' + ackCount(A, scope) + "</b></button>" +
@@ -623,11 +628,12 @@
     const sb = page.querySelector("#auShare");
     if (sb) sb.onclick = function () { openShare(A, scope); };
     const saved = readFilter();
-    page.__filter = saved.f || "focus";
+    page.__filter = saved.f || "note";
+    if (page.__filter === "focus") page.__filter = "note";
     page.__cat = saved.cat || "";
     if (page.__cat) page.__filter = "star";
     if (page.__filter === "ack" && ackCount(A, scope) === 0) {
-      page.__filter = "focus";
+      page.__filter = "note";
       page.__cat = "";
       saveFilter(page);
     }
@@ -661,12 +667,15 @@
 
   function refreshAudit(A, scope, page) {
     if (page.__filter === "ack" && ackCount(A, scope) === 0) {
-      page.__filter = "focus";
-      page.querySelectorAll("[data-f]").forEach(function (x) { x.classList.toggle("on", x.getAttribute("data-f") === "focus"); });
+      page.__filter = "note";
+      page.querySelectorAll("[data-f]").forEach(function (x) { x.classList.toggle("on", x.getAttribute("data-f") === "note"); });
       saveFilter(page);
     }
     const pairs = {
-      focus: effCount(A, scope, "red") + effCount(A, scope, "amber") + effCount(A, scope, "note") + effCount(A, scope, "yellow"),
+      todo: viewFlights(A, scope).filter(function (x) {
+        const lv = levelOf(x, scope);
+        return lv === "red" || lv === "amber" || (lv === "yellow" && !focusMark(x)) ? !isAck(A, x, scope) : false;
+      }).length,
       red: effCount(A, scope, "red"),
       note: effCount(A, scope, "note"),
       yellow: effCount(A, scope, "yellow"),
@@ -683,14 +692,18 @@
 
   function paintList(A, scope, page) {    const host = page.querySelector("#auList");
     if (!host) return;
-    const f = page.__filter || "focus";
+    let f = page.__filter || "note";
+    if (f === "focus") f = "note"; /* 兼容旧的本地筛选记忆 */
     const q = String((page.querySelector("#auQ") || {}).value || "").trim().toLowerCase();
     let arr = viewFlights(A, scope);
-    /* 待处理只收红线/需核对/需提示；重点人员类（黄）不进来，只在「重点人员」筛选里看。
-       其它规则给出的「需关注」黄（如 55 岁机长三人制已满足）仍留在待处理，避免漏看。 */
-    if (f === "focus") arr = arr.filter((x) => levelOf(x, scope) === "red" || ((levelOf(x, scope) === "amber" || levelOf(x, scope) === "note") && !isAck(A, x, scope)) || (levelOf(x, scope) === "yellow" && !focusMark(x) && !isAck(A, x, scope)));
+    /* 需提示=只提示、不需处置；待处理=红线/需核对（要人工处置的）；
+       重点人员类（黄）只进「重点人员」筛选，避免和需提示混在一起。 */
+    if (f === "note") arr = arr.filter((x) => levelOf(x, scope) === "note" && !isAck(A, x, scope));
+    else if (f === "todo") arr = arr.filter((x) => {
+      const lv = levelOf(x, scope);
+      return lv === "red" || lv === "amber" || (lv === "yellow" && !focusMark(x)) ? !isAck(A, x, scope) : false;
+    });
     else if (f === "red") arr = arr.filter((x) => levelOf(x, scope) === "red");
-    else if (f === "note") arr = arr.filter((x) => levelOf(x, scope) === "note");
     else if (f === "yellow") arr = arr.filter((x) => levelOf(x, scope) === "yellow");
     else if (f === "ack") arr = arr.filter((x) => isAck(A, x, scope));
     else if (f === "star") arr = arr.filter((x) => (x.crew || []).some((c) => c.zk || c.star));
@@ -731,11 +744,11 @@
         '<div class="au-empty">无匹配航班</div>';
       return;
     }
-    if (f === "focus" || f === "all" || f === "yellow" || f === "note") {
-      const groups = f === "focus"
-        ? [["red", "红线", "red"], ["amber", "需核对", "amber"], ["note", "需提示", "note"], ["yellow", "需关注", "yellow"]]
-        : f === "note"
-          ? [["note", "需提示", "note"]]
+    if (f === "note" || f === "todo" || f === "all" || f === "yellow") {
+      const groups = f === "note"
+        ? [["note", "需提示", "note"]]
+        : f === "todo"
+          ? [["red", "红线", "red"], ["amber", "需核对", "amber"], ["yellow", "需关注", "yellow"]]
           : f === "yellow"
             ? [["yellow", "需关注", "yellow"]]
             : [["red", "红线", "red"], ["amber", "需核对", "amber"], ["note", "需提示", "note"], ["yellow", "需关注", "yellow"], ["ok", "未触发", "ok"]];
