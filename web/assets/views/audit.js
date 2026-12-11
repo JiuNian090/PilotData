@@ -410,10 +410,18 @@
     };
     const day = monthDay(A.date) || "今日";
     const groups = [];
+    /* 只 @ 本分部的人：有人员台账时按 inLedger 过滤，外分部（其他部门来飞本基地航班的人）不 @；
+       只有审班表、没有人员台账时无法判断分部，退回全 @。 */
+    const hasLedger = !!((window.DATA && (window.DATA.people || []).length));
+    const own = function (c) { return hasLedger ? c.inLedger === true : true; };
     const names180 = [];
     fl.forEach(function (f) {
       uniqRisks(f, scope).forEach(function (r) {
-        if (r.rule === "A17") (r.who || []).forEach(function (n) { names180.push(n); });
+        if (r.rule !== "A17") return;
+        const who = r.who || [];
+        (f.crew || []).forEach(function (c) {
+          if (who.indexOf(c.name) >= 0 && own(c)) names180.push(c.name);
+        });
       });
     });
     if (uniq(names180).length) {
@@ -426,7 +434,7 @@
     const lay = fl.filter(function (f) { return f.layover; });
     if (lay.length) {
       const names = [];
-      lay.forEach(function (f) { (f.crew || []).forEach(function (c) { names.push(c.name); }); });
+      lay.forEach(function (f) { (f.crew || []).forEach(function (c) { if (own(c)) names.push(c.name); }); });
       groups.push({
         title: "驻外过夜回程航班提示",
         names: uniq(names),
@@ -439,7 +447,7 @@
     const intl = fl.filter(function (f) { return f.intl; });
     if (intl.length) {
       const names = [];
-      intl.forEach(function (f) { (f.crew || []).forEach(function (c) { names.push(c.name); }); });
+      intl.forEach(function (f) { (f.crew || []).forEach(function (c) { if (own(c)) names.push(c.name); }); });
       groups.push({
         title: "国际航班录音提示",
         names: uniq(names),
