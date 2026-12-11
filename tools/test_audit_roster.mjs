@@ -71,7 +71,7 @@ function risksOf(f, rule) { return (f.risks || []).filter((r) => r.rule === rule
 /* 1. 两人都是作风/技术 → 超员红线 */
 let d = A.parseSheets(sheet("[10001] 张三(329:CAPT)\n[10002] 李四(329:FO)"), D, "x.xlsx");
 let r01 = risksOf(d.flights[0], "A01");
-ok(r01.length === 1 && r01[0].level === "red", "同组 2 名 作风/技术类 → A01 红线");
+ok(r01.length === 1 && r01[0].level === "yellow", "同组 2 名 作风/技术类 → A01 需关注（黄）");
 ok(/超过每套机组最多 1 名/.test(r01[0].text), "A01 文案说明超过 1 名");
 ok(risksOf(d.flights[0], "A02").length === 2, "两名关注人员各有一条 A02 提示");
 
@@ -100,18 +100,18 @@ ok(!/需三人制/.test(risksOf(d.flights[0], "A02")[0].text), "预防关注类�
 /* 6. 三人制条件已满足 → 需关注（黄），不再进需核对（橙） */
 d = A.parseSheets(sheet("[10004] 赵六(329:CAPT)\n[10002] 李四(329:FO)\n[10006] 周八(329:FO)"), D, "x.xlsx");
 const all6 = d.flights[0].risks;
-const amberReq = all6.filter((r) => r.rule === "A02" && r.level === "amber" && /需三人制/.test(r.text));
+const amberReq = all6.filter((r) => r.rule === "A02" && r.level === "amber");
 const satA2 = all6.find((r) => r.rule === "A02" && r.level === "yellow");
-ok(amberReq.length === 0, "机组 3 人时 A02 不再落「需核对」");
+ok(amberReq.length === 0, "A02 不再落「需核对」（重点人员统一需关注）");
 ok(!!satA2 && /三人制已满足/.test(satA2.text) && !/需核对/.test(satA2.text), "机组 3 人时 A02 落「需关注」，文案注明三人制已满足");
 ok(d.flights[0].level === "yellow", "机组 3 人且条件满足的航班级别为「需关注」（黄）");
 ok(d.stats.crew === 3, "stats 统计到 3 名机组");
 
-/* 6b. 三人制条件未满足 → 需核对（橙） */
+/* 6b. 三人制条件未满足 → 仍是需关注（黄），文案点明需三人制 */
 d = A.parseSheets(sheet("[10004] 赵六(329:CAPT)"), D, "x.xlsx");
 const unsat = risksOf(d.flights[0], "A02")[0];
-ok(unsat && unsat.level === "amber" && /需三人制/.test(unsat.text), "机组不足 3 人时 A02 落「需核对」并提示需三人制");
-ok(d.flights[0].level === "amber", "机组不足 3 人时航班级别为「需核对」（橙）");
+ok(unsat && unsat.level === "yellow" && /需三人制/.test(unsat.text), "机组不足 3 人时 A02 仍为「需关注」并提示需三人制");
+ok(d.flights[0].level === "yellow", "机组不足 3 人时航班级别为「需关注」（黄）");
 
 /* 7. 台账不参与审班：台账有、名单没有的人不再提示 */
 const D2 = { raw: { "重点人员管控": { cols: ["姓名", "员工号", "关注类别", "关注级别"], rows: [["钱九", "90001", "作风类", "一般关注类"]] } }, people: [] };

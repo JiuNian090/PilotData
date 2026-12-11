@@ -179,6 +179,8 @@
   function unitFlights(A) { return (A.flights || []).filter((f) => !f.backup && inScope(f)); }
   function baseFlights(A) { return (A.flights || []).filter((f) => !f.backup); }
   function viewFlights(A, scope) { return scope === "unit" ? unitFlights(A) : baseFlights(A); }
+  /* 机组里有重点人员（名单命中或排班表标★）的航班：按「需关注」处理，只走「重点人员」入口。 */
+  function focusMark(f) { return (f.crew || []).some((c) => c.zk || c.star); }
   function count(A, scope, lv) { return viewFlights(A, scope).filter((f) => f.level === lv).length; }
   function stars(A, scope) {
     const seen = new Set(), out = [];
@@ -368,10 +370,11 @@
 
   /* 单行筛选条：数字与筛选合并，不再另摆一排 KPI 卡片 */
   function filterChips(A, scope) {
-    const red = effCount(A, scope, "red"), amb = effCount(A, scope, "amber"), nte = effCount(A, scope, "note"), yel = effCount(A, scope, "yellow");
+    const red = effCount(A, scope, "red"), amb = effCount(A, scope, "amber"), nte = effCount(A, scope, "note");
+    const pend = viewFlights(A, scope).filter((x) => x.level === "red" || x.level === "amber" || x.level === "note" || (x.level === "yellow" && !focusMark(x))).length;
     const backup = viewFlights(A, scope).filter(function (x) { return x.backup; }).length;
     return '<div class="au-chips">' +
-      '<button class="au-chip on" data-f="focus">待处理 <b>' + (red + amb + nte + yel) + "</b></button>" +
+      '<button class="au-chip on" data-f="focus">待处理 <b>' + pend + "</b></button>" +
       '<button class="au-chip" data-f="all">全部 <b>' + viewFlights(A, scope).length + "</b></button>" +
       '<button class="au-chip red" data-f="red">红线 <b>' + red + "</b></button>" +
       '<button class="au-chip note" data-f="note">需提示 <b>' + nte + "</b></button>" +
@@ -555,7 +558,9 @@
     const f = page.__filter || "focus";
     const q = String((page.querySelector("#auQ") || {}).value || "").trim().toLowerCase();
     let arr = viewFlights(A, scope);
-    if (f === "focus") arr = arr.filter((x) => x.level === "red" || ((x.level === "amber" || x.level === "note" || x.level === "yellow") && !isAck(A, x)));
+    /* 待处理只收红线/需核对/需提示；重点人员类（黄）不进来，只在「重点人员」筛选里看。
+       其它规则给出的「需关注」黄（如 55 岁机长三人制已满足）仍留在待处理，避免漏看。 */
+    if (f === "focus") arr = arr.filter((x) => x.level === "red" || ((x.level === "amber" || x.level === "note") && !isAck(A, x)) || (x.level === "yellow" && !focusMark(x) && !isAck(A, x)));
     else if (f === "red") arr = arr.filter((x) => x.level === "red");
     else if (f === "note") arr = arr.filter((x) => x.level === "note");
     else if (f === "yellow") arr = arr.filter((x) => x.level === "yellow");
@@ -620,7 +625,7 @@
   function copyFlight(f) {
     const lines = ["【审班提示 · 仅参考】", (f.fno || "") + " " + (f.route || "") + " " + (f.dep || "") + "–" + (f.arr || ""),
       "机组：" + f.crew.map((c) => c.name + "(" + crewLabel(c) + ")").join("、")];
-    uniqRisks(f).forEach((r) => lines.push((r.level === "red" ? "红线：" : r.level === "amber" ? "需核对：" : "需关注：") + r.text));
+    uniqRisks(f).forEach((r) => lines.push((r.level === "red" ? "红线：" : r.level === "amber" ? "需核对：" : r.level === "note" ? "需提示：" : "需关注：") + r.text));
     lines.push("信息提示，不作为运行依据；不执行审批、不放行。");
     copy(lines.join("\n"));
   }

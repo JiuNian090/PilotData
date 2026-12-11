@@ -561,18 +561,17 @@
       const zkExcl = zkCrew.filter((c) => zkExclusive(c.zk));
 
       if (!f.backup) {
-        if (zkExcl.length >= 2) add("red", "同组 " + zkExcl.length + " 名关注人员，超过每套机组最多 1 名", "A01", zkExcl.map((c) => c.name));
+        /* 重点人员类提示统一为「需关注」（黄），不再进「待处理」；
+           待处理只保留红线/需核对/需提示，重点人员只在「重点人员」筛选里看。 */
+        if (zkExcl.length >= 2) add("yellow", "同组 " + zkExcl.length + " 名关注人员，超过每套机组最多 1 名", "A01", zkExcl.map((c) => c.name));
         zkCrew.forEach((c) => {
-          /* 关注人员搭组：三人制要求已满足只算「需关注」，未满足才进「需核对」；
-             三关、健康类 4A 等本身不涉及三人制，也只提示关注。 */
           const need3 = zkNeeds3(c.zk);
           const met = need3 && crew.length >= 3;
           const head = c.name + "·" + zkCatText(c.zk) + "·" + (c.zk.level || "未定级");
-          if (need3 && !met) add("amber", head + "，关注人员搭组，需核对，需三人制", "A02", [c.name]);
-          else add("yellow", head + "，关注人员搭组，需关注" + (met ? "（三人制已满足）" : ""), "A02", [c.name]);
+          add("yellow", head + "，关注人员搭组" + (need3 && !met ? "，需三人制" : (met ? "（三人制已满足）" : "")), "A02", [c.name]);
         });
         crew.filter((c) => c.star && !c.zk).forEach((c) => {
-          add("amber", c.name + " 排班表标★，关注类别未识别，需核对", "A03", [c.name]);
+          add("yellow", c.name + " 排班表标★，关注类别未识别，需关注", "A03", [c.name]);
         });
 
         caps.filter((c) => c.is55).forEach((cap) => {
@@ -604,11 +603,11 @@
         });
         /* 三人制已是现状时不再重复提示“尽量三人制/优先三人制”，只标还没满足的航班。 */
         const three = crew.length >= 3;
-        if (!three && f.segs >= 4) add("yellow", f.segs + " 段航班，尽量三人制", "A11");
-        if (!three && f.intl) add("yellow", "国际/地区航线，尽量三人制", "A10");
-        if (!three && f.special.length) add("yellow", "特殊机场航线（" + f.special.join("、") + "），尽量三人制", "A09");
-        if (!three && f.dep && f.dep >= "18:00") add("yellow", f.dep + " 后起飞，人员富裕时优先三人制", "A15");
-        if (!three && f.arr && f.arr < "06:00") add("yellow", f.arr + " 落地，人员富裕时优先三人制", "A15");
+        if (!three && f.segs >= 4) add("note", f.segs + " 段航班，尽量三人制", "A11");
+        if (!three && f.intl) add("note", "国际/地区航线，尽量三人制", "A10");
+        if (!three && f.special.length) add("note", "特殊机场航线（" + f.special.join("、") + "），尽量三人制", "A09");
+        if (!three && f.dep && f.dep >= "18:00") add("note", f.dep + " 后起飞，人员富裕时优先三人制", "A15");
+        if (!three && f.arr && f.arr < "06:00") add("note", f.arr + " 落地，人员富裕时优先三人制", "A15");
 
         (f.watchAps || []).forEach((ap) => {
           const cap = caps[0];
@@ -626,13 +625,13 @@
           ids[c.id] = 1;
         });
         crew.filter((c) => c.days180).forEach((c) => {
-          add("amber", c.name + " 180 天未飞 " + c.days180 + "，需提示", "A17", [c.name]);
+          add("note", c.name + " 180 天未飞 " + c.days180 + "，需提示", "A17", [c.name]);
         });
         /* 驻外过夜：不属于手册搭组限制，归「需提示」并计入待处理，提示需与机组核实并提醒纪律。 */
         if (f.layover) add("note", "驻外过夜（" + f.to + "），需与机组核实并提醒注意休息和外出纪律，不得违规外出", "", []);
       }
 
-      /* 等级口径：红=违反限制；橙=需核对（有未满足但不严重）；蓝=需提示（驻外过夜等需与机组核实）；黄=需关注（条件均满足，仅提示）。 */
+      /* 等级口径：红=违反限制；橙=需核对（有未满足但不严重）；蓝=需提示（国际/特殊机场/四段/过夜/晚起飞/180天未飞等，只提醒）；黄=需关注（重点人员，只在「重点人员」里看）。 */
       const out = risks;
       const order = { red: 0, amber: 1, note: 2, yellow: 3, info: 4 };
       out.sort((a, b) => order[a.level] - order[b.level]);
