@@ -112,6 +112,10 @@ d = A.parseSheets(sheet("[10004] 赵六(329:CAPT)"), D, "x.xlsx");
 const unsat = risksOf(d.flights[0], "A02")[0];
 ok(unsat && unsat.level === "yellow" && /需三人制/.test(unsat.text), "机组不足 3 人时 A02 仍为「需关注」并提示需三人制");
 ok(d.flights[0].level === "yellow", "机组不足 3 人时航班级别为「需关注」（黄）");
+/* 6c. 重点人员机长 + 另一名机长同机（两人）：按加强机组处理，A02 不再要求凑第 3 人 */
+d = A.parseSheets(sheet("[10004] 赵六(329:CAPT)\n[10111] 孙十(329:CAPD)"), D, "x.xlsx");
+const a2c = risksOf(d.flights[0], "A02")[0];
+ok(a2c && a2c.level === "yellow" && /三人制已满足/.test(a2c.text), "重点人员机长 + 另一名机长 → A02 视为三人制已满足");
 
 /* 7. 台账不参与审班：台账有、名单没有的人不再提示 */
 const D2 = { raw: { "重点人员管控": { cols: ["姓名", "员工号", "关注类别", "关注级别"], rows: [["钱九", "90001", "作风类", "一般关注类"]] } }, people: [] };
@@ -306,7 +310,12 @@ d = A.parseSheets(sheet("[40003] 甲机长(329:CAPD)\n[40004] 乙副驾(329:FOD)
 const intl3 = d.flights[0];
 ok(intl3.crew.length === 3 && !(intl3.risks || []).some((r) => r.rule === "A10"), "3 人机组飞国际/地区航线 → 不再提示「尽量三人制」");
 d = A.parseSheets(sheet("[40003] 甲机长(329:CAPD)\n[40004] 乙副驾(329:FOD)", 1, "SZX--SIN--SZX"), D4, "x.xlsx");
-ok((d.flights[0].risks || []).some((r) => r.rule === "A10"), "2 人机组飞国际/地区航线 → 仍提示「尽量三人制」");
+ok((d.flights[0].risks || []).some((r) => r.rule === "A10"), "1 机长 + 1 副驾飞国际/地区航线 → 仍提示「尽量三人制」");
+/* 12b. 国际航线：第二名机长/教员同行，等同加强机组，不再提示三人制 */
+d = A.parseSheets(sheet("[40006] 甲机长(329:CAPD)\n[40007] 乙机长(329:CAPE)", 1, "SZX--SIN--SZX"), D4, "x.xlsx");
+ok(!(d.flights[0].risks || []).some((r) => r.rule === "A10"), "2 名机长执飞国际航线 → 不再提示「尽量三人制」");
+d = A.parseSheets(sheet("[40006] 甲机长(329:CAPD)\n[40008] 丙教员(329:CAPTB)", 1, "SZX--SIN--SZX"), D4, "x.xlsx");
+ok(!(d.flights[0].risks || []).some((r) => r.rule === "A10"), "机长 + 教员执飞国际航线 → 不再提示「尽量三人制」");
 
 console.log(fail ? "RESULT: FAIL " + fail + " 项" : "RESULT: PASS");
 process.exit(fail ? 1 : 0);

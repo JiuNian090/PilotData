@@ -566,7 +566,8 @@
         if (zkExcl.length >= 2) add("yellow", "同组 " + zkExcl.length + " 名关注人员，超过每套机组最多 1 名", "A01", zkExcl.map((c) => c.name));
         zkCrew.forEach((c) => {
           const need3 = zkNeeds3(c.zk);
-          const met = need3 && crew.length >= 3;
+          /* 第二名机长/教员同机，等同加强机组：三人制口径视为已满足，不再要求凑第 3 人。 */
+          const met = need3 && (crew.length >= 3 || caps.length >= 2);
           const head = c.name + "·" + zkCatText(c.zk) + "·" + (c.zk.level || "未定级");
           add("yellow", head + "，关注人员搭组" + (need3 && !met ? "，需三人制" : (met ? "（三人制已满足）" : "")), "A02", [c.name]);
         });
@@ -601,10 +602,12 @@
             else add("amber", "C 类机长 " + cap.name + " + B 类副驾 " + fo.name + "，需三人制", "A13", [cap.name, fo.name]);
           });
         });
-        /* 三人制已是现状时不再重复提示“尽量三人制/优先三人制”，只标还没满足的航班。 */
+        /* 三人制已是现状时不再重复提示“尽量三人制/优先三人制”，只标还没满足的航班。
+           国际/地区航线另有口径：机组里已有第二名机长/教员（含重点人员机长带教），
+           等于加强机组，也不再提示三人制。 */
         const three = crew.length >= 3;
+        if (!three && f.intl && caps.length < 2) add("note", "国际/地区航线，尽量三人制", "A10");
         if (!three && f.segs >= 4) add("note", f.segs + " 段航班，尽量三人制", "A11");
-        if (!three && f.intl) add("note", "国际/地区航线，尽量三人制", "A10");
         if (!three && f.special.length) add("note", "特殊机场航线（" + f.special.join("、") + "），尽量三人制", "A09");
         if (!three && f.dep && f.dep >= "18:00") add("note", f.dep + " 后起飞，人员富裕时优先三人制", "A15");
         if (!three && f.arr && f.arr < "06:00") add("note", f.arr + " 落地，人员富裕时优先三人制", "A15");
