@@ -400,6 +400,55 @@
   }
 
   /* 发群提醒：一屏能看完的卡片数据（文字/图片共用） */
+  /* 群消息分组：180 天未运行机场 / 驻外过夜回程 / 国际航班录音。
+     名字按人 @，同一分组内去重；不同分组之间允许重复（一个人可能既飞国际又过夜）。 */
+  function shareReminders(A, scope) {
+    const fl = viewFlights(A, scope);
+    const uniq = function (list) {
+      const seen = {};
+      return list.filter(function (n) { return n && !seen[n] && (seen[n] = 1); });
+    };
+    const day = monthDay(A.date) || "今日";
+    const groups = [];
+    const names180 = [];
+    fl.forEach(function (f) {
+      uniqRisks(f, scope).forEach(function (r) {
+        if (r.rule === "A17") (r.who || []).forEach(function (n) { names180.push(n); });
+      });
+    });
+    if (uniq(names180).length) {
+      groups.push({
+        title: "180天未运行机场提醒",
+        names: uniq(names180),
+        body: ["各位机长教员，" + day + "涉及180天未运行的机场，请将准备截图发到本群，部里要求线上准备时间至少10分钟。"]
+      });
+    }
+    const lay = fl.filter(function (f) { return f.layover; });
+    if (lay.length) {
+      const names = [];
+      lay.forEach(function (f) { (f.crew || []).forEach(function (c) { names.push(c.name); }); });
+      groups.push({
+        title: "驻外过夜回程航班提示",
+        names: uniq(names),
+        body: [
+          "为强化航前准备工作要求（后台记录完成度），针对驻外过夜回程航班，所有机组必须规范完成EFB航前准备检查单，具体操作要求如下：",
+          "操作路径：在执行过夜回程航班前大概2小时内，进入EFB左侧选项“工作日程”，点开对应航班日期，点击打开蓝色字体的航前检查单。"
+        ]
+      });
+    }
+    const intl = fl.filter(function (f) { return f.intl; });
+    if (intl.length) {
+      const names = [];
+      intl.forEach(function (f) { (f.crew || []).forEach(function (c) { names.push(c.name); }); });
+      groups.push({
+        title: "国际航班录音提示",
+        names: uniq(names),
+        body: ["辛苦执飞国际航班的机组，请保证一名机组人员有ipad录音，航班结束后发一下录音截图，对管制指令无异议即可删除"]
+      });
+    }
+    return groups;
+  }
+
   function shareData(A, scope) {
     const rank = { red: 0, amber: 1, note: 2, yellow: 3 };
     const pend = pendingFlights(A, scope).sort(function (a, b) {
@@ -428,6 +477,7 @@
       focus: names.length,
       focusNames: names.slice(0, 8).concat(names.length > 8 ? ["等 " + names.length + " 人"] : []),
       rows: rows,
+      groups: shareReminders(A, scope),
       more: Math.max(0, pend.length - rows.length),
       footer: "数据截至 " + (A.importedAt || "—") + " · 仅提示，不替代放行决定"
     };

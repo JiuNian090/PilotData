@@ -22,9 +22,19 @@
     return lo > 0 ? s.slice(0, lo) + "…" : "";
   }
 
-  /* 文字版：直接粘到群里 */
+  /* 文字版：直接粘到群里。分组格式优先（@人 → 【标题】→ 正文），没有分组时退回表格。 */
   function textLines(d) {
     var out = [];
+    if (d.groups && d.groups.length) {
+      d.groups.forEach(function (g, i) {
+        if (i) out.push("");
+        var nums = (g.names || []).filter(Boolean);
+        if (nums.length) out.push(nums.map(function (n) { return "@" + n; }).join(" "));
+        out.push("【" + g.title + "】");
+        (g.body || []).forEach(function (b) { out.push(b); });
+      });
+      return out;
+    }
     out.push("【审班提示】" + d.date + (d.weekday ? " " + d.weekday : "") + " · " + d.scope);
     out.push(d.flights + " 班 · 待处理 " + d.pending + " · 重点人员 " + d.focus + " 人");
     if (d.focusNames && d.focusNames.length) out.push("重点人员：" + d.focusNames.join("、"));
@@ -189,6 +199,51 @@
     return cv;
   }
 
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function isIOS() {
+    return /iPad|iPhone|iPod/.test(navigator.userAgent || "") ||
+      (navigator.platform === "MacIntel" && (navigator.maxTouchPoints || 0) > 1);
+  }
+
+  function fileName() {
+    var d = new Date();
+    return "审班提示-" + (d.getMonth() + 1) + "月" + d.getDate() + "日.png";
+  }
+
+  /* 保存图片：
+     - 支持 Web Share 的浏览器（iOS 15+/Android Chrome）走系统分享，可直接“存储图像/保存到相册”；
+     - 桌面浏览器退回 <a download>；
+     - 老 iOS 不支持 download 也不支持 share 时不假装成功，提示长按图片保存。 */
+  function save(cv) {
+    return new Promise(function (resolve) {
+      if (!cv.toBlob) { resolve("fail"); return; }
+      cv.toBlob(function (blob) {
+        if (!blob) { resolve("fail"); return; }
+        var file = null;
+        try { file = new File([blob], fileName(), { type: "image/png" }); } catch (e) {}
+        if (file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
+          navigator.share({ files: [file], title: "审班提示" }).then(
+            function () { resolve("shared"); },
+            function (e) { resolve(e && e.name === "AbortError" ? "cancel" : "fail"); }
+          );
+          return;
+        }
+        if (isIOS()) { resolve("ios"); return; }
+        try {
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement("a");
+          a.download = fileName(); a.href = url;
+          document.body.appendChild(a); a.click();
+          setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1000);
+          resolve("saved");
+        } catch (e) { resolve("fail"); }
+      }, "image/png");
+    });
+  }
+
   function download(cv) {
     try {
       var a = document.createElement("a");
@@ -243,7 +298,8 @@
       '<div class="sz-share-box" role="dialog" aria-label="发群提醒">' +
         '<div class="sz-share-head"><b>发群提醒</b><span>保存图片发到群里，或复制文字直接粘贴</span>' +
           '<button type="button" class="sz-x" aria-label="关闭">×</button></div>' +
-        '<div class="sz-share-body"><img alt="审班提示卡片" src="' + cv.toDataURL("image/png") + '"></div>' +
+        '<div class="sz-share-body"><img alt="审班提示卡片" src="' + cv.toDataURL("image/png") + '">' +
+          '<pre class="sz-share-pre">' + esc(text(d)) + "</pre></div>" +
         '<div class="sz-share-foot">' +
           '<button type="button" class="btn primary" data-sz="save">保存图片</button>' +
           '<button type="button" class="btn" data-sz="copy">复制文字</button>' +
@@ -259,7 +315,14 @@
       if (e.key === "Escape") { close(); document.removeEventListener("keydown", esc); }
     });
     m.querySelector('[data-sz="save"]').onclick = function () {
-      msg.textContent = download(cv) ? "已保存，可直接发到群里。" : "保存失败，请长按图片另存。";
+      msg.textContent = "正在生成…";
+      save(cv).then(function (st) {
+        msg.textContent = st === "shared" ? "已打开系统分享，可存储到相册或发给同事。"
+          : st === "saved" ? "已保存，可直接发到群里。"
+          : st === "ios" ? "iPhone / iPad：请长按上面的图片 → 存储到照片。"
+          : st === "cancel" ? "已取消。"
+          : "保存失败：请长按图片另存。";
+      });
     };
     m.querySelector('[data-sz="copy"]').onclick = function () {
       copy(d).then(function (ok) { msg.textContent = ok ? "文字已复制，可直接粘贴。" : "复制失败，请手动选择。"; });
@@ -276,6 +339,8 @@
     close: close,
     print: print,
     download: download,
+    save: save,
+    isIOS: isIOS,
     clip: clip,
     CAP: CAP
   };

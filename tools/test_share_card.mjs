@@ -54,4 +54,39 @@ tap(C.CAP === 12, "卡片最多 12 条航班");
 const all = C.text(base);
 tap(/【审班提示】/.test(all) && /重点人员：/.test(all) && /CZ6233/.test(all), "text() 拼接完整");
 
+/* 4. 群消息分组：@人 → 【标题】 → 正文，分组之间空行 */
+const grouped = Object.assign({}, base, { groups: [
+  { title: "180天未运行机场提醒", names: ["王志刚", "丁奕", "杨烁", "梁家茂"],
+    body: ["各位机长教员，12月12日涉及180天未运行的机场，请将准备截图发到本群，部里要求线上准备时间至少10分钟。"] },
+  { title: "驻外过夜回程航班提示", names: ["陈凯鹏"],
+    body: ["为强化航前准备工作要求（后台记录完成度），针对驻外过夜回程航班，所有机组必须规范完成EFB航前准备检查单，具体操作要求如下：",
+      "操作路径：在执行过夜回程航班前大概2小时内，进入EFB左侧选项“工作日程”，点开对应航班日期，点击打开蓝色字体的航前检查单。"] }
+]});
+const gl = C.textLines(grouped);
+tap(gl[0] === "@王志刚 @丁奕 @杨烁 @梁家茂", "分组首行是 @人名");
+tap(gl[1] === "【180天未运行机场提醒】", "分组标题独立成行");
+tap(gl.indexOf("") > 0 && gl.indexOf("") < gl.indexOf("@陈凯鹏"), "分组之间留空行");
+tap(gl.indexOf("@陈凯鹏") === gl.indexOf("") + 1, "第二组从 @陈凯鹏 开始");
+tap(/点击打开蓝色字体的航前检查单/.test(all) === false && /点击打开蓝色字体的航前检查单/.test(gl.join("\n")), "分组正文完整保留");
+
+/* 5. 保存路径：桌面下载 / iOS 无分享提示 / iOS 分享 / 取消 */
+function saveWith(ua, share, canShare) {
+  const c = {
+    console: console, setTimeout: setTimeout, Promise: Promise, Blob: Blob, File: File,
+    URL: { createObjectURL: () => "blob:x", revokeObjectURL() {} },
+    document: { createElement: () => ({ style: {}, click() {}, remove() {} }), body: { appendChild() {} } },
+    navigator: { userAgent: ua, platform: "Win32", maxTouchPoints: 1 }
+  };
+  if (share) c.navigator.share = share;
+  if (canShare) c.navigator.canShare = canShare;
+  c.window = c;
+  vm.runInNewContext(code, c);
+  return c.SZShareCard.save({ toBlob: (cb) => cb(new Blob(["x"], { type: "image/png" })) });
+}
+tap((await saveWith("Mozilla/5.0 (Windows NT 10.0; Win64; x64)")) === "saved", "桌面：走 <a download>");
+tap((await saveWith("Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X)")) === "ios", "iOS 无 Web Share：提示长按保存");
+tap((await saveWith("Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X)", () => Promise.resolve(), () => true)) === "shared", "iOS 有 Web Share：走系统分享");
+tap((await saveWith("Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X)",
+  () => Promise.reject(Object.assign(new Error("abort"), { name: "AbortError" })), () => true)) === "cancel", "分享取消不算失败");
+
 console.log("RESULT: " + (process.exitCode ? "FAIL" : "PASS") + " (" + pass + " checks)");
