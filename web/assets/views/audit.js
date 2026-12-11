@@ -432,12 +432,13 @@
       });
     }
     const lay = fl.filter(function (f) { return f.layover; });
-    if (lay.length) {
-      const names = [];
-      lay.forEach(function (f) { (f.crew || []).forEach(function (c) { if (own(c)) names.push(c.name); }); });
+    const layNames = [];
+    lay.forEach(function (f) { (f.crew || []).forEach(function (c) { if (own(c)) layNames.push(c.name); }); });
+    /* 一个本分部的人都不涉及，这一组就不出现（不 @ 外分部，也不放没有对象的提醒）。 */
+    if (uniq(layNames).length) {
       groups.push({
         title: "驻外过夜回程航班提示",
-        names: uniq(names),
+        names: uniq(layNames),
         body: [
           "为强化航前准备工作要求（后台记录完成度），针对驻外过夜回程航班，所有机组必须规范完成EFB航前准备检查单，具体操作要求如下：",
           "操作路径：在执行过夜回程航班前大概2小时内，进入EFB左侧选项“工作日程”，点开对应航班日期，点击打开蓝色字体的航前检查单。"
@@ -445,12 +446,12 @@
       });
     }
     const intl = fl.filter(function (f) { return f.intl; });
-    if (intl.length) {
-      const names = [];
-      intl.forEach(function (f) { (f.crew || []).forEach(function (c) { if (own(c)) names.push(c.name); }); });
+    const intlNames = [];
+    intl.forEach(function (f) { (f.crew || []).forEach(function (c) { if (own(c)) intlNames.push(c.name); }); });
+    if (uniq(intlNames).length) {
       groups.push({
         title: "国际航班录音提示",
-        names: uniq(names),
+        names: uniq(intlNames),
         body: ["辛苦执飞国际航班的机组，请保证一名机组人员有ipad录音，航班结束后发一下录音截图，对管制指令无异议即可删除"]
       });
     }
