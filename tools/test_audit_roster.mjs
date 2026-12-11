@@ -333,7 +333,7 @@ A.evaluate([ff]);
 const a17 = ff.risks.filter((r) => r.rule === "A17");
 ok(a17.length === 1 && a17[0].foreign === true, "外分部人员的 180 天未飞标记为 foreign");
 ok(A.levelOf(ff, "unit") === "ok" && A.levelOf(ff, "base") === "note", "本单位视角不显示外分部未飞，全基地视角仍提示");
-ok(A.visibleRisks(ff, "unit").length === 0 && A.visibleRisks(ff, "base").length >= 1, "本单位视角过滤掉外分部人员的提示");
+ok(!A.visibleRisks(ff, "unit").some((r) => r.rule === "A17") && A.visibleRisks(ff, "base").some((r) => r.rule === "A17"), "本单位视角过滤掉外分部人员的 180 天未飞");
 
 /* 13b. 本单位自己的未飞仍要提示 */
 ff = mkFlight([mkCrew("50001", "本队乙", { inLedger: true, days180: "PEK" })]);
@@ -354,5 +354,12 @@ const a01r = ff.risks.filter((r) => r.rule === "A01");
 ok(a01r.length === 1 && a01r[0].foreign === false, "涉及本单位人员的互斥提示不过滤");
 ok(A.visibleRisks(ff, "unit").some((r) => r.rule === "A01"), "本单位视角保留涉及本单位的提示");
 
+/* 13e. 外分部重点人员与本分部机组搭班：本单位视角只在「重点人员」里保留搭组文字，不计等级 */
+ff = mkFlight([mkCrew("10001", "张三", { rank: "CAPD", stage: "CAP_D", zk: ZK }), mkCrew("50001", "本队乙", { inLedger: true })]);
+A.evaluate([ff]);
+const a02r = ff.risks.filter((r) => r.rule === "A02");
+ok(a02r.length === 1 && a02r[0].foreign === true, "外分部重点人员的搭组提示标记为 foreign");
+ok(A.levelOf(ff, "unit") === "ok" && A.levelOf(ff, "base") === "yellow", "搭组文字不计入本单位视角的等级");
+ok(A.visibleRisks(ff, "unit").some((r) => r.rule === "A02"), "本单位视角仍能看到外分部重点人员的搭组文字");
 console.log(fail ? "RESULT: FAIL " + fail + " 项" : "RESULT: PASS");
 process.exit(fail ? 1 : 0);

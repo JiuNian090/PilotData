@@ -655,9 +655,10 @@
   }
 
   /* 本单位视角：只显示由本单位机组引起的问题；全基地视角显示全部。
-     外分部人员的 180 天未飞、关注人员等仍留在数据里，供「重点人员」区列出。 */
+     外分部人员的 180 天未飞等不进提示；但「关注人员搭组」（A02）是外分部重点人员
+     与本分部机组搭班，保留文字，只在「重点人员」筛选里看得到，不计入待处理等级。 */
   function visibleRisks(f, scope) {
-    return (f.risks || []).filter(function (r) { return scope === "base" || !r.foreign; });
+    return (f.risks || []).filter(function (r) { return scope === "base" || !r.foreign || r.rule === "A02"; });
   }
   function levelOf(f, scope) {
     if (!f) return "ok";

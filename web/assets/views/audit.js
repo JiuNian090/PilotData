@@ -446,8 +446,8 @@
   }
 
   function peopleHtml(A, scope) {
-    const all = stars(A, scope);
-    const own = all.filter((p) => !p.foreign), ext = all.filter((p) => p.foreign);
+    /* 侧栏只列本单位重点人员；其他分部的重点人员只在「重点人员」筛选的航班里显示。 */
+    const all = stars(A, scope).filter((p) => !p.foreign);
     const card = (p) => {
       const cls = p.zk && p.zk.level === "重点关注" ? "p1" : "p2";
       const d = catOf(p), f = p.flight || {};
@@ -458,9 +458,7 @@
         "</div></div>";
     };
     if (!all.length) return '<div class="au-empty" style="padding:18px">当前视角无重点人员</div>';
-    return (own.length ? '<div class="au-people">' + own.map(card).join("") + "</div>" : "") +
-      (ext.length ? '<div class="au-psub">其他分部重点人员 · 与本分部搭班（' + ext.length + " 人）</div>" +
-        '<div class="au-people">' + ext.map(card).join("") + "</div>" : "");
+    return '<div class="au-people">' + all.map(card).join("") + "</div>";
   }
 
   function catLegend(A, scope, cat) {
