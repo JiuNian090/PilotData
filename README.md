@@ -121,7 +121,7 @@ tools/          本机脚本（不进网页，全部可提交）
   test_raw_cols.mjs         门禁：raw 列选取——关键列（关注类别等）不被列上限截掉（模拟 WPS 表尾新列）
   test_rule_coverage.mjs    P12 规则覆盖审计：54 项要求 → 规则/手工，禁止缺规则
   test_rules.mjs            规则引擎回归：条数、条款依据、预警分级、触发/沉默
-  test_share_card.mjs       发群提醒卡片：文字版结构与裁剪规则（vm，不启浏览器）
+  test_share_card.mjs       发群提醒卡片：文字分组 / 裁剪 / 保存路径（vm，不启浏览器）
   test_sw_shell.mjs         SW 外壳：预缓存清单对齐 index.html、离线不拿 HTML 冒充脚本（vm 造环境）
   test_training_kb.mjs      P24 知识库：480 页/39 章/检索/节点页码
   test_training.mjs         A320 训练大纲审计：9 个节点页码/节选、6 条规则参考映射
