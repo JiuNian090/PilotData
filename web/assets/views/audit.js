@@ -944,8 +944,8 @@
   }
 
   /* 数据页的“审班数据源”卡片。
-     普通用户：只有「同步」「清除」两个按钮（名单与云端发布都由管理员做，普通连人数/更新时间都看不到）。
-     管理员：保留导入/上传云端/清除云端，另加“重点人员名单”的上传、替换、清除。 */
+     登录用户（普通密码或管理员）：都能更换任务表、同步、推送、清除本机；
+     只有管理员能清除云端，并多出“重点人员名单”的上传、替换、清除。 */
   function dataSourceCard(opts) {
     opts = opts || {};
     const box = U.el("div", "au-src");
@@ -1027,33 +1027,24 @@
       const st = A && A.stats ? A.stats : null;
       const shared = !!(A && A.sharedAt);
       const tag = A ? (shared ? "云端共享" : "本机 · 未同步") : "未导入";
-      const meta = admin
-        ? (A
-          ? "任务表日期 " + U.esc(dateRange(A) || "—") + (isMulti() ? " · 共 " + storeDays().length + " 天，导入后按天切换" : "") + " · " + (shared ? "全员更新 " + U.esc(clockOf(A.sharedAt)) + " · 所有登录者刷新可见" : "导入于 " + U.esc(A.importedAt || "—") + " · 仅本机，尚未同步")
-          : "独立于人员台账：只影响审班提示，不改台账、预警和晋升数据。")
-        : (A
-          ? "任务表日期 " + U.esc(dateRange(A) || "—") + (isMulti() ? " · 共 " + storeDays().length + " 天" : "") + " · " + (shared ? "已同步全员版本" : "本机导入")
-          : "尚未同步。点「同步」获取管理员发布的最新审班提示。");
-      const acts = admin
-        ? '<button class="btn primary" data-a="import">' + (A ? "更换任务表" : "选择任务表") + "</button>" +
-          '<button class="btn ghost" data-a="sync">同步</button>' +
-          (A ? '<button class="btn" data-a="upload">推送</button>' +
-            '<button class="btn ghost" data-a="view">查看提示</button>' +
-            '<button class="btn ghost" data-a="clearLocal">清除本机</button>' +
-            '<button class="btn danger" data-a="clearCloud">清除云端</button>' : "")
-        : '<button class="btn primary" data-a="sync">同步</button>' +
-          '<button class="btn ghost" data-a="clearLocal">清除本机</button>';
-      const name = admin
-        ? (A ? U.esc(A.source || "飞行任务表.xlsx") : "未导入")
-        : "审班提示";
+      const meta = A
+        ? "任务表日期 " + U.esc(dateRange(A) || "—") + (isMulti() ? " · 共 " + storeDays().length + " 天，导入后按天切换" : "") +
+          " · " + (shared ? "全员更新 " + U.esc(clockOf(A.sharedAt)) + " · 所有登录者刷新可见" : "导入于 " + U.esc(A.importedAt || "—") + " · 仅本机，尚未推送")
+        : "独立于人员台账：只影响审班提示，不改台账、预警和晋升数据。";
+      const acts = '<button class="btn primary" data-a="import">' + (A ? "更换任务表" : "选择任务表") + "</button>" +
+        '<button class="btn ghost" data-a="sync">同步</button>' +
+        (A ? '<button class="btn" data-a="upload">推送</button>' +
+          '<button class="btn ghost" data-a="view">查看提示</button>' +
+          '<button class="btn ghost" data-a="clearLocal">清除本机</button>' +
+          (admin ? '<button class="btn danger" data-a="clearCloud">清除云端</button>' : "")
+          : "");
+      const name = A ? U.esc(A.source || "飞行任务表.xlsx") : "未导入";
       const statsHtml = A ? '<div class="stats">' +
         '<div class="st"><span>' + (isMulti() ? "全基地（" + storeDays().length + " 天合计）" : "全基地") + '</span><b>' + totalFlights() + " 班</b></div>" +
         (hasLedger() ? '<div class="st"><span>本单位</span><b>' + (isMulti() ? totalUnit() + " 班" : unitStats()) + "</b></div>" : "") +
-        (admin ? '<div class="st"><span>重点人员（全基地）</span><b>' + totalStars() + " 人</b></div>" : "") +
+        '<div class="st"><span>重点人员（全基地）</span><b>' + totalStars() + " 人</b></div>" +
         '<div class="st"><span>未建档</span><b>' + totalUnmatched() + " 人</b></div></div>" : "";
-      const note = admin
-        ? "本机导入只保存在这台电脑；推送后所有登录者刷新可见。清除本机只影响这台电脑；清除云端不影响本机数据。"
-        : "审班提示是只读的：同步拉取全员最新版本，清除只影响本机。名单由管理员维护。";
+      const note = "本机导入只保存在这台电脑；推送后所有登录者刷新可见。清除本机只影响这台电脑；清除云端不影响本机数据。" + (admin ? "重点人员名单由管理员维护。" : "");
 
       box.innerHTML = '<input type="file" data-file="audit" accept=".xlsx" style="display:none">' +
         '<input type="file" data-file="focus" accept=".xlsx" style="display:none">' +
@@ -1259,7 +1250,7 @@
         clearAcks();
         S.save(d);
         paint();
-        toast("已导入本机：" + (dateRange(d) || file.name) + " · 共 " + daysTotal(d) + " 班" + (((d.days || []).length > 1) ? "（" + d.days.length + " 天，可在顶部按天切换）" : "") + (isAdmin() ? "；如需全员可见，请推送" : ""));
+        toast("已导入本机：" + (dateRange(d) || file.name) + " · 共 " + daysTotal(d) + " 班" + (((d.days || []).length > 1) ? "（" + d.days.length + " 天，可在顶部按天切换）" : "") + "；如需全员可见，点「推送」");
         if (opts.onChange) opts.onChange(d);
       } catch (e) {
         toast("审班表处理失败：" + (e && e.message ? e.message : e), true);

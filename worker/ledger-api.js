@@ -229,9 +229,8 @@ export async function handleAudit(request, env, ctx) {
     });
   }
 
-  if (!admin) return json({ ok: false, error: "forbidden" }, 403);
-
   if (request.method === "DELETE") {
+    if (!admin) return json({ ok: false, error: "forbidden" }, 403);
     await env.LEDGER.delete(AUDIT_KEY);
     await env.LEDGER.delete(AUDIT_META);
     await env.LEDGER.delete(AUDIT_ACKS);

@@ -441,10 +441,10 @@ async function login(password) {
   const j2 = await s2.json();
   ok(s2.status === 200 && j2.role === "user" && j2.admin === false, "/api/session 对普通返回 role=user");
 
-  // 普通用户不能上传/清除审班提示，也不能改名单
+  // 普通用户也能上传审班提示（团队共用一张任务表），但不能清除云端、不能改名单
   const audit = { v: 1, date: "2026-12-07", source: "test", flights: [{ fno: "CZ1234", crew: [{ name: "张三", rank: "A" }] }] };
-  const badAudit = await post("/api/audit", audit, "szx_gate=" + user.cookie[1]);
-  ok(badAudit.status === 403 && (await badAudit.text()).includes("forbidden"), "普通用户上传审班提示 → 403 forbidden");
+  const userAudit = await post("/api/audit", audit, "szx_gate=" + user.cookie[1]);
+  ok(userAudit.status === 200 && (await userAudit.text()).includes("\"ok\":true"), "普通用户也能上传审班提示 → 200");
   const badDel = await worker.fetch(req("/api/audit", { method: "DELETE", headers: { Cookie: "szx_gate=" + user.cookie[1] } }), e);
   ok(badDel.status === 403, "普通用户清除云端审班提示 → 403");
   const badAckDel = await worker.fetch(req("/api/audit/acks", { method: "DELETE", headers: { Cookie: "szx_gate=" + user.cookie[1] } }), e);
