@@ -638,15 +638,33 @@
       const out = risks;
       const order = { red: 0, amber: 1, note: 2, yellow: 3, info: 4 };
       out.sort((a, b) => order[a.level] - order[b.level]);
+      /* 本单位视角只认本单位机组引起的问题：提示里涉及的人全都不在台账，就标成外分部，
+         由视图层隐藏（重点人员仍会在「重点人员」区单独列出）。 */
+      const own = {};
+      crew.forEach(function (c) { if (c.inLedger) own[c.name] = 1; });
+      out.forEach(function (r) {
+        r.foreign = !!(r.who && r.who.length) && !r.who.some(function (n) { return own[n]; });
+      });
       f.risks = out;
       /* 只有「已满足」条目的航班不算提示航班，避免机组已达标仍落进「提示」组。 */
       const first = out.find((r) => r.level !== "info");
       f.level = first ? first.level : "ok";
+      const firstUnit = out.find((r) => r.level !== "info" && !r.foreign);
+      f.levelUnit = firstUnit ? firstUnit.level : "ok";
     });
   }
 
-  function stats(data) {
-    const all = data.flights || [];
+  /* 本单位视角：只显示由本单位机组引起的问题；全基地视角显示全部。
+     外分部人员的 180 天未飞、关注人员等仍留在数据里，供「重点人员」区列出。 */
+  function visibleRisks(f, scope) {
+    return (f.risks || []).filter(function (r) { return scope === "base" || !r.foreign; });
+  }
+  function levelOf(f, scope) {
+    if (!f) return "ok";
+    return scope === "base" ? (f.level || "ok") : (f.levelUnit || f.level || "ok");
+  }
+
+  function stats(data) {    const all = data.flights || [];
     const flights = all.filter((f) => !f.backup);
     const crew = flights.reduce((n, f) => n + f.crew.length, 0);
     const names = new Set();
@@ -909,7 +927,8 @@
     rankName: rankName, rankShort: rankShort, clauseOf: clauseOf, evaluate: evaluate, weekdayCn: weekdayCn, nowStamp: nowStamp,
     crewRole: crewRole, gradeName: gradeName, foLevelOf: foLevelOf, capLevelOf: capLevelOf,
     pickDayIndex: pickDayIndex, defaultDayIndex: defaultDayIndex, todayDate: todayDate,
-    ruleInfo: ruleInfo, zkExclusive: zkExclusive, zkNeeds3: zkNeeds3 /* 供详情抽屉按人员/规则展示“谁有什么问题” */
+    ruleInfo: ruleInfo, zkExclusive: zkExclusive, zkNeeds3: zkNeeds3 /* 供详情抽屉按人员/规则展示“谁有什么问题” */,
+    levelOf: levelOf, visibleRisks: visibleRisks /* 视角相关的等级/提示过滤：本单位视角隐藏只有外分部人员的问题 */
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.SZAuditData = api;

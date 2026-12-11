@@ -179,19 +179,26 @@
   function unitFlights(A) { return (A.flights || []).filter((f) => !f.backup && inScope(f)); }
   function baseFlights(A) { return (A.flights || []).filter((f) => !f.backup); }
   function viewFlights(A, scope) { return scope === "unit" ? unitFlights(A) : baseFlights(A); }
+  /* 本 / 全基地两套口径：本单位视角只算本单位机组引起的问题（外分部人员的问题由全基地视角看）。 */
+  function levelOf(f, scope) { return S && S.levelOf ? S.levelOf(f, scope) : ((f && f.level) || "ok"); }
+  function viewRisks(f, scope) { return S && S.visibleRisks ? S.visibleRisks(f, scope) : ((f && f.risks) || []); }
   /* 机组里有重点人员（名单命中或排班表标★）的航班：按「需关注」处理，只走「重点人员」入口。 */
   function focusMark(f) { return (f.crew || []).some((c) => c.zk || c.star); }
-  function count(A, scope, lv) { return viewFlights(A, scope).filter((f) => f.level === lv).length; }
+  function count(A, scope, lv) { return viewFlights(A, scope).filter((f) => levelOf(f, scope) === lv).length; }
   function stars(A, scope) {
     const seen = new Set(), out = [];
     const all = scope === "unit" ? (A.flights || []).filter(inScope) : (A.flights || []);
     all.forEach((f) => (f.crew || []).forEach((c) => {
       if (!(c.zk || c.star)) return;
-      if (scope === "unit" && !c.inLedger) return;
       const k = c.id || c.name;
       if (seen.has(k)) return;
       seen.add(k);
-      out.push(Object.assign({}, c, { flight: f, cat: (c.zk && c.zk.cat) || "★未分类", lv: (c.zk && c.zk.level) || "" }));
+      out.push(Object.assign({}, c, {
+        flight: f,
+        foreign: scope === "unit" && !c.inLedger,
+        cat: (c.zk && c.zk.cat) || "★未分类",
+        lv: (c.zk && c.zk.level) || ""
+      }));
     }));
     return out;
   }
@@ -219,9 +226,9 @@
   function ackId(A, f) {
     return [A.date || "", f.row, f.fno || "", f.dep || "", (f.crew || []).map((c) => c.id || c.name).sort().join(",")].join("|");
   }
-  function isAck(A, f) { return f && (f.level === "amber" || f.level === "note") && !!ackAll()[ackId(A, f)]; }
-  function setAck(A, f, on) {
-    if (!f || (f.level !== "amber" && f.level !== "note")) return false;
+  function isAck(A, f, scope) { return f && (levelOf(f, scope) === "amber" || levelOf(f, scope) === "note") && !!ackAll()[ackId(A, f)]; }
+  function setAck(A, f, scope, on) {
+    if (!f || (levelOf(f, scope) !== "amber" && levelOf(f, scope) !== "note")) return false;
     const m = ackAll(), k = ackId(A, f);
     if (on) m[k] = { at: Date.now() }; else delete m[k];
     try { localStorage.setItem(ACK_KEY, JSON.stringify(m)); } catch (e) {}
@@ -241,8 +248,8 @@
     Object.keys(items || {}).forEach(function (k) { m[k] = items[k]; });
     saveAckMap(m);
   }
-  function toggleAckCloud(A, f, on, after) {
-    if (!setAck(A, f, on)) return;
+  function toggleAckCloud(A, f, scope, on, after) {
+    if (!setAck(A, f, scope, on)) return;
     if (after) after();
     if (S && S.pushAck) {
       S.pushAck(A.date, ackId(A, f), on).then(function (items) {
@@ -252,10 +259,10 @@
     }
   }
   function ackCount(A, scope) {
-    return viewFlights(A, scope).filter((f) => isAck(A, f)).length;
+    return viewFlights(A, scope).filter((f) => isAck(A, f, scope)).length;
   }
   function effCount(A, scope, lv) {
-    return viewFlights(A, scope).filter((f) => f.level === lv && !isAck(A, f)).length;
+    return viewFlights(A, scope).filter((f) => levelOf(f, scope) === lv && !isAck(A, f, scope)).length;
   }
   function rankName(c) { return S ? S.rankName(c.rank) : (c.rankCn || c.rank); }
   function rankShort(c) { return S ? S.rankShort(c.rank) : (c.rank || "?"); }
@@ -273,9 +280,9 @@
     const rest = nums.length - 1;
     return rest > 0 ? head + " +" + rest : head;
   }
-  function uniqRisks(f) {
+  function uniqRisks(f, scope) {
     const seen = {}, out = [];
-    (f.risks || []).forEach((r) => {
+    viewRisks(f, scope).forEach((r) => {
       /* 规则相同但涉及人员不同的提示要分开保留（例如同班两名作风类各有一条 A02）。 */
       const k = (r.rule || "") + "|" + (r.text || "");
       if (seen[k]) return;
@@ -300,15 +307,16 @@
     return '<span class="au-cap ' + cls + '" title="' + U.esc(rankName(c)) + (c.zk ? " · " + U.esc(c.zk.cat) : "") + '"><span class="r">' + U.esc(rankShort(c)) + "</span>" + U.esc(c.name) + mk.join("") + "</span>";
   }
 
-  function riskHtml(f) {
-    const rs = uniqRisks(f).slice(0, 2);
+  function riskHtml(f, scope) {
+    const rs = uniqRisks(f, scope).slice(0, 2);
     if (!rs.length) return "";
     return '<div class="risk">' + rs.map((r) => '<div class="txt ' + (r.satisfied ? "sat" : "") + '"><i>' +
-      (r.satisfied ? "✓" : f.level === "red" ? "✕" : "!") + "</i><span>" + U.esc(r.text) + "</span></div>").join("") + "</div>";
+      (r.satisfied ? "✓" : levelOf(f, scope) === "red" ? "✕" : "!") + "</i><span>" + U.esc(r.text) + "</span></div>").join("") + "</div>";
   }
 
   function stripHtml(f, scope, A) {
-    const acked = isAck(A, f);
+    const acked = isAck(A, f, scope);
+    const lv = levelOf(f, scope);
     const tags = [];
     if (f.intl) tags.push('<span class="au-tag intl">国际</span>');
     (f.special || []).forEach((s) => tags.push('<span class="au-tag sp">' + U.esc(s) + "</span>"));
@@ -318,18 +326,18 @@
       const n = (f.crew || []).filter((c) => c.inLedger).length;
       tags.push('<span class="au-tag unit">本分部 ' + n + "</span>");
     }
-    const badge = acked ? "已阅" : f.level === "amber" && f.crew.length >= 3 ? "需核对" : lvName(f.level);
-    return '<div class="au-strip ' + f.level + (acked ? " ack" : "") + (uniqRisks(f).length ? " has-risk" : "") + '" data-row="' + f.row + '" data-search="' +
+    const badge = acked ? "已阅" : lv === "amber" && f.crew.length >= 3 ? "需核对" : lvName(lv);
+    return '<div class="au-strip ' + lv + (acked ? " ack" : "") + (uniqRisks(f, scope).length ? " has-risk" : "") + '" data-row="' + f.row + '" data-search="' +
       U.esc([f.fno, f.route, f.dep, (f.crew || []).map((c) => c.name).join(" ")].join(" ")) + '">' +
       '<div class="t">' + U.esc(f.dep || "--:--") + "<small>" + U.esc((f.arr || "").slice(0, 5)) + "</small></div>" +
       '<div class="fn" title="' + U.esc(f.fno + (f.route ? " · " + f.route : "")) + '">' + U.esc(fnoShort(f)) + "<small>" + U.esc((f.model || f.fleet || "") + " · " + (f.tail || "")) + "</small></div>" +
       '<div class="rt"><span>' + U.esc(f.route || (f.backup ? "备份组" : "")) + "</span>" +
       (tags.length ? '<span class="rt-tags">' + tags.join("") + "</span>" : "") + "</div>" +
       '<div class="crew">' + (f.crew || []).map(crewCap).join("") + "</div>" +
-      riskHtml(f) +
-      '<div class="bd"><span class="au-badge ' + (acked ? "ack" : f.level) + '">' + badge + "</span>" +
-      ((f.level === "amber" || f.level === "note") ? '<button type="button" class="au-ack' + (acked ? " undo" : "") + '" data-ack="' + f.row + '">' + (acked ? "撤销" : "已阅") + "</button>" : "") +
-      (uniqRisks(f).length > 2 ? '<span class="au-sat">+' + (uniqRisks(f).length - 2) + " 条</span>" : "") + "</div>" +
+      riskHtml(f, scope) +
+      '<div class="bd"><span class="au-badge ' + (acked ? "ack" : lv) + '">' + badge + "</span>" +
+      ((lv === "amber" || lv === "note") ? '<button type="button" class="au-ack' + (acked ? " undo" : "") + '" data-ack="' + f.row + '">' + (acked ? "撤销" : "已阅") + "</button>" : "") +
+      (uniqRisks(f, scope).length > 2 ? '<span class="au-sat">+' + (uniqRisks(f, scope).length - 2) + " 条</span>" : "") + "</div>" +
       "</div>";
   }
 
@@ -371,7 +379,7 @@
   /* 单行筛选条：数字与筛选合并，不再另摆一排 KPI 卡片 */
   function filterChips(A, scope) {
     const red = effCount(A, scope, "red"), amb = effCount(A, scope, "amber"), nte = effCount(A, scope, "note");
-    const pend = viewFlights(A, scope).filter((x) => x.level === "red" || x.level === "amber" || x.level === "note" || (x.level === "yellow" && !focusMark(x))).length;
+    const pend = viewFlights(A, scope).filter((x) => levelOf(x, scope) === "red" || levelOf(x, scope) === "amber" || levelOf(x, scope) === "note" || (levelOf(x, scope) === "yellow" && !focusMark(x))).length;
     const backup = viewFlights(A, scope).filter(function (x) { return x.backup; }).length;
     return '<div class="au-chips">' +
       '<button class="au-chip on" data-f="focus">待处理 <b>' + pend + "</b></button>" +
@@ -386,8 +394,8 @@
 
   function pendingFlights(A, scope) {
     return viewFlights(A, scope).filter(function (x) {
-      if (isAck(A, x)) return false;
-      return x.level === "red" || x.level === "amber" || x.level === "note" || (x.level === "yellow" && !focusMark(x));
+      if (isAck(A, x, scope)) return false;
+      return levelOf(x, scope) === "red" || levelOf(x, scope) === "amber" || levelOf(x, scope) === "note" || (levelOf(x, scope) === "yellow" && !focusMark(x));
     });
   }
 
@@ -401,12 +409,12 @@
     const CLIP = (window.SZShareCard && window.SZShareCard.clip) || function (s, n) { return String(s || ""); };
     const names = stars(A, scope).map(function (p) { return p.name; });
     const rows = pend.slice(0, 12).map(function (f) {
-      const rs = uniqRisks(f);
+      const rs = uniqRisks(f, scope);
       return {
         dep: f.dep || "--:--",
         fno: fnoShort(f),
         route: f.route || "",
-        level: f.level,
+        level: levelOf(f, scope),
         crew: (f.crew || []).map(function (c) { return c.name + (c.zk ? "★" : ""); }).join(" "),
         reason: rs.length ? CLIP(rs[0].text, 34) : ""
       };
@@ -438,19 +446,21 @@
   }
 
   function peopleHtml(A, scope) {
-    const list = stars(A, scope);
-    const head = list.length
-      ? '<div class="au-people">' + list.map((p) => {
-        const cls = p.zk && p.zk.level === "重点关注" ? "p1" : "p2";
-        const d = catOf(p), f = p.flight || {};
-        return '<div class="au-pcard ' + cls + ' c-' + d.key + '" data-prow="' + f.row + '" title="查看航班详情" role="button" tabindex="0">' +
-          '<div class="au-pav">' + U.esc(String(p.name || "").slice(-2)) + "</div>" +
-          '<div class="who"><b>' + U.esc(p.name) + '</b>' + catChip(p) +
-          '<div class="meta">' + U.esc(gradeLabel(p)) + " · " + U.esc(fnoShort(f)) + " " + U.esc(f.dep || "") + " · " + (f.crew || []).length + " 人 · " + U.esc(p.zk ? (p.zk.level || "未定级") : "排班表标★ 级别待核") + "</div>" +
-          "</div></div>";
-      }).join("") + "</div>"
-      : '<div class="au-empty" style="padding:18px">当前视角无重点人员</div>';
-    return head;
+    const all = stars(A, scope);
+    const own = all.filter((p) => !p.foreign), ext = all.filter((p) => p.foreign);
+    const card = (p) => {
+      const cls = p.zk && p.zk.level === "重点关注" ? "p1" : "p2";
+      const d = catOf(p), f = p.flight || {};
+      return '<div class="au-pcard ' + cls + ' c-' + d.key + '" data-prow="' + f.row + '" title="查看航班详情" role="button" tabindex="0">' +
+        '<div class="au-pav">' + U.esc(String(p.name || "").slice(-2)) + "</div>" +
+        '<div class="who"><b>' + U.esc(p.name) + '</b>' + catChip(p) +
+        '<div class="meta">' + U.esc(gradeLabel(p)) + " · " + U.esc(fnoShort(f)) + " " + U.esc(f.dep || "") + " · " + (f.crew || []).length + " 人 · " + U.esc(p.zk ? (p.zk.level || "未定级") : "排班表标★ 级别待核") + (p.foreign ? " · 外分部" : "") + "</div>" +
+        "</div></div>";
+    };
+    if (!all.length) return '<div class="au-empty" style="padding:18px">当前视角无重点人员</div>';
+    return (own.length ? '<div class="au-people">' + own.map(card).join("") + "</div>" : "") +
+      (ext.length ? '<div class="au-psub">其他分部重点人员 · 与本分部搭班（' + ext.length + " 人）</div>" +
+        '<div class="au-people">' + ext.map(card).join("") + "</div>" : "");
   }
 
   function catLegend(A, scope, cat) {
@@ -467,7 +477,7 @@
     const unitN = unitFlights(A).length, unitCrew = unitCrewCount(A);
     const matched = st.matched || 0, allCrew = st.uniqueCrew || 0;
     return '<aside class="au-rail">' +
-      '<section class="au-card"><header><h4>' + (scope === "unit" ? "本单位重点人员" : "今日重点人员") + "（" + stars(A, scope).length + ' 人）</h4></header><div class="body">' + peopleHtml(A, scope) + "</div></section>" +
+      '<section class="au-card"><header><h4>' + (scope === "unit" ? "本单位重点人员" : "今日重点人员") + "（" + stars(A, scope).filter(function (p) { return !p.foreign; }).length + ' 人）</h4></header><div class="body">' + peopleHtml(A, scope) + "</div></section>" +
       '<section class="au-card"><header><h4>审班时限参考</h4></header><div class="body"><div class="au-time" id="auTimeBody">' +
       timeBody(A) + "</div></div></section>" +
       '<section class="au-card"><header><h4>数据校验</h4></header><div class="body"><details class="au-fold"><summary>校验明细</summary><div class="au-health">' +
@@ -609,11 +619,11 @@
     let arr = viewFlights(A, scope);
     /* 待处理只收红线/需核对/需提示；重点人员类（黄）不进来，只在「重点人员」筛选里看。
        其它规则给出的「需关注」黄（如 55 岁机长三人制已满足）仍留在待处理，避免漏看。 */
-    if (f === "focus") arr = arr.filter((x) => x.level === "red" || ((x.level === "amber" || x.level === "note") && !isAck(A, x)) || (x.level === "yellow" && !focusMark(x) && !isAck(A, x)));
-    else if (f === "red") arr = arr.filter((x) => x.level === "red");
-    else if (f === "note") arr = arr.filter((x) => x.level === "note");
-    else if (f === "yellow") arr = arr.filter((x) => x.level === "yellow");
-    else if (f === "ack") arr = arr.filter((x) => isAck(A, x));
+    if (f === "focus") arr = arr.filter((x) => levelOf(x, scope) === "red" || ((levelOf(x, scope) === "amber" || levelOf(x, scope) === "note") && !isAck(A, x, scope)) || (levelOf(x, scope) === "yellow" && !focusMark(x) && !isAck(A, x, scope)));
+    else if (f === "red") arr = arr.filter((x) => levelOf(x, scope) === "red");
+    else if (f === "note") arr = arr.filter((x) => levelOf(x, scope) === "note");
+    else if (f === "yellow") arr = arr.filter((x) => levelOf(x, scope) === "yellow");
+    else if (f === "ack") arr = arr.filter((x) => isAck(A, x, scope));
     else if (f === "star") arr = arr.filter((x) => (x.crew || []).some((c) => c.zk || c.star));
     else if (f === "backup") arr = arr.filter((x) => x.backup);
     if (f === "star" && page.__cat) {
@@ -638,7 +648,7 @@
     }
     arr.sort((a, b) => {
       const w = { red: 0, amber: 1, note: 2, yellow: 3, ok: 4 };
-      return (w[a.level] - w[b.level]) || String(a.dep).localeCompare(String(b.dep));
+      return (w[levelOf(a, scope)] - w[levelOf(b, scope)]) || String(a.dep).localeCompare(String(b.dep));
     });
     if (f === "star" && scope === "unit") {
       const own = arr.filter((x) => (x.crew || []).some((c) => (c.zk || c.star) && c.inLedger));
@@ -661,7 +671,7 @@
             ? [["yellow", "需关注", "yellow"]]
             : [["red", "红线", "red"], ["amber", "需核对", "amber"], ["note", "需提示", "note"], ["yellow", "需关注", "yellow"], ["ok", "未触发", "ok"]];
       host.innerHTML = groups.map(function (g) {
-        const rows = arr.filter(function (x) { return x.level === g[0]; });
+        const rows = arr.filter(function (x) { return levelOf(x, scope) === g[0]; });
         return rows.length
           ? '<div class="au-group ' + g[2] + '"><span class="gt">' + g[1] + '</span><span class="gc">' + rows.length + ' 班</span></div>' + rows.map((x) => stripHtml(x, scope, A)).join("")
           : "";
@@ -671,10 +681,10 @@
     host.innerHTML = arr.map((x) => stripHtml(x, scope, A)).join("") || '<div class="au-empty">无匹配航班</div>';
   }
 
-  function copyFlight(f) {
+  function copyFlight(f, scope) {
     const lines = ["【审班提示 · 仅参考】", (f.fno || "") + " " + (f.route || "") + " " + (f.dep || "") + "–" + (f.arr || ""),
       "机组：" + f.crew.map((c) => c.name + "(" + crewLabel(c) + ")").join("、")];
-    uniqRisks(f).forEach((r) => lines.push((r.level === "red" ? "红线：" : r.level === "amber" ? "需核对：" : r.level === "note" ? "需提示：" : "需关注：") + r.text));
+    uniqRisks(f, scope).forEach((r) => lines.push((r.level === "red" ? "红线：" : r.level === "amber" ? "需核对：" : r.level === "note" ? "需提示：" : "需关注：") + r.text));
     lines.push("信息提示，不作为运行依据；不执行审批、不放行。");
     copy(lines.join("\n"));
   }
@@ -694,8 +704,8 @@
     const q = U.qs();
     const a0 = q.a || "", b0 = q.b || "", c0 = q.c || "", d0 = q.d || "";
     const flights = viewFlights(A, scope);
-    const first = flights.find((f) => f.level === "red")
-      || flights.find((f) => f.level === "amber" && f.crew.length < 3)
+    const first = flights.find((f) => levelOf(f, scope) === "red")
+      || flights.find((f) => levelOf(f, scope) === "amber" && f.crew.length < 3)
       || flights.find((f) => f.crew.length >= 2)
       || flights[0];
     const pid = (c) => c ? (c.id || c.name) : "";
@@ -903,8 +913,8 @@
         '<span class="need">' + kind + "</span></div>";
     }).join("");
   }
-  function riskCardsHtml(f) {
-    const rs = uniqRisks(f);
+  function riskCardsHtml(f, scope) {
+    const rs = uniqRisks(f, scope);
     if (!rs.length) return "";
     const crewLen = (f.crew || []).length;
     const order = [], groups = {};
@@ -935,11 +945,12 @@
       }).join("");
     }).join("");
   }
-  function verdictOf(f) {
-    if (f.level === "red") return ["red", "红线：不得按当前机组搭配执行，须调整机组后重新审班。"];
-    if (f.level === "amber") return ["amber", (f.crew || []).length >= 3 ? "需核对：核对下列搭组条件后执行。" : "需核对：搭组条件未满足，先调整后执行。"];
-    if (f.level === "note") return ["note", "需提示：与机组核实，并提醒休息与外出纪律。"];
-    if (f.level === "yellow") return ["yellow", "需关注：无不符合项，留意下列提示。"];
+  function verdictOf(f, scope) {
+    const lv = levelOf(f, scope);
+    if (lv === "red") return ["red", "红线：不得按当前机组搭配执行，须调整机组后重新审班。"];
+    if (lv === "amber") return ["amber", (f.crew || []).length >= 3 ? "需核对：核对下列搭组条件后执行。" : "需核对：搭组条件未满足，先调整后执行。"];
+    if (lv === "note") return ["note", "需提示：与机组核实，并提醒休息与外出纪律。"];
+    if (lv === "yellow") return ["yellow", "需关注：无不符合项，留意下列提示。"];
     return ["ok", "未触发：无提示项。"];
   }
 
@@ -959,7 +970,7 @@
     function openRow(row) {
       const f = (A.flights || []).find((x) => x.row === row);
       if (!f) return;
-      const v = verdictOf(f);
+      const v = verdictOf(f, scope);
       drawer.querySelector("#auDwT").textContent = f.fno || "备份组";
       drawer.querySelector("#auDwM").textContent = (f.route || "") + " · " + (f.dep || "") + "–" + (f.arr || "") + " · " + (f.fleet || "") + "/" + (f.tail || "") + " · " + f.crew.length + " 人";
       drawer.querySelector("#auDwB").innerHTML =
@@ -969,27 +980,28 @@
         f.crew.map((c) => '<div class="pc"><div class="av">' + U.esc(c.name.slice(-2)) + '</div><div class="who"><b>' + U.esc(c.name) + '</b><span class="r">' + U.esc(crewLabel(c)) + "</span>" +
           '<div class="tg">' + (c.is55 ? "<i>55岁</i>" : "") + (c.is3 ? "<i>③ C类三人制</i>" : "") + ((c.zk || c.star) ? catChip(c) : "") +
           (c.cat3 ? "<i>Ⅲ类</i>" : "") + (c.zk ? "<i>" + U.esc(c.zk.level || "未定级") + "</i>" : (c.inLedger ? "<i>已建档</i>" : "<i>未建档</i>")) + "</div></div></div>").join("") +
-        riskCardsHtml(f);
+        riskCardsHtml(f, scope);
       drawer.classList.add("on"); mask.classList.add("on");
       const ackBtn = drawer.querySelector("#auDwAck");
       if (ackBtn) {
-        const acked = isAck(A, f);
-        ackBtn.style.display = f.level === "amber" ? "" : "none";
+        const acked = isAck(A, f, scope);
+        const lvDw = levelOf(f, scope);
+        ackBtn.style.display = lvDw === "amber" ? "" : "none";
         ackBtn.textContent = acked ? "撤销已阅" : "标记已阅";
         ackBtn.onclick = function () {
-          toggleAckCloud(A, f, !isAck(A, f), function () { refreshAudit(A, scope, page); });
+          toggleAckCloud(A, f, scope, !isAck(A, f, scope), function () { refreshAudit(A, scope, page); });
           closeDw();
         };
       }
       drawer.querySelector("#auDwPair").onclick = function () { closeDw(); go(U.hashFor("audit", { scope: scope, tab: "pair", day: A.date || "", a: f.crew[0] ? (f.crew[0].id || f.crew[0].name) : "", b: f.crew[1] ? (f.crew[1].id || f.crew[1].name) : "", c: f.crew[2] ? (f.crew[2].id || f.crew[2].name) : "" })); };
-      drawer.querySelector("#auDwCopy").onclick = function () { copyFlight(f); };
+      drawer.querySelector("#auDwCopy").onclick = function () { copyFlight(f, scope); };
     }
     page.addEventListener("click", function (e) {
       const ak = e.target.closest("[data-ack]");
       if (ak) {
         e.preventDefault(); e.stopPropagation();
         const f = (A.flights || []).find((x) => x.row === +ak.getAttribute("data-ack"));
-        if (f) toggleAckCloud(A, f, !isAck(A, f), function () { refreshAudit(A, scope, page); });
+        if (f) toggleAckCloud(A, f, scope, !isAck(A, f, scope), function () { refreshAudit(A, scope, page); });
         return;
       }
       const st = e.target.closest("[data-row]"); if (st) { openRow(+st.getAttribute("data-row")); return; }
