@@ -1,0 +1,55 @@
+// 发群提醒卡片：纯逻辑回归（不启动浏览器）
+/* 发群提醒卡片：纯逻辑回归（不启浏览器）。
+   只验证文字版与裁剪规则；canvas 需要真实浏览器，由 CDP 手工/截图验证。 */
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+
+const ROOT = "E:/Code/CSNcode/SZXPilotData";
+const code = readFileSync(ROOT + "/web/assets/share-card.js", "utf8");
+const win = {};
+win.window = win;
+win.document = { createElement: function () { return {}; } };
+win.navigator = {};
+vm.runInNewContext(code, { window: win, document: win.document, navigator: win.navigator, console: console, setTimeout: setTimeout });
+
+const C = win.SZShareCard;
+const ok = (cond, msg) => { console.log((cond ? "  ✓ " : "  ✗ ") + msg); if (!cond) process.exitCode = 1; };
+let pass = 0;
+const tap = (cond, msg) => { ok(cond, msg); if (cond) pass++; };
+
+const base = {
+  date: "12月6日", weekday: "周日", scope: "本单位",
+  flights: 42, pending: 2, focus: 2, focusNames: ["杨烁", "傅昱"],
+  rows: [
+    { dep: "07:00", fno: "CZ8697", route: "SZX-SYX", level: "note", crew: "王冠翔 张亮", reason: "180 天未飞 HET/HET，需提示" },
+    { dep: "08:40", fno: "CZ6233", route: "SZX-GYS-SZX", level: "red", crew: "许剑 傅昱★", reason: "傅昱排班表标★，关注类别未识别" }
+  ],
+  more: 0,
+  footer: "数据截至 2026-12-06 12:02 · 仅提示，不替代放行决定"
+};
+
+/* 1. 文字版结构 */
+const lines = C.textLines(base);
+tap(lines[0] === "【审班提示】12月6日 周日 · 本单位", "首行含日期/星期/视角");
+tap(lines[1] === "42 班 · 待处理 2 · 重点人员 2 人", "第二行是规模数字");
+tap(lines[2] === "重点人员：杨烁、傅昱", "重点人员名单一行");
+tap(lines.some((l) => l.indexOf("1. 07:00 CZ8697 SZX-SYX") === 0), "航班行含时间/航班号/航线");
+tap(lines.some((l) => l.indexOf("   王冠翔 张亮｜180 天未飞") === 0), "机组与首要原因另起一行");
+tap(lines[lines.length - 1] === base.footer, "末尾是数据截至与免责");
+tap(base.rows.every((r) => r.level), "每条带级别（供 canvas 着色）");
+
+/* 2. 空行与 more */
+const empty = Object.assign({}, base, { rows: [], pending: 0, focus: 0, focusNames: [] });
+tap(C.textLines(empty).some((l) => /今日暂无需特别注意/.test(l)), "空列表给出明确文案");
+const more = Object.assign({}, base, { more: 3 });
+tap(C.textLines(more).some((l) => l === "…另有 3 班，详见页面"), "超出 12 班时给出剩余数量");
+
+/* 3. 裁剪 */
+tap(C.clip("一二三四五六", 4) === "一二三…", "clip 按长度截断并加省略号");
+tap(C.clip("  多  空格  ", 20) === "多 空格", "clip 压缩空白并去首尾");
+tap(C.CAP === 12, "卡片最多 12 条航班");
+
+const all = C.text(base);
+tap(/【审班提示】/.test(all) && /重点人员：/.test(all) && /CZ6233/.test(all), "text() 拼接完整");
+
+console.log("RESULT: " + (process.exitCode ? "FAIL" : "PASS") + " (" + pass + " checks)");

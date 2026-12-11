@@ -452,8 +452,14 @@ const NAV_FLAT = [];
     }
     const D = root.DATA;
     const pr = U.el("button", "btn", "打印 / PDF");
-    pr.title = "打印当前页，可在打印对话框中选择另存为 PDF";
-    pr.onclick = () => { if (U.printPage) U.printPage(); else window.print(); };
+    pr.title = "审班页输出「发群提醒」卡片；其他页打印当前页，可在打印对话框中选择另存为 PDF";
+    pr.onclick = () => {
+      /* 审班页：把长表换成一屏卡片（手机截图/保存图片即可发群），不再打印大片空白 */
+      if (view === "audit" && root.SZAuditView && root.SZAuditView.printCard) {
+        try { if (root.SZAuditView.printCard()) return; } catch (e) {}
+      }
+      if (U.printPage) U.printPage(); else window.print();
+    };
     bar.appendChild(pr);
     return bar;
   }

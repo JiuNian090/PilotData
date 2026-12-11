@@ -433,3 +433,32 @@
 .au-drawer .verdict.note{border-left-color:#175CD3;background:#F5F9FF}
 .au-drawer .hitcard.note .hh em{border-color:#B2DDFF;background:#EFF8FF;color:#175CD3}
 .au-tag.over{color:#175CD3;background:#EFF8FF;border-color:#B2DDFF}
+
+/* ---------- 发群提醒卡片（截图/保存图片发给机组） ---------- */
+.sz-share{position:fixed;inset:0;z-index:130;background:rgba(16,24,40,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.sz-share-box{background:#fff;border-radius:14px;max-width:620px;width:100%;max-height:calc(100vh - 32px);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px rgba(16,24,40,.35)}
+.sz-share-head{display:flex;align-items:baseline;gap:10px;padding:13px 16px;border-bottom:1px solid #EEF2F6}
+.sz-share-head b{font-size:15px;color:#16202B}
+.sz-share-head span{font-size:12px;color:#7A8796;flex:1;min-width:0}
+.sz-x{border:0;background:none;font-size:22px;line-height:1;color:#7A8796;cursor:pointer;padding:0 2px}
+.sz-share-body{overflow:auto;background:#F3F5F8;padding:12px}
+.sz-share-body img{display:block;width:100%;border-radius:8px;box-shadow:0 2px 10px rgba(16,24,40,.12)}
+.sz-share-foot{display:flex;gap:8px;align-items:center;padding:12px 16px;border-top:1px solid #EEF2F6;flex-wrap:wrap}
+.sz-msg{font-size:12px;color:#1B4E8F}
+@media (max-width:640px){
+  .sz-share{padding:0}
+  .sz-share-box{max-height:100vh;border-radius:0;height:100%}
+}
+/* 打印：只输出这张卡片图片，A4 竖版，不留整页空白 */
+@media print{
+  body.sz-sharing > *:not(#szShareModal){display:none!important}
+  body.sz-sharing .sz-share{position:static;background:#fff;padding:0;display:block;inset:auto}
+  body.sz-sharing .sz-share-box{max-width:none;box-shadow:none;border-radius:0;max-height:none;overflow:visible;display:block}
+  body.sz-sharing .sz-share-head,body.sz-sharing .sz-share-foot{display:none!important}
+  body.sz-sharing .sz-share-body{padding:0;overflow:visible;background:#fff}
+  body.sz-sharing .sz-share-body img{width:100%;box-shadow:none;border-radius:0}
+  @page{size:A4 portrait;margin:8mm}
+}
+@media print{
+  body.sz-sharing .sz-share-body img{width:auto;max-width:100%;max-height:262mm;margin:0 auto}
+}

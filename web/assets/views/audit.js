@@ -384,6 +384,52 @@
       "</div>";
   }
 
+  function pendingFlights(A, scope) {
+    return viewFlights(A, scope).filter(function (x) {
+      if (isAck(A, x)) return false;
+      return x.level === "red" || x.level === "amber" || x.level === "note" || (x.level === "yellow" && !focusMark(x));
+    });
+  }
+
+  /* 发群提醒：一屏能看完的卡片数据（文字/图片共用） */
+  function shareData(A, scope) {
+    const rank = { red: 0, amber: 1, note: 2, yellow: 3 };
+    const pend = pendingFlights(A, scope).sort(function (a, b) {
+      const d = (rank[a.level] || 9) - (rank[b.level] || 9);
+      return d || String(a.dep || "").localeCompare(String(b.dep || ""));
+    });
+    const CLIP = (window.SZShareCard && window.SZShareCard.clip) || function (s, n) { return String(s || ""); };
+    const names = stars(A, scope).map(function (p) { return p.name; });
+    const rows = pend.slice(0, 12).map(function (f) {
+      const rs = uniqRisks(f);
+      return {
+        dep: f.dep || "--:--",
+        fno: fnoShort(f),
+        route: f.route || "",
+        level: f.level,
+        crew: (f.crew || []).map(function (c) { return c.name + (c.zk ? "★" : ""); }).join(" "),
+        reason: rs.length ? CLIP(rs[0].text, 34) : ""
+      };
+    });
+    return {
+      date: monthDay(A.date) || "日期未识别",
+      weekday: A.weekday || "",
+      scope: scope === "unit" ? "本单位" : "全基地",
+      flights: viewFlights(A, scope).length,
+      pending: pend.length,
+      focus: names.length,
+      focusNames: names.slice(0, 8).concat(names.length > 8 ? ["等 " + names.length + " 人"] : []),
+      rows: rows,
+      more: Math.max(0, pend.length - rows.length),
+      footer: "数据截至 " + (A.importedAt || "—") + " · 仅提示，不替代放行决定"
+    };
+  }
+
+  function openShare(A, scope) {
+    if (!window.SZShareCard) { try { console.warn("share-card.js 未加载"); } catch (e) {} return; }
+    window.SZShareCard.open(shareData(A, scope));
+  }
+
   function tabsHtml(cur) {
     const list = [["today", "今日提示"], ["pair", "搭组核查"], ["kb", "规则与依据"]];
     return '<div class="au-tabs">' + list.map(function (x) {
@@ -439,7 +485,8 @@
     return tabsHtml("today") + daysHtml(A, "today") +
       band(A, scope, { flights: viewFlights(A, scope).length, crew: scope === "unit" ? unitCrewCount(A) : crewCount(A, "base"), stars: stars(A, scope).length }) +
       '<div class="au-toolbar">' + filterChips(A, scope) +
-      '<label class="au-search"><input type="search" id="auQ" placeholder="航班号 / 姓名 / 航段"></label></div>' +
+      '<label class="au-search"><input type="search" id="auQ" placeholder="航班号 / 姓名 / 航段"></label>' +
+      '<button type="button" class="btn primary" id="auShare" title="生成一屏卡片，截图或保存图片发到群里">发群提醒</button></div>' +
       '<div id="auCatLegend"></div>' +
       '<div class="au-body"><div class="au-list" id="auList"></div>' + railHtml(A, scope) + "</div>";
   }
@@ -494,6 +541,8 @@
   function bindList(A, scope, page) {
     const q = page.querySelector("#auQ");
     if (q) q.oninput = function () { paintList(A, scope, page); };
+    const sb = page.querySelector("#auShare");
+    if (sb) sb.onclick = function () { openShare(A, scope); };
     const saved = readFilter();
     page.__filter = saved.f || "focus";
     page.__cat = saved.cat || "";
@@ -1279,6 +1328,12 @@
     dataSourceCard: dataSourceCard,
     scope: scopeNow,
     catOf: catOf /* 纯函数，供回归测试校验类别识别；视图内部仍只用 catChip。 */,
-    needText: needText /* 纯函数，供回归测试校验“三人制要求/已满足”措辞 */
+    needText: needText, /* 纯函数，供回归测试校验“三人制要求/已满足”措辞 */
+    /* 打印 / PDF：审班页改为发群卡片（打印时只输出这张图），不再打印整页长表 */
+    printCard: function () {
+      const st = load();
+      if (!st) return false;
+      try { openShare(dayAt(st, currentDayIndex(st)), scopeNow()); return true; } catch (e) { return false; }
+    }
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);
