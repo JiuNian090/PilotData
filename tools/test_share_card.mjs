@@ -37,6 +37,8 @@ tap(lines[1] === "42 班 · 待处理 2 · 重点人员 2 人", "第二行是规
 tap(lines[2] === "重点人员：杨烁、傅昱", "重点人员名单一行");
 tap(lines.some((l) => l.indexOf("1. 07:00 CZ8697 SZX-SYX") === 0), "航班行含时间/航班号/航线");
 tap(lines.some((l) => l.indexOf("   王冠翔 张亮｜180 天未飞") === 0), "机组与首要原因另起一行");
+const multi = Object.assign({}, base, { rows: [Object.assign({}, base.rows[0], { reasons: ["180 天未飞 SHA，需提示", "机组搭组缺教员"] })] });
+tap(C.textLines(multi).some((l) => /｜180 天未飞 SHA，需提示；机组搭组缺教员$/.test(l)), "多条原因用分号并列，不丢信息");
 tap(lines[lines.length - 1] === base.footer, "末尾是数据截至与免责");
 tap(base.rows.every((r) => r.level), "每条带级别（供 canvas 着色）");
 
@@ -49,7 +51,7 @@ tap(C.textLines(more).some((l) => l === "…另有 3 班，详见页面"), "超�
 /* 3. 裁剪 */
 tap(C.clip("一二三四五六", 4) === "一二三…", "clip 按长度截断并加省略号");
 tap(C.clip("  多  空格  ", 20) === "多 空格", "clip 压缩空白并去首尾");
-tap(C.CAP === 12, "卡片最多 12 条航班");
+tap(C.CAP === 80, "长图最多 80 条航班（防 canvas 撑爆），其余计入「另有 N 班」");
 
 const all = C.text(base);
 tap(/【审班提示】/.test(all) && /重点人员：/.test(all) && /CZ6233/.test(all), "text() 拼接完整");

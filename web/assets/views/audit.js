@@ -460,13 +460,24 @@
 
   function shareData(A, scope) {
     const rank = { red: 0, amber: 1, note: 2, yellow: 3 };
-    const pend = pendingFlights(A, scope).sort(function (a, b) {
+    const pend = pendingFlights(A, scope).slice();
+    const focusFl = viewFlights(A, scope).filter(function (f) { return levelOf(f, scope) === "yellow"; });
+    const seen = {};
+    const all = [];
+    pend.concat(focusFl).forEach(function (f) {
+      const k = (f.fno || "") + "|" + (f.dep || "") + "|" + (f.date || "");
+      if (seen[k]) return;
+      seen[k] = 1;
+      all.push(f);
+    });
+    all.sort(function (a, b) {
       const d = (rank[a.level] || 9) - (rank[b.level] || 9);
       return d || String(a.dep || "").localeCompare(String(b.dep || ""));
     });
-    const CLIP = (window.SZShareCard && window.SZShareCard.clip) || function (s, n) { return String(s || ""); };
+    const CAP = (window.SZShareCard && window.SZShareCard.CAP) || 80;
     const names = stars(A, scope).map(function (p) { return p.name; });
-    const rows = pend.slice(0, 12).map(function (f) {
+    /* 长图尽量给全：不截断到 12 班，机组与每条原因都完整写出。 */
+    const rows = all.slice(0, CAP).map(function (f) {
       const rs = uniqRisks(f, scope);
       return {
         dep: f.dep || "--:--",
@@ -474,7 +485,8 @@
         route: f.route || "",
         level: levelOf(f, scope),
         crew: (f.crew || []).map(function (c) { return c.name + (c.zk ? "★" : ""); }).join(" "),
-        reason: rs.length ? CLIP(rs[0].text, 34) : ""
+        reasons: rs.map(function (r) { return r.text; }).filter(Boolean),
+        reason: rs.length ? rs[0].text : ""
       };
     });
     return {
@@ -484,10 +496,10 @@
       flights: viewFlights(A, scope).length,
       pending: pend.length,
       focus: names.length,
-      focusNames: names.slice(0, 8).concat(names.length > 8 ? ["等 " + names.length + " 人"] : []),
+      focusNames: names,
       rows: rows,
       groups: shareReminders(A, scope),
-      more: Math.max(0, pend.length - rows.length),
+      more: Math.max(0, all.length - rows.length),
       footer: "数据截至 " + (A.importedAt || "—") + " · 仅提示，不替代放行决定"
     };
   }
