@@ -301,5 +301,12 @@ ok(f10.level === "note", "只有驻外过夜的航班落入「需提示」");
 d = A.parseSheets(sheet("[40001] 甲机长(329:CAPD)\n[40002] 乙副驾(329:FOD)", 1, "SZX--PEK--SZX"), D4, "x.xlsx");
 ok(d.flights[0].layover === false && !(d.flights[0].risks || []).some((r) => /驻外过夜/.test(r.text)), "当天返回 SZX → 不提示驻外过夜");
 
+/* 12. 三人制已满足时，不再重复「尽量三人制 / 优先三人制」提示 */
+d = A.parseSheets(sheet("[40003] 甲机长(329:CAPD)\n[40004] 乙副驾(329:FOD)\n[40005] 丙副驾(329:FOA2)", 1, "SZX--SIN--SZX"), D4, "x.xlsx");
+const intl3 = d.flights[0];
+ok(intl3.crew.length === 3 && !(intl3.risks || []).some((r) => r.rule === "A10"), "3 人机组飞国际/地区航线 → 不再提示「尽量三人制」");
+d = A.parseSheets(sheet("[40003] 甲机长(329:CAPD)\n[40004] 乙副驾(329:FOD)", 1, "SZX--SIN--SZX"), D4, "x.xlsx");
+ok((d.flights[0].risks || []).some((r) => r.rule === "A10"), "2 人机组飞国际/地区航线 → 仍提示「尽量三人制」");
+
 console.log(fail ? "RESULT: FAIL " + fail + " 项" : "RESULT: PASS");
 process.exit(fail ? 1 : 0);

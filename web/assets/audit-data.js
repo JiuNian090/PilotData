@@ -602,11 +602,13 @@
             else add("amber", "C 类机长 " + cap.name + " + B 类副驾 " + fo.name + "，需三人制", "A13", [cap.name, fo.name]);
           });
         });
-        if (f.segs >= 4) add("yellow", f.segs + " 段航班，尽量三人制", "A11");
-        if (f.intl) add("yellow", "国际/地区航线，尽量三人制", "A10");
-        if (f.special.length) add("yellow", "特殊机场航线（" + f.special.join("、") + "），尽量三人制", "A09");
-        if (f.dep && f.dep >= "18:00") add("yellow", f.dep + " 后起飞，人员富裕时优先三人制", "A15");
-        if (f.arr && f.arr < "06:00") add("yellow", f.arr + " 落地，人员富裕时优先三人制", "A15");
+        /* 三人制已是现状时不再重复提示“尽量三人制/优先三人制”，只标还没满足的航班。 */
+        const three = crew.length >= 3;
+        if (!three && f.segs >= 4) add("yellow", f.segs + " 段航班，尽量三人制", "A11");
+        if (!three && f.intl) add("yellow", "国际/地区航线，尽量三人制", "A10");
+        if (!three && f.special.length) add("yellow", "特殊机场航线（" + f.special.join("、") + "），尽量三人制", "A09");
+        if (!three && f.dep && f.dep >= "18:00") add("yellow", f.dep + " 后起飞，人员富裕时优先三人制", "A15");
+        if (!three && f.arr && f.arr < "06:00") add("yellow", f.arr + " 落地，人员富裕时优先三人制", "A15");
 
         (f.watchAps || []).forEach((ap) => {
           const cap = caps[0];
