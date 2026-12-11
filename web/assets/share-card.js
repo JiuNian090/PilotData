@@ -92,10 +92,6 @@
     var T = 46, S = 28, N = 34, RL = 33, RS = 26, FT = 24;
     var meas = document.createElement("canvas").getContext("2d");
 
-    var focusLines = (d.focusNames && d.focusNames.length)
-      ? wrap(meas, "重点人员：" + d.focusNames.join("、"), "400 " + RS + "px " + FONT, inner)
-      : [];
-
     var rows = (d.rows || []).slice();
     var more = d.more || 0;
 
@@ -113,9 +109,8 @@
 
     function heightOf(blocks) {
       var h = pad + T + 12 + S + 26;
-      h += 84 + 26;
-      if (focusLines.length) h += 22 + focusLines.length * RS;
-      h += 24;
+      h += 84 + 22;
+      h += 18;
       if (!blocks.length) h += RS + 24;
       blocks.forEach(function (b) {
         h += RL + 8;
@@ -162,7 +157,7 @@
     var boxW = (inner - 24) / 3, bx = pad, by = y, bh = 84;
     var stats = [
       ["在班", d.flights, "#16202B"],
-      ["待处理", d.pending, d.pending ? "#B3261E" : "#16202B"],
+      ["待提醒", d.pending, d.pending ? "#B3261E" : "#16202B"],
       ["重点人员", d.focus + " 人", "#8A5A00"]
     ];
     stats.forEach(function (s, i) {
@@ -176,17 +171,10 @@
       ctx.font = "700 " + N + "px " + FONT;
       ctx.fillText(String(s[1]), x + 20, by + 70);
     });
-    y = by + bh + 26;
-
-    if (focusLines.length) {
-      ctx.fillStyle = "#5B6B7C";
-      ctx.font = "400 " + RS + "px " + FONT;
-      y += 22;
-      focusLines.forEach(function (l) { ctx.fillText(l, pad, y + RS); y += RS; });
-    }
+    y = by + bh + 22;
 
     /* 分隔线 */
-    y += 16;
+    y += 18;
     ctx.strokeStyle = "#E2E8EF";
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(W - pad, y); ctx.stroke();
