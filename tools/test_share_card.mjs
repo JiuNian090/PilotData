@@ -2,10 +2,12 @@
 /* 发群提醒卡片：纯逻辑回归（不启浏览器）。
    只验证文字版与裁剪规则；canvas 需要真实浏览器，由 CDP 手工/截图验证。 */
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
 import vm from "node:vm";
 
-const ROOT = "E:/Code/CSNcode/SZXPilotData";
-const code = readFileSync(ROOT + "/web/assets/share-card.js", "utf8");
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const code = readFileSync(path.join(ROOT, "web/assets/share-card.js"), "utf8");
 const win = {};
 win.window = win;
 win.document = { createElement: function () { return {}; } };
