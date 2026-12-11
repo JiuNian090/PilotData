@@ -414,15 +414,8 @@
        只有审班表、没有人员台账时无法判断分部，退回全 @。 */
     const hasLedger = !!((window.DATA && (window.DATA.people || []).length));
     const own = function (c) { return hasLedger ? c.inLedger === true : true; };
-    /* 本分部副驾驶搭其他分部机长的航班：由机长所属分部去提醒，本分部不再 @。 */
-    const ownCaptain = function (f) {
-      if (!hasLedger) return true;
-      const cap = (f.crew || [])[0];
-      return !!(cap && cap.inLedger === true);
-    };
     const names180 = [];
     fl.forEach(function (f) {
-      if (!ownCaptain(f)) return;
       uniqRisks(f, scope).forEach(function (r) {
         if (r.rule !== "A17") return;
         const who = r.who || [];
@@ -440,7 +433,7 @@
     }
     const lay = fl.filter(function (f) { return f.layover; });
     const layNames = [];
-    lay.forEach(function (f) { if (!ownCaptain(f)) return; (f.crew || []).forEach(function (c) { if (own(c)) layNames.push(c.name); }); });
+    lay.forEach(function (f) { (f.crew || []).forEach(function (c) { if (own(c)) layNames.push(c.name); }); });
     /* 一个本分部的人都不涉及，这一组就不出现（不 @ 外分部，也不放没有对象的提醒）。 */
     if (uniq(layNames).length) {
       groups.push({
@@ -454,7 +447,7 @@
     }
     const intl = fl.filter(function (f) { return f.intl; });
     const intlNames = [];
-    intl.forEach(function (f) { if (!ownCaptain(f)) return; (f.crew || []).forEach(function (c) { if (own(c)) intlNames.push(c.name); }); });
+    intl.forEach(function (f) { (f.crew || []).forEach(function (c) { if (own(c)) intlNames.push(c.name); }); });
     if (uniq(intlNames).length) {
       groups.push({
         title: "国际航班录音提示",
