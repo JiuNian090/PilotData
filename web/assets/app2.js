@@ -178,14 +178,18 @@ const NAV_FLAT = [];
         }
         const date = (day && day.date) || A.date || "";
         const flights = auditScopeFlights(day ? day.flights : A.flights, scope);
+        /* 导航摘要与「需提示」筛选对齐：按当前视角重算等级，只数未阅的需提示（note）。 */
         const acks = auditAcks();
-        let pend = 0;
+        const lvl = (root.SZAuditData && root.SZAuditData.levelOf)
+          ? function (f) { return root.SZAuditData.levelOf(f, scope); }
+          : function (f) { return f.level; };
+        let note = 0;
         flights.forEach(function (f) {
-          if (f.level !== "red" && f.level !== "amber") return;
-          if (f.level === "amber" && acks[auditAckId(date, f)]) return;
-          pend++;
+          if (lvl(f) !== "note") return;
+          if (acks[auditAckId(date, f)]) return;
+          note++;
         });
-        sub = flights.length + " 班 · 待处理 " + pend + " 班";
+        sub = flights.length + " 班 · 需提示 " + note + " 班";
       }
     } catch (e) {}
     if (hasAudit) b.classList.add("has");
