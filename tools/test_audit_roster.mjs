@@ -389,6 +389,11 @@ rf = mkFlight([mkCrew("10001", "张三", { rank: "CAPD", stage: "CAP_D", pos: 0,
 ok(namesOf([rf]).layover.length === 0, "驻外过夜：回程机长在其他分部 → 不 @ 本分部副驾");
 rf = mkFlight([mkCrew("50001", "本队甲", { inLedger: true, pos: 0, role: "capt" })], { layover: true, to: "HET" });
 ok(namesOf([rf]).layover.length === 0, "驻外过夜：出港过夜（SZX→HET）不算回程，不 @");
+/* 回程航班与出港过夜的标记不能混：回程只认 from≠SZX && to=SZX */
+d = A.parseSheets(sheet("[50001] 本队乙(329:FOD)", 1, "KUL-SZX"), D5, "x.xlsx");
+ok(d.flights[0].ret === true && d.flights[0].layover === false, "KUL→SZX 标为驻外过夜回程，不算出港过夜");
+d = A.parseSheets(sheet("[50001] 本队乙(329:FOD)", 1, "SZX-KUL"), D5, "x.xlsx");
+ok(d.flights[0].layover === true && d.flights[0].ret === false, "SZX→KUL 标为出港过夜，不算回程");
 
 console.log(fail ? "RESULT: FAIL " + fail + " 项" : "RESULT: PASS");
 process.exit(fail ? 1 : 0);
