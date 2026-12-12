@@ -295,13 +295,16 @@ ok(fourLow.level === "red" && fourLow.reasons.some((r) => /A2 类副驾驶/.test
 d = A.parseSheets(sheet("[30001] 甲机长(★55岁329:CAPD)\n[30002] 乙副驾(329:FOD)\n[30008] 辛副驾(329:FOA2)"), D4, "x.xlsx");
 ok(risksOf(d.flights[0], "A08")[0].level === "yellow", "3 人机组：一副 D 类满足，第三位 A2 观察员不被 A08 卡红");
 
-/* 11. 驻外过夜：航段最后落点不是 SZX → 需关注提示（不绑定条款号） */
-d = A.parseSheets(sheet("[40001] 甲机长(329:CAPD)\n[40002] 乙副驾(329:FOD)", 1, "SZX--SYX--SZX--HET"), D4, "x.xlsx");
+/* 11. 驻外过夜：回程（外站→SZX）进「需提示」，提示规范完成 EFB 航前准备检查单；出港过夜不再单独提示 */
+d = A.parseSheets(sheet("[40001] 甲机长(329:CAPD)\n[40002] 乙副驾(329:FOD)", 1, "HET-SZX"), D4, "x.xlsx");
 f10 = d.flights[0];
-ok(f10.layover === true && f10.to === "HET", "航段落点 HET（非本基地）→ 标记驻外过夜");
-const over = (f10.risks || []).filter((r) => /驻外过夜/.test(r.text));
-ok(over.length === 1 && over[0].level === "note" && over[0].rule === "" && over[0].clause === "", "驻外过夜按需提示，不绑定条款号");
-ok(f10.level === "note", "只有驻外过夜的航班落入「需提示」");
+ok(f10.layover === false && f10.ret === true, "HET→SZX 标为回程、不算出港过夜");
+const back = (f10.risks || []).filter((r) => /驻外过夜返程/.test(r.text));
+ok(back.length === 1 && back[0].level === "note" && back[0].rule === "" && back[0].clause === "", "回程按需提示（EFB 航前准备检查单），不绑定条款号");
+ok(back[0].text === "驻外过夜返程提示，必须规范完成EFB航前准备检查单。", "回程提示语按新口径");
+ok(f10.level === "note", "只有回程提示的航班落入「需提示」");
+d = A.parseSheets(sheet("[40001] 甲机长(329:CAPD)\n[40002] 乙副驾(329:FOD)", 1, "SZX--HET"), D4, "x.xlsx");
+ok(d.flights[0].layover === true && d.flights[0].ret === false && !(d.flights[0].risks || []).some((r) => /驻外过夜/.test(r.text)), "出港过夜（SZX→HET）只留标记，不再进需提示");
 d = A.parseSheets(sheet("[40001] 甲机长(329:CAPD)\n[40002] 乙副驾(329:FOD)", 1, "SZX--PEK--SZX"), D4, "x.xlsx");
 ok(d.flights[0].layover === false && !(d.flights[0].risks || []).some((r) => /驻外过夜/.test(r.text)), "当天返回 SZX → 不提示驻外过夜");
 

@@ -271,7 +271,7 @@
     (f.special || []).forEach((s) => tags.push('<span class="au-tag sp">' + U.esc(s) + "</span>"));
     if ((f.segs || 1) >= 4) tags.push('<span class="au-tag hi">四段</span>');
     if (f.layover) tags.push('<span class="au-tag over">驻外过夜</span>');
-    if (f.ret) tags.push('<span class="au-tag over">驻外过夜回程</span>');
+    if (f.ret) tags.push('<span class="au-tag over">驻外过夜返程</span>');
     if (scope === "unit") {
       const n = (f.crew || []).filter((c) => c.inLedger).length;
       tags.push('<span class="au-tag unit">本分部 ' + n + "</span>");
@@ -352,7 +352,7 @@
   }
 
   /* 发群提醒：一屏能看完的卡片数据（文字/图片共用） */
-  /* 群消息分组：180 天未运行机场 / 驻外过夜回程 / 国际航班录音。
+  /* 群消息分组：180 天未运行机场 / 驻外过夜返程 / 国际航班录音。
      只 @ 本分部，并按类别收窄：180 天与驻外过夜只 @ 机长（副驾驶由所在分部提醒机长）；
      国际航班机长是本分部就只 @ 机长，机长是外分部、本分部的人只在副驾驶位才 @ 副驾驶。
      同一分组内按人去重；不同分组之间允许重复（一个人可能既飞国际又过夜）。 */
@@ -372,10 +372,10 @@
     /* 一个本分部的人都不涉及，这一组就不出现（不 @ 外分部，也不放没有对象的提醒）。 */
     if (picked.layover.length) {
       groups.push({
-        title: "驻外过夜回程航班提示",
+        title: "驻外过夜返程提示",
         names: picked.layover,
         body: [
-          "为强化航前准备工作要求（后台记录完成度），针对驻外过夜回程航班，所有机组必须规范完成EFB航前准备检查单，具体操作要求如下：",
+          "驻外过夜返程提示，必须规范完成EFB航前准备检查单。",
           "操作路径：在执行过夜回程航班前大概2小时内，进入EFB左侧选项“工作日程”，点开对应航班日期，点击打开蓝色字体的航前检查单。"
         ]
       });
