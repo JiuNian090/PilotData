@@ -665,6 +665,39 @@
     return scope === "base" ? (f.level || "ok") : (f.levelUnit || f.level || "ok");
   }
 
+  /* 发群提醒 @ 名单（只 @ 本分部的人，按类别收窄）：
+       180 天 / 驻外过夜：只 @ 本分部机长；副驾驶即使有同类问题也不 @（视为其所在分部提醒机长）。
+       国际：机长是本分部 → 只 @ 本分部机长（全机组都是本分部也只 @ 机长）；
+             机长不是本分部、本分部的人只在副驾驶位 → @ 本分部副驾驶。
+     没有人员台账（只导了审班表）时无法判断分部，退回“全算本分部”。 */
+  function reminderNames(flights, scope, opts) {
+    const hasLedger = !!(opts && opts.hasLedger);
+    const own = function (c) { return hasLedger ? c.inLedger === true : true; };
+    const isCap = function (c) { return c.role === "capt"; };
+    const isFo = function (c) { return c.role === "fo" || c.role === "so"; };
+    const push = function (list, n) { if (n && list.indexOf(n) < 0) list.push(n); };
+    const d180 = [], layover = [], intl = [];
+    (flights || []).forEach(function (f) {
+      const crew = f.crew || [];
+      visibleRisks(f, scope).forEach(function (r) {
+        if (r.rule !== "A17") return;
+        const who = r.who || [];
+        crew.forEach(function (c) {
+          if (isCap(c) && own(c) && who.indexOf(c.name) >= 0) push(d180, c.name);
+        });
+      });
+      if (f.layover) crew.forEach(function (c) { if (isCap(c) && own(c)) push(layover, c.name); });
+      if (f.intl) {
+        const capOwn = crew.some(function (c) { return isCap(c) && own(c); });
+        crew.forEach(function (c) {
+          if (!own(c)) return;
+          if (capOwn ? isCap(c) : isFo(c)) push(intl, c.name);
+        });
+      }
+    });
+    return { d180: d180, layover: layover, intl: intl };
+  }
+
   function stats(data) {    const all = data.flights || [];
     const flights = all.filter((f) => !f.backup);
     const crew = flights.reduce((n, f) => n + f.crew.length, 0);
@@ -929,7 +962,7 @@
     crewRole: crewRole, gradeName: gradeName, foLevelOf: foLevelOf, capLevelOf: capLevelOf,
     pickDayIndex: pickDayIndex, defaultDayIndex: defaultDayIndex, todayDate: todayDate,
     ruleInfo: ruleInfo, zkExclusive: zkExclusive, zkNeeds3: zkNeeds3 /* 供详情抽屉按人员/规则展示“谁有什么问题” */,
-    levelOf: levelOf, visibleRisks: visibleRisks /* 视角相关的等级/提示过滤：本单位视角隐藏只有外分部人员的问题 */
+    levelOf: levelOf, visibleRisks: visibleRisks, reminderNames: reminderNames /* 视角相关的等级/提示过滤；发群提醒 @ 名单按类别收窄 */
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.SZAuditData = api;

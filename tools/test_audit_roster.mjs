@@ -361,5 +361,24 @@ const a02r = ff.risks.filter((r) => r.rule === "A02");
 ok(a02r.length === 1 && a02r[0].foreign === true, "外分部重点人员的搭组提示标记为 foreign");
 ok(A.levelOf(ff, "unit") === "ok" && A.levelOf(ff, "base") === "yellow", "搭组文字不计入本单位视角的等级");
 ok(A.visibleRisks(ff, "unit").some((r) => r.rule === "A02"), "本单位视角仍能看到外分部重点人员的搭组文字");
+/* 13f. 发群提醒 @ 名单：只 @ 本分部，并按类别收窄 */
+const namesOf = (fl) => A.reminderNames(fl, "unit", { hasLedger: true });
+let rf = mkFlight([mkCrew("50001", "本队甲", { inLedger: true, pos: 0, role: "capt" }), mkCrew("50002", "本队乙", { inLedger: true, pos: 1, role: "fo" })], { intl: true });
+A.evaluate([rf]);
+ok(namesOf([rf]).intl.join() === "本队甲", "国际：机长是本分部，只 @ 本分部机长");
+rf = mkFlight([mkCrew("10001", "张三", { rank: "CAPD", stage: "CAP_D", pos: 0, role: "capt" }), mkCrew("50002", "本队乙", { inLedger: true, pos: 1, role: "fo" })], { intl: true });
+A.evaluate([rf]);
+ok(namesOf([rf]).intl.join() === "本队乙", "国际：机长外分部、副驾驶本分部 → @ 本分部副驾驶");
+rf = mkFlight([mkCrew("50001", "本队甲", { inLedger: true, pos: 0, role: "capt", days180: "PEK" }), mkCrew("50002", "本队乙", { inLedger: true, pos: 1, role: "fo", days180: "PKX" })]);
+A.evaluate([rf]);
+ok(namesOf([rf]).d180.join() === "本队甲", "180 天：只 @ 本分部机长，副驾驶不 @");
+rf = mkFlight([mkCrew("10001", "张三", { rank: "CAPD", stage: "CAP_D", pos: 0, role: "capt", days180: "PEK" }), mkCrew("50002", "本队乙", { inLedger: true, pos: 1, role: "fo" })]);
+A.evaluate([rf]);
+ok(namesOf([rf]).d180.length === 0, "180 天：机长不在本分部 → 本群不 @（由对方分部提醒）");
+rf = mkFlight([mkCrew("50001", "本队甲", { inLedger: true, pos: 0, role: "capt" }), mkCrew("50002", "本队乙", { inLedger: true, pos: 1, role: "fo" })], { layover: true, to: "HET" });
+ok(namesOf([rf]).layover.join() === "本队甲", "驻外过夜：只 @ 本分部机长");
+rf = mkFlight([mkCrew("10001", "张三", { rank: "CAPD", stage: "CAP_D", pos: 0, role: "capt" }), mkCrew("50002", "本队乙", { inLedger: true, pos: 1, role: "fo" })], { layover: true, to: "HET" });
+ok(namesOf([rf]).layover.length === 0, "驻外过夜：副驾驶在其他分部飞 → 不 @ 副驾驶");
+
 console.log(fail ? "RESULT: FAIL " + fail + " 项" : "RESULT: PASS");
 process.exit(fail ? 1 : 0);

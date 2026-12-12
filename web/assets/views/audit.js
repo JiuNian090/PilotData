@@ -406,57 +406,37 @@
 
   /* 发群提醒：一屏能看完的卡片数据（文字/图片共用） */
   /* 群消息分组：180 天未运行机场 / 驻外过夜回程 / 国际航班录音。
-     名字按人 @，同一分组内去重；不同分组之间允许重复（一个人可能既飞国际又过夜）。 */
+     只 @ 本分部，并按类别收窄：180 天与驻外过夜只 @ 机长（副驾驶由所在分部提醒机长）；
+     国际航班机长是本分部就只 @ 机长，机长是外分部、本分部的人只在副驾驶位才 @ 副驾驶。
+     同一分组内按人去重；不同分组之间允许重复（一个人可能既飞国际又过夜）。 */
   function shareReminders(A, scope) {
     const fl = viewFlights(A, scope);
-    const uniq = function (list) {
-      const seen = {};
-      return list.filter(function (n) { return n && !seen[n] && (seen[n] = 1); });
-    };
+    const hasLedger = !!((window.DATA && (window.DATA.people || []).length));
+    const picked = S.reminderNames(fl, scope, { hasLedger: hasLedger });
     const day = monthDay(A.date) || "今日";
     const groups = [];
-    /* 只 @ 本分部的人：有人员台账时按 inLedger 过滤，外分部（其他部门来飞本基地航班的人）不 @；
-       只有审班表、没有人员台账时无法判断分部，退回全 @。 */
-    const hasLedger = !!((window.DATA && (window.DATA.people || []).length));
-    const own = function (c) { return hasLedger ? c.inLedger === true : true; };
-    const names180 = [];
-    fl.forEach(function (f) {
-      uniqRisks(f, scope).forEach(function (r) {
-        if (r.rule !== "A17") return;
-        const who = r.who || [];
-        (f.crew || []).forEach(function (c) {
-          if (who.indexOf(c.name) >= 0 && own(c)) names180.push(c.name);
-        });
-      });
-    });
-    if (uniq(names180).length) {
+    if (picked.d180.length) {
       groups.push({
         title: "180天未运行机场提醒",
-        names: uniq(names180),
+        names: picked.d180,
         body: ["各位机长教员，" + day + "涉及180天未运行的机场，请将准备截图发到本群，部里要求线上准备时间至少10分钟。"]
       });
     }
-    const lay = fl.filter(function (f) { return f.layover; });
-    const layNames = [];
-    lay.forEach(function (f) { (f.crew || []).forEach(function (c) { if (own(c)) layNames.push(c.name); }); });
     /* 一个本分部的人都不涉及，这一组就不出现（不 @ 外分部，也不放没有对象的提醒）。 */
-    if (uniq(layNames).length) {
+    if (picked.layover.length) {
       groups.push({
         title: "驻外过夜回程航班提示",
-        names: uniq(layNames),
+        names: picked.layover,
         body: [
           "为强化航前准备工作要求（后台记录完成度），针对驻外过夜回程航班，所有机组必须规范完成EFB航前准备检查单，具体操作要求如下：",
           "操作路径：在执行过夜回程航班前大概2小时内，进入EFB左侧选项“工作日程”，点开对应航班日期，点击打开蓝色字体的航前检查单。"
         ]
       });
     }
-    const intl = fl.filter(function (f) { return f.intl; });
-    const intlNames = [];
-    intl.forEach(function (f) { (f.crew || []).forEach(function (c) { if (own(c)) intlNames.push(c.name); }); });
-    if (uniq(intlNames).length) {
+    if (picked.intl.length) {
       groups.push({
         title: "国际航班录音提示",
-        names: uniq(intlNames),
+        names: picked.intl,
         body: ["辛苦执飞国际航班的机组，请保证一名机组人员有ipad录音，航班结束后发一下录音截图，对管制指令无异议即可删除"]
       });
     }
