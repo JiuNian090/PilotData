@@ -487,8 +487,7 @@ function loginPage(message, status) {
     background:linear-gradient(180deg,rgba(15,30,54,.78),rgba(8,20,40,.9));
     border:1px solid var(--edge);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
     box-shadow:0 30px 80px -40px rgba(0,0,0,.9),0 0 60px -24px rgba(64,132,214,.22)}
-  h1{margin:0 0 4px;font-size:22px;letter-spacing:.01em}
-  .sub{margin:0 0 20px;color:var(--muted);font-size:12.5px}
+  h1{margin:0 0 18px;font-size:22px;letter-spacing:.01em}
   .err{background:#3A1220;border:1px solid #7A2B3E;color:#FFD9E1;
     font-size:12.5px;padding:9px 11px;border-radius:10px;margin-bottom:14px}
   label{display:block;font-size:12.5px;margin-bottom:7px;color:var(--muted)}
@@ -503,8 +502,7 @@ function loginPage(message, status) {
 
   /* 两种进入方式 */
   .way{margin-bottom:14px}
-  .way-h{display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:700}
-  .way-d{color:var(--muted);font-size:11.5px;margin:3px 0 9px;line-height:1.6}
+  .way-h{display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:700;margin-bottom:10px}
   .tag2{font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:99px;letter-spacing:.03em}
   .tag2.cloud{background:rgba(78,134,200,.22);color:#9CC4F0;border:1px solid rgba(78,134,200,.5)}
   .tag2.local{background:rgba(63,160,120,.18);color:#8BD8B4;border:1px solid rgba(63,160,120,.45)}
@@ -605,12 +603,10 @@ function loginPage(message, status) {
 
 <main class="box">
   <h1>飞行技术台账</h1>
-  <p class="sub">飞行员资质台账 · 内部使用</p>
   ${message ? '<div class="err">' + escapeHtml(message) + "</div>" : ""}
 
   <div class="way">
     <div class="way-h"><span class="dotc cloud"></span>密码登录 <span class="tag2 cloud">云端</span></div>
-    <div class="way-d">读取 WPS 多维表格的云端快照。</div>
     <form method="post" action="/__gate">
       <input id="pw" name="password" type="password" autocomplete="current-password" autofocus required placeholder="访问密码">
       <button type="submit">登录云端</button>
@@ -621,13 +617,12 @@ function loginPage(message, status) {
 
   <div class="way">
     <div class="way-h"><span class="dotc local"></span>本地 Excel <span class="tag2 local">本地</span></div>
-    <div class="way-d">在本机解析整份工作簿，不上传；不读取云端数据。</div>
     <div class="lo-drop" id="loDrop">选择 Excel 工作簿（.xlsx）</div>
     <div class="lo-state" id="loState"></div>
     <input type="file" id="loFile" accept=".xlsx" style="display:none">
   </div>
 
-  <p class="foot">登录后 <b>7 天</b>内免密（按最近打开时间续期）。本地模式仅在本机解析，云端接口仍需密码。</p>
+  <p class="foot">登录后 <b>7 天</b>内免密。</p>
 
   <script>
   (function () {
