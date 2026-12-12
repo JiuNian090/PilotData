@@ -20,6 +20,7 @@ const SUITE = [
   ["测试：云端刷新", "tools/test_boot_cloud.mjs", "pass"],
   ["测试：快照重算", "tools/test_boot_rebase.mjs", "pass"],
   ["测试：启动自检", "tools/test_boot_selfcheck.mjs", "pass"],
+  ["测试：默认入口", "tools/test_default_entry.mjs", "pass"],
   ["测试：SW 外壳", "tools/test_sw_shell.mjs", "pass"],
   ["测试：发群提醒卡片", "tools/test_share_card.mjs", "pass"],
   ["测试：退出清缓存", "tools/test_logout.mjs", "pass"],

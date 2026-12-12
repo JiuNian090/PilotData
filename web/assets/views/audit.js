@@ -628,9 +628,12 @@
     const sb = page.querySelector("#auShare");
     if (sb) sb.onclick = function () { openShare(A, scope); };
     const saved = readFilter();
-    page.__filter = saved.f || "note";
+    /* 冷启动（刚过门禁/直接打开链接）首屏固定「需提示」，忽略上次停在别的筛选 */
+    const cold = !!(root.__coldEntry);
+    root.__coldEntry = false;
+    page.__filter = cold ? "note" : (saved.f || "note");
     if (page.__filter === "focus") page.__filter = "note";
-    page.__cat = saved.cat || "";
+    page.__cat = cold ? "" : (saved.cat || "");
     if (page.__cat) page.__filter = "star";
     if (page.__filter === "ack" && ackCount(A, scope) === 0) {
       page.__filter = "note";

@@ -1009,6 +1009,9 @@ const NAV_FLAT = [];
     document.body.appendChild(app);
     ensureSkip();
     if (!location.hash) {
+      /* 冷启动（含门禁登录后跳回 /）：默认审班提示，并把筛选重置到「需提示」，
+         不让上次留在「全部/待处理」的记忆影响首屏。 */
+      root.__coldEntry = true;
       try { history.replaceState(null, "", location.pathname + location.search + defaultHash); }
       catch (e) { location.hash = defaultHash; }
     }
