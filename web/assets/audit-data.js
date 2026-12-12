@@ -842,6 +842,8 @@
       day.date = day.date || "";
       day.weekday = day.weekday || weekdayCn(day.date);
       day.flights.forEach(function (f) {
+        /* 旧快照没有 ret（回程标记是后加的）：按同样规则从 from/to 补，避免老数据发群提醒漏「驻外过夜回程」组 */
+        if (f.ret === undefined) f.ret = !!(f.from && f.from !== "SZX" && f.to === "SZX");
         (f.crew || []).forEach(function (c, i) {
           const z = (c.id && ctx.zkById.get(String(c.id))) || (c.name && ctx.zkByName.get(c.name)) || null;
           c.zk = z;
