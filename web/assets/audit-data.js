@@ -666,7 +666,8 @@
   }
 
   /* 发群提醒 @ 名单（只 @ 本分部的人，按类别收窄）：
-       180 天 / 驻外过夜：只 @ 本分部机长；副驾驶即使有同类问题也不 @（视为其所在分部提醒机长）。
+       180 天：通知到本人（哪名本分部机组 180 天未飞就 @ 谁，机长/副驾都算）；
+       驻外过夜：每班只 @ 一名本分部机长（取机组里第一位机长）；
        国际：机长是本分部 → 只 @ 排在前面的本分部机长（两名机长都本分部也只 @ 一人）；
              机长不是本分部、本分部的人只在副驾驶位 → @ 本分部副驾驶。
      没有人员台账（只导了审班表）时无法判断分部，退回“全算本分部”。 */
@@ -676,6 +677,9 @@
     const isCap = function (c) { return c.role === "capt"; };
     const isFo = function (c) { return c.role === "fo" || c.role === "so"; };
     const push = function (list, n) { if (n && list.indexOf(n) < 0) list.push(n); };
+    const firstCap = function (crew) {
+      return crew.filter(function (c) { return isCap(c) && own(c); })[0] || null;
+    };
     const d180 = [], layover = [], intl = [];
     (flights || []).forEach(function (f) {
       const crew = f.crew || [];
@@ -683,13 +687,16 @@
         if (r.rule !== "A17") return;
         const who = r.who || [];
         crew.forEach(function (c) {
-          if (isCap(c) && own(c) && who.indexOf(c.name) >= 0) push(d180, c.name);
+          if (own(c) && who.indexOf(c.name) >= 0) push(d180, c.name);
         });
       });
-      if (f.layover) crew.forEach(function (c) { if (isCap(c) && own(c)) push(layover, c.name); });
+      if (f.layover) {
+        const cap = firstCap(crew);
+        if (cap) push(layover, cap.name);
+      }
       if (f.intl) {
         /* 两名机长都是本分部时只 @ 排在前面的那位（当班机长），另一名不重复 @。 */
-        const capOwn = crew.filter(function (c) { return isCap(c) && own(c); })[0];
+        const capOwn = firstCap(crew);
         crew.forEach(function (c) {
           if (!own(c)) return;
           if (capOwn ? c === capOwn : isFo(c)) push(intl, c.name);
