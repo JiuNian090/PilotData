@@ -473,6 +473,9 @@
       const from = aps[0] || "";
       const to = aps[aps.length - 1] || "";
       const layover = !backup && aps.length > 1 && !!to && to !== "SZX";
+      /* 驻外过夜回程：从外站飞回 SZX（机组在外站过了一夜）。
+         发群提醒按「回程航班」提醒航前准备，别把出港过夜当成回程。 */
+      const ret = !backup && !!from && from !== "SZX" && to === "SZX";
       const segs = backup ? 0 : (fno.indexOf("/") >= 0 ? fno.split("/").length : 1);
       const intl = aps.some((ap) => INTL.has(ap));
       const special = [];
@@ -484,7 +487,7 @@
       flights.push({
         row: i + 1, backup: backup, fleet: fleet, model: model, tail: tail, fno: fno,
         dep: dep, arr: arr, route: route, segs: segs, intl: intl,
-        from: from, to: to, layover: layover,
+        from: from, to: to, layover: layover, ret: ret,
         special: special, watchAps: watchAps, crew: crew, risks: [], level: "ok"
       });
     }
@@ -667,8 +670,8 @@
 
   /* 发群提醒 @ 名单（只 @ 本分部的人，按类别收窄）：
        180 天：通知到本人（哪名本分部机组 180 天未飞就 @ 谁，机长/副驾都算）；
-       驻外过夜：每班只 @ 一名本分部机长（取机组里第一位机长）；
-       国际：机长是本分部 → 只 @ 排在前面的本分部机长（两名机长都本分部也只 @ 一人）；
+       驻外过夜：回程航班（从外站飞回 SZX）每班只 @ 一名本分部机长（取机组里第一位机长）；
+        国际：机长是本分部 → 只 @ 排在前面的本分部机长（两名机长都本分部也只 @ 一人）；
              机长不是本分部、本分部的人只在副驾驶位 → @ 本分部副驾驶。
      没有人员台账（只导了审班表）时无法判断分部，退回“全算本分部”。 */
   function reminderNames(flights, scope, opts) {
@@ -690,7 +693,7 @@
           if (own(c) && who.indexOf(c.name) >= 0) push(d180, c.name);
         });
       });
-      if (f.layover) {
+      if (f.ret) {
         const cap = firstCap(crew);
         if (cap) push(layover, cap.name);
       }

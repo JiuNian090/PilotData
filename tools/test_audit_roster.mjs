@@ -324,7 +324,7 @@ function mkCrew(id, name, extra) {
   return Object.assign({ id: id, name: name, rank: "FOD", stage: "CP_D", stageLabel: "D 类副驾驶", pos: 0, role: "fo", roleCn: "副驾", inLedger: false, zk: null, days180: "", is55: false, is3: false, star: false, cat3: false, i4: false }, extra || {});
 }
 function mkFlight(crew, extra) {
-  return Object.assign({ row: 1, backup: false, crew: crew, fno: "CZ1001", dep: "08:00", arr: "10:00", route: "SZX-PEK", segs: 1, intl: false, special: [], watchAps: [], layover: false, from: "SZX", to: "PEK", fleet: "A320", model: "", tail: "B-1", risks: [], level: "ok" }, extra || {});
+  return Object.assign({ row: 1, backup: false, crew: crew, fno: "CZ1001", dep: "08:00", arr: "10:00", route: "SZX-PEK", segs: 1, intl: false, special: [], watchAps: [], layover: false, ret: false, from: "SZX", to: "PEK", fleet: "A320", model: "", tail: "B-1", risks: [], level: "ok" }, extra || {});
 }
 const ctxD5 = A.parseSheets(sheet("[50001] 本队乙(329:FOD)\n[10001] 张三(329:CAPD)", 1, "SZX--PEK--SZX"), D5, "x.xlsx");
 ok(ctxD5.flights[0].crew[1].inLedger === false, "外分部机组（张三）不在本单位台账");
@@ -381,12 +381,14 @@ ok(namesOf([rf]).d180.join() === "本队乙", "180 天：机长外分部、本�
 rf = mkFlight([mkCrew("10001", "张三", { rank: "CAPD", stage: "CAP_D", pos: 0, role: "capt", days180: "PEK" }), mkCrew("50002", "本队乙", { inLedger: true, pos: 1, role: "fo" })]);
 A.evaluate([rf]);
 ok(namesOf([rf]).d180.length === 0, "180 天：机长不在本分部 → 本群不 @（由对方分部提醒）");
-rf = mkFlight([mkCrew("50001", "本队甲", { inLedger: true, pos: 0, role: "capt" }), mkCrew("50002", "本队乙", { inLedger: true, pos: 1, role: "fo" })], { layover: true, to: "HET" });
-ok(namesOf([rf]).layover.join() === "本队甲", "驻外过夜：每班只 @ 一名本分部机长");
-rf = mkFlight([mkCrew("50001", "本队甲", { inLedger: true, pos: 0, role: "capt" }), mkCrew("50003", "本队丁", { inLedger: true, pos: 1, role: "capt" })], { layover: true, to: "HET" });
+rf = mkFlight([mkCrew("50001", "本队甲", { inLedger: true, pos: 0, role: "capt" }), mkCrew("50002", "本队乙", { inLedger: true, pos: 1, role: "fo" })], { layover: true, ret: true, from: "HET", to: "SZX" });
+ok(namesOf([rf]).layover.join() === "本队甲", "驻外过夜：回程航班每班只 @ 一名本分部机长");
+rf = mkFlight([mkCrew("50001", "本队甲", { inLedger: true, pos: 0, role: "capt" }), mkCrew("50003", "本队丁", { inLedger: true, pos: 1, role: "capt" })], { layover: true, ret: true, from: "HET", to: "SZX" });
 ok(namesOf([rf]).layover.join() === "本队甲", "驻外过夜：两名机长都本分部 → 只 @ 排在前面的机长");
-rf = mkFlight([mkCrew("10001", "张三", { rank: "CAPD", stage: "CAP_D", pos: 0, role: "capt" }), mkCrew("50002", "本队乙", { inLedger: true, pos: 1, role: "fo" })], { layover: true, to: "HET" });
-ok(namesOf([rf]).layover.length === 0, "驻外过夜：副驾驶在其他分部飞 → 不 @ 副驾驶");
+rf = mkFlight([mkCrew("10001", "张三", { rank: "CAPD", stage: "CAP_D", pos: 0, role: "capt" }), mkCrew("50002", "本队乙", { inLedger: true, pos: 1, role: "fo" })], { layover: true, ret: true, from: "HET", to: "SZX" });
+ok(namesOf([rf]).layover.length === 0, "驻外过夜：回程机长在其他分部 → 不 @ 本分部副驾");
+rf = mkFlight([mkCrew("50001", "本队甲", { inLedger: true, pos: 0, role: "capt" })], { layover: true, to: "HET" });
+ok(namesOf([rf]).layover.length === 0, "驻外过夜：出港过夜（SZX→HET）不算回程，不 @");
 
 console.log(fail ? "RESULT: FAIL " + fail + " 项" : "RESULT: PASS");
 process.exit(fail ? 1 : 0);
