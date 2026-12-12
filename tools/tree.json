@@ -76,6 +76,7 @@
     "tools/test_logout.mjs": "退出登录清本机缓存与离线页面 / 正常进入不误清（vm 造环境）",
     "tools/test_audit_rules.mjs": "审班规则条款单一来源：条款号只从 audit-kb.js 取（不再手写分叉）",
     "tools/test_boot_selfcheck.mjs": "启动自检：缺脚本时点名文件，不再留白屏（vm 造环境）",
+    "tools/test_default_entry.mjs": "默认入口：过门禁后落审班提示·需提示；冷启动忽略上次筛选（源码契约）",
     "tools/test_share_card.mjs": "发群提醒卡片：文字分组 / 裁剪 / 保存路径（vm，不启浏览器）",
     "tools/test_sw_shell.mjs": "SW 外壳：预缓存清单对齐 index.html、离线不拿 HTML 冒充脚本（vm 造环境）",
     "tools/test_boot_rebase.mjs": "快照重算：data.js 的 tables 载入后按今天重算，asOf 保留（vm 造环境）",

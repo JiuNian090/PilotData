@@ -105,6 +105,7 @@ tools/          本机脚本（不进网页，全部可提交）
   test_clauses.mjs          规则出处审计：50 条规则条款均在库或外部依据，节选 ≤320 字
   test_cred_expiry.mjs      资质到期口径回归：有效/缺数据/未登记三态
   test_cycle.mjs            P10 回归：跨表资质回退、飞行经历、54 项要求完整性
+  test_default_entry.mjs    默认入口：过门禁后落审班提示·需提示；冷启动忽略上次筛选（源码契约）
   test_docs.mjs             门禁：文档里的规则条数与 rules.js 实际条数一致
   test_ego_registry.mjs     门禁：ego-*.mjs 与登记表一一对应，且每个脚本首行写明验什么
   test_focus_parse.mjs      重点人员名单解析回归：四区块工作簿、三关列序纠正、跨类别合并、去重与跳过
