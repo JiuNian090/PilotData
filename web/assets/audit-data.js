@@ -930,33 +930,6 @@
     if (local) { delete local.sharedAt; delete local.cloud; save(local); }
   }
 
-  /* ---------- 已阅共享（密码门之后） ---------- */
-  const ACKS_API = "/api/audit/acks";
-  async function pullAcks(date) {
-    if (typeof fetch !== "function") return null;
-    try {
-      const url = ACKS_API + (date ? "?date=" + encodeURIComponent(date) : "");
-      const r = await fetch(url, { cache: "no-store", credentials: "same-origin" });
-      if (!r.ok) return null;
-      const d = await r.json();
-      if (!d || typeof d !== "object" || !d.items || typeof d.items !== "object") return {};
-      return d;
-    } catch (e) { return null; }
-  }
-  async function pushAck(date, id, on) {
-    if (typeof fetch !== "function") throw new Error("当前环境不支持云端同步");
-    const r = await fetch(ACKS_API, {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ date: date, id: id, on: !!on })
-    });
-    let j = {};
-    try { j = await r.json(); } catch (e) {}
-    if (!r.ok || !j.ok) throw new Error(j.error || ("云端返回 " + r.status));
-    return j.items || {};
-  }
-
   async function parseFile(file, D) {
     if (!root.SZXlsx) throw new Error("页面缺少 xlsx 解析脚本，请刷新后再试");
     await ensureRaw(D);
@@ -970,7 +943,6 @@
     uniqueCrew: uniqueCrew, stats: stats, ensureRaw: ensureRaw, focusReady: focusReady, focusList: focusList,
     load: load, save: save, clear: clear,
     pullCloud: pullCloud, pushCloud: pushCloud, clearCloud: clearCloud,
-    pullAcks: pullAcks, pushAck: pushAck,
     rankName: rankName, rankShort: rankShort, clauseOf: clauseOf, evaluate: evaluate, weekdayCn: weekdayCn, nowStamp: nowStamp,
     crewRole: crewRole, gradeName: gradeName, foLevelOf: foLevelOf, capLevelOf: capLevelOf,
     pickDayIndex: pickDayIndex, defaultDayIndex: defaultDayIndex, todayDate: todayDate,

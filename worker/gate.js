@@ -17,7 +17,7 @@
  * 没配置 LEDGER / INGEST_TOKEN 时这两条接口自然失效，站点与原来一模一样。
  */
 
-import { handleAudit, handleAuditAcks, handleFocus, handleIngest, handleLedger } from "./ledger-api.js";
+import { handleAudit, handleFocus, handleIngest, handleLedger } from "./ledger-api.js";
 
 const COOKIE = "szx_gate";
 const LOCAL_COOKIE = "szx_local";
@@ -83,7 +83,6 @@ export default {
     if (!userPw && !adminPw) {
       if (url.pathname === "/api/session") return sessionJson({ role: ROLE_ADMIN, admin: true, cloud: true, gate: false, local: false });
       if (url.pathname === "/api/ledger") return serveLedger(request, env);
-      if (url.pathname === "/api/audit/acks") return handleAuditAcks(request, env, { role: ROLE_ADMIN });
       if (url.pathname === "/api/audit") return handleAudit(request, env, { role: ROLE_ADMIN });
       if (url.pathname === "/api/focus") return serveFocus(request, env, { role: ROLE_ADMIN });
       return serve();
@@ -181,7 +180,6 @@ export default {
     if (hit) {
       if (url.pathname === "/api/session") return sessionJson({ role: hit.role, admin: hit.role === ROLE_ADMIN, cloud: true, gate: true, local: false });
       if (url.pathname === "/api/ledger") return serveLedger(request, env);
-      if (url.pathname === "/api/audit/acks") return handleAuditAcks(request, env, { role: hit.role });
       if (url.pathname === "/api/audit") return handleAudit(request, env, { role: hit.role });
       if (url.pathname === "/api/focus") return serveFocus(request, env, { role: hit.role });
       const res = await serve();
@@ -200,7 +198,7 @@ export default {
       : null;
     if (localHit) {
       if (url.pathname === "/api/session") return sessionJson({ role: ROLE_LOCAL, admin: false, cloud: false, gate: true, local: true });
-      if (url.pathname === "/api/ledger" || url.pathname === "/api/audit" || url.pathname === "/api/audit/acks" || url.pathname === "/api/focus") {
+      if (url.pathname === "/api/ledger" || url.pathname === "/api/audit" || url.pathname === "/api/focus") {
         return new Response(JSON.stringify({ ok: false, error: "cloud_locked" }), {
           status: 401,
           headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },

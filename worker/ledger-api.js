@@ -200,9 +200,7 @@ async function secretEqual(a, b) {
 /* ---------------- 审班表共享 API ---------------- */
 const AUDIT_KEY = "audit:current";
 const AUDIT_META = "audit:meta";
-const AUDIT_ACKS = "audit:acks";
 const AUDIT_MAX = 8 * 1024 * 1024; // 8MB：多天任务表按天存，整月约 1–2MB
-const ACK_MAX = 256 * 1024;
 
 /**
  * GET    /api/audit   读取全员共享的审班表
@@ -233,7 +231,6 @@ export async function handleAudit(request, env, ctx) {
     if (!admin) return json({ ok: false, error: "forbidden" }, 403);
     await env.LEDGER.delete(AUDIT_KEY);
     await env.LEDGER.delete(AUDIT_META);
-    await env.LEDGER.delete(AUDIT_ACKS);
     return json({ ok: true }, 200);
   }
 
@@ -272,96 +269,10 @@ export async function handleAudit(request, env, ctx) {
 
   await env.LEDGER.put(AUDIT_KEY, stored);
   await env.LEDGER.put(AUDIT_META, JSON.stringify(meta));
-  await env.LEDGER.delete(AUDIT_ACKS);
 
   return json({ ok: true, sharedAt: at, ...meta }, 200);
 }
 
-/* ---------------- 审班“已阅”共享 ---------------- */
-function validAckId(id) {
-  return typeof id === "string" && id.length >= 5 && id.length <= 240;
-}
-
-/**
- * GET    /api/audit/acks?date=YYYY-MM-DD  读取某天全员已阅标记
- * POST   /api/audit/acks  标记/撤销某天已阅（普通用户可用，共享给全员）
- * DELETE /api/audit/acks  清空已阅（仅管理员）
- * 存储 v2 按日期分开：{v:2, dates:{"YYYY-MM-DD":{items,updatedAt}}, updatedAt}
- */
-export async function handleAuditAcks(request, env, ctx) {
-  if (!env || !env.LEDGER) return json({ ok: false, error: "kv_not_bound" }, 503);
-  const admin = !ctx || ctx.role === "admin";
-
-  function readStore(raw) {
-    if (!raw) return { v: 2, dates: {}, updatedAt: "" };
-    try {
-      const old = JSON.parse(raw);
-      if (old && old.v === 2 && old.dates && typeof old.dates === "object") return old;
-      if (old && old.v === 1 && old.date && old.items) {
-        const dates = {};
-        dates[old.date] = { items: old.items, updatedAt: old.updatedAt || "" };
-        return { v: 2, dates, updatedAt: old.updatedAt || "" };
-      }
-    } catch (e) {}
-    return { v: 2, dates: {}, updatedAt: "" };
-  }
-
-  function reply(store, date) {
-    const rec = (date && store.dates[date]) || null;
-    if (rec) return json({ ok: true, v: 2, date, items: rec.items || {}, updatedAt: rec.updatedAt || "" }, 200);
-    return json({ ok: true, v: 2, date: date || "", items: {}, updatedAt: "" }, 200);
-  }
-
-  if (request.method === "GET" || request.method === "HEAD") {
-    const url = new URL(request.url);
-    const want = url.searchParams.get("date") || "";
-    const store = readStore(await env.LEDGER.get(AUDIT_ACKS));
-    if (request.method === "HEAD") {
-      return new Response(null, { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
-    }
-    if (want && /^\d{4}-\d{2}-\d{2}$/.test(want)) return reply(store, want);
-    const latest = Object.keys(store.dates).sort().pop() || "";
-    return reply(store, latest);
-  }
-
-  if (request.method === "DELETE") {
-    if (!admin) return json({ ok: false, error: "forbidden" }, 403);
-    await env.LEDGER.delete(AUDIT_ACKS);
-    return json({ ok: true }, 200);
-  }
-
-  if (request.method !== "POST") {
-    return json({ ok: false, error: "method_not_allowed" }, 405);
-  }
-
-  const declared = Number(request.headers.get("content-length") || 0);
-  if (declared > ACK_MAX) return json({ ok: false, error: "too_large" }, 413);
-
-  let body;
-  try { body = await request.json(); } catch (e) { return json({ ok: false, error: "bad_json" }, 400); }
-  if (!body || typeof body !== "object" || Array.isArray(body)) {
-    return json({ ok: false, error: "bad_ack_payload" }, 400);
-  }
-  if (typeof body.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(body.date)) {
-    return json({ ok: false, error: "bad_date" }, 400);
-  }
-  if (!validAckId(body.id) || typeof body.on !== "boolean") {
-    return json({ ok: false, error: "bad_ack_payload" }, 400);
-  }
-
-  const store = readStore(await env.LEDGER.get(AUDIT_ACKS));
-  const rec = store.dates[body.date] || { items: {}, updatedAt: "" };
-  if (body.on) rec.items[body.id] = new Date().toISOString();
-  else delete rec.items[body.id];
-  rec.updatedAt = new Date().toISOString();
-  store.dates[body.date] = rec;
-  store.updatedAt = rec.updatedAt;
-
-  const text = JSON.stringify(store);
-  if (text.length > ACK_MAX) return json({ ok: false, error: "too_large" }, 413);
-  await env.LEDGER.put(AUDIT_ACKS, text);
-  return json({ ok: true, v: 2, date: body.date, items: rec.items, updatedAt: rec.updatedAt }, 200);
-}
 
 function validAuditFlights(flights) {
   if (!Array.isArray(flights) || flights.length < 1 || flights.length > 500) return false;

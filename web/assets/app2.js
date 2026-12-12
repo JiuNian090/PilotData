@@ -147,13 +147,6 @@ const NAV_FLAT = [];
       return !f.backup && (scope !== "unit" || auditInUnit(f));
     });
   }
-  function auditAcks() {
-    try { return JSON.parse(localStorage.getItem("sz_audit_acks_v1") || "{}") || {}; } catch (e) { return {}; }
-  }
-  function auditAckId(date, f) {
-    return [date || "", f.row, f.fno || "", f.dep || "",
-      (f.crew || []).map(function (c) { return c.id || c.name; }).sort().join(",")].join("|");
-  }
   function auditPin(view, onPick) {
     const it = NAV_FLAT.filter(function (x) { return x.k === "audit"; })[0];
     if (!it) return null;
@@ -176,18 +169,14 @@ const NAV_FLAT = [];
           } catch (e) {}
           day = ds[idx] || ds[0];
         }
-        const date = (day && day.date) || A.date || "";
         const flights = auditScopeFlights(day ? day.flights : A.flights, scope);
-        /* 导航摘要与「需提示」筛选对齐：按当前视角重算等级，只数未阅的需提示（note）。 */
-        const acks = auditAcks();
+        /* 导航摘要与「需提示」筛选对齐：按当前视角重算等级，只数需提示（note）。 */
         const lvl = (root.SZAuditData && root.SZAuditData.levelOf)
           ? function (f) { return root.SZAuditData.levelOf(f, scope); }
           : function (f) { return f.level; };
         let note = 0;
         flights.forEach(function (f) {
-          if (lvl(f) !== "note") return;
-          if (acks[auditAckId(date, f)]) return;
-          note++;
+          if (lvl(f) === "note") note++;
         });
         sub = flights.length + " 班 · 需提示 " + note + " 班";
       }

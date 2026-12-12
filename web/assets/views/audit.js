@@ -214,56 +214,6 @@
   }
   function lvName(lv) { return lv === "red" ? "红线" : lv === "amber" ? "需核对" : lv === "note" ? "需提示" : lv === "yellow" ? "需关注" : "无提示"; }
 
-  /* 已阅：会同步给所有登录者；仍不代表审批或放行。 */
-  const ACK_KEY = "sz_audit_acks_v1";
-  let ACK_MEM = null;
-  function ackAll() {
-    if (ACK_MEM) return ACK_MEM;
-    try { ACK_MEM = JSON.parse(localStorage.getItem(ACK_KEY) || "{}") || {}; }
-    catch (e) { ACK_MEM = {}; }
-    return ACK_MEM;
-  }
-  function ackId(A, f) {
-    return [A.date || "", f.row, f.fno || "", f.dep || "", (f.crew || []).map((c) => c.id || c.name).sort().join(",")].join("|");
-  }
-  function isAck(A, f, scope) { return f && (levelOf(f, scope) === "amber" || levelOf(f, scope) === "note") && !!ackAll()[ackId(A, f)]; }
-  function setAck(A, f, scope, on) {
-    if (!f || (levelOf(f, scope) !== "amber" && levelOf(f, scope) !== "note")) return false;
-    const m = ackAll(), k = ackId(A, f);
-    if (on) m[k] = { at: Date.now() }; else delete m[k];
-    try { localStorage.setItem(ACK_KEY, JSON.stringify(m)); } catch (e) {}
-    return true;
-  }
-  function clearAcks() {
-    ACK_MEM = {};
-    try { localStorage.removeItem(ACK_KEY); } catch (e) {}
-  }
-  function saveAckMap(m) {
-    ACK_MEM = m;
-    try { localStorage.setItem(ACK_KEY, JSON.stringify(m)); } catch (e) {}
-  }
-  function applyCloudAcks(date, items) {
-    const m = ackAll();
-    Object.keys(m).forEach(function (k) { if (k.indexOf(String(date || "") + "|") === 0) delete m[k]; });
-    Object.keys(items || {}).forEach(function (k) { m[k] = items[k]; });
-    saveAckMap(m);
-  }
-  function toggleAckCloud(A, f, scope, on, after) {
-    if (!setAck(A, f, scope, on)) return;
-    if (after) after();
-    if (S && S.pushAck) {
-      S.pushAck(A.date, ackId(A, f), on).then(function (items) {
-        applyCloudAcks(A.date, items);
-        if (after) after();
-      }).catch(function (e) { try { console.warn("[audit] 已阅云端同步失败", e); } catch (_) {} });
-    }
-  }
-  function ackCount(A, scope) {
-    return viewFlights(A, scope).filter((f) => isAck(A, f, scope)).length;
-  }
-  function effCount(A, scope, lv) {
-    return viewFlights(A, scope).filter((f) => levelOf(f, scope) === lv && !isAck(A, f, scope)).length;
-  }
   function rankName(c) { return S ? S.rankName(c.rank) : (c.rankCn || c.rank); }
   function rankShort(c) { return S ? S.rankShort(c.rank) : (c.rank || "?"); }
   /* 职责（机长/一副/二副）按排班表顺序；等级优先用台账晋升阶段（A1…E）。 */
@@ -315,7 +265,6 @@
   }
 
   function stripHtml(f, scope, A) {
-    const acked = isAck(A, f, scope);
     const lv = levelOf(f, scope);
     const tags = [];
     if (f.intl) tags.push('<span class="au-tag intl">国际</span>');
@@ -327,8 +276,8 @@
       const n = (f.crew || []).filter((c) => c.inLedger).length;
       tags.push('<span class="au-tag unit">本分部 ' + n + "</span>");
     }
-    const badge = acked ? "已阅" : lv === "amber" && f.crew.length >= 3 ? "需核对" : lvName(lv);
-    return '<div class="au-strip ' + lv + (acked ? " ack" : "") + (uniqRisks(f, scope).length ? " has-risk" : "") + '" data-row="' + f.row + '" data-search="' +
+    const badge = lv === "amber" && f.crew.length >= 3 ? "需核对" : lvName(lv);
+    return '<div class="au-strip ' + lv + (uniqRisks(f, scope).length ? " has-risk" : "") + '" data-row="' + f.row + '" data-search="' +
       U.esc([f.fno, f.route, f.dep, (f.crew || []).map((c) => c.name).join(" ")].join(" ")) + '">' +
       '<div class="t">' + U.esc(f.dep || "--:--") + "<small>" + U.esc((f.arr || "").slice(0, 5)) + "</small></div>" +
       '<div class="fn" title="' + U.esc(f.fno + (f.route ? " · " + f.route : "")) + '">' + U.esc(fnoShort(f)) + "<small>" + U.esc((f.model || f.fleet || "") + " · " + (f.tail || "")) + "</small></div>" +
@@ -336,8 +285,7 @@
       (tags.length ? '<span class="rt-tags">' + tags.join("") + "</span>" : "") + "</div>" +
       '<div class="crew">' + (f.crew || []).map(crewCap).join("") + "</div>" +
       riskHtml(f, scope) +
-      '<div class="bd"><span class="au-badge ' + (acked ? "ack" : lv) + '">' + badge + "</span>" +
-      ((lv === "amber" || lv === "note") ? '<button type="button" class="au-ack' + (acked ? " undo" : "") + '" data-ack="' + f.row + '">' + (acked ? "撤销" : "已阅") + "</button>" : "") +
+      '<div class="bd"><span class="au-badge ' + lv + '">' + badge + "</span>" +
       (uniqRisks(f, scope).length > 2 ? '<span class="au-sat">+' + (uniqRisks(f, scope).length - 2) + " 条</span>" : "") + "</div>" +
       "</div>";
   }
@@ -380,11 +328,11 @@
   /* 单行筛选条：数字与筛选合并，不再另摆一排 KPI 卡片。
      需提示放最前并默认选中；待处理=红线+需核对（需要人工处置的），不再重复统计需提示。 */
   function filterChips(A, scope) {
-    const red = effCount(A, scope, "red"), amb = effCount(A, scope, "amber"), nte = effCount(A, scope, "note");
+    const red = count(A, scope, "red"), nte = count(A, scope, "note");
     /* 待处理=要人工处置的：红线 + 需核对 + 未识别重点的需关注；只提示的（需提示）单独放最前。 */
     const todo = viewFlights(A, scope).filter(function (x) {
       const lv = levelOf(x, scope);
-      return lv === "red" || lv === "amber" || (lv === "yellow" && !focusMark(x)) ? !isAck(A, x, scope) : false;
+      return lv === "red" || lv === "amber" || (lv === "yellow" && !focusMark(x));
     }).length;
     const backup = viewFlights(A, scope).filter(function (x) { return x.backup; }).length;
     return '<div class="au-chips">' +
@@ -394,13 +342,11 @@
       '<button class="au-chip red" data-f="red">红线 <b>' + red + "</b></button>" +
       '<button class="au-chip" data-f="star">重点人员 <b>' + stars(A, scope).length + "</b></button>" +
       (backup ? '<button class="au-chip" data-f="backup">备份 <b>' + backup + "</b></button>" : "") +
-      '<button class="au-chip" data-f="ack">已阅 <b>' + ackCount(A, scope) + "</b></button>" +
       "</div>";
   }
 
   function pendingFlights(A, scope) {
     return viewFlights(A, scope).filter(function (x) {
-      if (isAck(A, x, scope)) return false;
       return levelOf(x, scope) === "red" || levelOf(x, scope) === "amber" || levelOf(x, scope) === "note" || (levelOf(x, scope) === "yellow" && !focusMark(x));
     });
   }
@@ -616,11 +562,6 @@
     if (page.__filter === "focus") page.__filter = "note";
     page.__cat = cold ? "" : (saved.cat || "");
     if (page.__cat) page.__filter = "star";
-    if (page.__filter === "ack" && ackCount(A, scope) === 0) {
-      page.__filter = "note";
-      page.__cat = "";
-      saveFilter(page);
-    }
     page.querySelectorAll("[data-f]").forEach((x) => x.classList.toggle("on", x.getAttribute("data-f") === page.__filter));
     page.querySelectorAll("[data-f]").forEach((b) => {
       b.onclick = function () {
@@ -650,23 +591,17 @@
   }
 
   function refreshAudit(A, scope, page) {
-    if (page.__filter === "ack" && ackCount(A, scope) === 0) {
-      page.__filter = "note";
-      page.querySelectorAll("[data-f]").forEach(function (x) { x.classList.toggle("on", x.getAttribute("data-f") === "note"); });
-      saveFilter(page);
-    }
     const pairs = {
       todo: viewFlights(A, scope).filter(function (x) {
         const lv = levelOf(x, scope);
-        return lv === "red" || lv === "amber" || (lv === "yellow" && !focusMark(x)) ? !isAck(A, x, scope) : false;
+        return lv === "red" || lv === "amber" || (lv === "yellow" && !focusMark(x));
       }).length,
-      red: effCount(A, scope, "red"),
-      note: effCount(A, scope, "note"),
-      yellow: effCount(A, scope, "yellow"),
+      red: count(A, scope, "red"),
+      note: count(A, scope, "note"),
+      yellow: count(A, scope, "yellow"),
       all: viewFlights(A, scope).length,
       star: stars(A, scope).length,
-      backup: viewFlights(A, scope).filter(function (x) { return x.backup; }).length,
-      ack: ackCount(A, scope)
+      backup: viewFlights(A, scope).filter(function (x) { return x.backup; }).length
     };
     Object.keys(pairs).forEach(function (k) {
       const b = page.querySelector('[data-f="' + k + '"] b'); if (b) b.textContent = pairs[k];
@@ -682,14 +617,13 @@
     let arr = viewFlights(A, scope);
     /* 需提示=只提示、不需处置；待处理=红线/需核对（要人工处置的）；
        重点人员类（黄）只进「重点人员」筛选，避免和需提示混在一起。 */
-    if (f === "note") arr = arr.filter((x) => levelOf(x, scope) === "note" && !isAck(A, x, scope));
+    if (f === "note") arr = arr.filter((x) => levelOf(x, scope) === "note");
     else if (f === "todo") arr = arr.filter((x) => {
       const lv = levelOf(x, scope);
-      return lv === "red" || lv === "amber" || (lv === "yellow" && !focusMark(x)) ? !isAck(A, x, scope) : false;
+      return lv === "red" || lv === "amber" || (lv === "yellow" && !focusMark(x));
     });
     else if (f === "red") arr = arr.filter((x) => levelOf(x, scope) === "red");
     else if (f === "yellow") arr = arr.filter((x) => levelOf(x, scope) === "yellow");
-    else if (f === "ack") arr = arr.filter((x) => isAck(A, x, scope));
     else if (f === "star") arr = arr.filter((x) => (x.crew || []).some((c) => c.zk || c.star));
     else if (f === "backup") arr = arr.filter((x) => x.backup);
     if (f === "star" && page.__cat) {
@@ -919,12 +853,6 @@
     });
     if (tab === "today") {
       bindList(A, scope, page); bindDrawer(A, scope, page); startClock(page, A);
-      if (S && S.pullAcks) S.pullAcks(A.date).then(function (d) {
-        if (!d || !d.items) return;
-        if (String(d.date || "") !== String(A.date || "")) return;
-        applyCloudAcks(A.date, d.items);
-        if (document.body.contains(page)) refreshAudit(A, scope, page);
-      });
     }    else if (tab === "pair") { paintPair(A, scope, page); page.querySelectorAll("[data-tab]").forEach((b) => { b.onclick = () => go(tabToHash(b.getAttribute("data-tab"), scope, A.date)); }); }
     else { paintKB(A, page); page.querySelectorAll("[data-tab]").forEach((b) => { b.onclick = () => go(tabToHash(b.getAttribute("data-tab"), scope, A.date)); }); }
 
@@ -1024,7 +952,7 @@
     const mask = U.el("div", "au-mask");
     const drawer = U.el("aside", "au-drawer");
     drawer.innerHTML = '<div class="dh"><div><h3 id="auDwT">—</h3><div class="meta" id="auDwM"></div></div><button class="x" id="auDwX" aria-label="关闭">×</button></div>' +
-      '<div class="db" id="auDwB"></div><div class="df"><button class="btn" id="auDwAck" style="display:none">标记已阅</button><button class="btn ghost" id="auDwPair">核对本班搭组</button><button class="btn" id="auDwCopy">复制提示</button><button class="btn primary" id="auDwClose">关闭</button></div>';
+      '<div class="db" id="auDwB"></div><div class="df"><button class="btn ghost" id="auDwPair">核对本班搭组</button><button class="btn" id="auDwCopy">复制提示</button><button class="btn primary" id="auDwClose">关闭</button></div>';
     document.body.appendChild(mask);
     document.body.appendChild(drawer);
     const closeDw = function () { mask.classList.remove("on"); drawer.classList.remove("on"); };
@@ -1048,28 +976,10 @@
           (c.cat3 ? "<i>Ⅲ类</i>" : "") + (c.zk ? "<i>" + U.esc(c.zk.level || "未定级") + "</i>" : (c.inLedger ? "<i>已建档</i>" : "<i>未建档</i>")) + "</div></div></div>").join("") +
         riskCardsHtml(f, scope);
       drawer.classList.add("on"); mask.classList.add("on");
-      const ackBtn = drawer.querySelector("#auDwAck");
-      if (ackBtn) {
-        const acked = isAck(A, f, scope);
-        const lvDw = levelOf(f, scope);
-        ackBtn.style.display = lvDw === "amber" ? "" : "none";
-        ackBtn.textContent = acked ? "撤销已阅" : "标记已阅";
-        ackBtn.onclick = function () {
-          toggleAckCloud(A, f, scope, !isAck(A, f, scope), function () { refreshAudit(A, scope, page); });
-          closeDw();
-        };
-      }
       drawer.querySelector("#auDwPair").onclick = function () { closeDw(); go(U.hashFor("audit", { scope: scope, tab: "pair", day: A.date || "", a: f.crew[0] ? (f.crew[0].id || f.crew[0].name) : "", b: f.crew[1] ? (f.crew[1].id || f.crew[1].name) : "", c: f.crew[2] ? (f.crew[2].id || f.crew[2].name) : "" })); };
       drawer.querySelector("#auDwCopy").onclick = function () { copyFlight(f, scope); };
     }
     page.addEventListener("click", function (e) {
-      const ak = e.target.closest("[data-ack]");
-      if (ak) {
-        e.preventDefault(); e.stopPropagation();
-        const f = (A.flights || []).find((x) => x.row === +ak.getAttribute("data-ack"));
-        if (f) toggleAckCloud(A, f, scope, !isAck(A, f, scope), function () { refreshAudit(A, scope, page); });
-        return;
-      }
       const st = e.target.closest("[data-row]"); if (st) { openRow(+st.getAttribute("data-row")); return; }
       const pr = e.target.closest("[data-prow]"); if (pr) { openRow(+pr.getAttribute("data-prow")); return; }
     });
@@ -1239,7 +1149,7 @@
         }).then(function (v) {
           if (v !== "ok") return;
           skipPull = true;
-          S.clear(); clearAcks(); A = null; paint(); skipPull = false;
+          S.clear(); A = null; paint(); skipPull = false;
           toast(shared ? "本机已清除；云端仍保留" : "已清除本机审班数据");
           if (opts.onChange) opts.onChange();
         });
@@ -1254,7 +1164,6 @@
           if (v !== "ok") return;
           clearCloud.disabled = true; clearCloud.textContent = "清除中…";
           S.clearCloud().then(function () {
-            clearAcks();
             A = load(); paint();
             toast("云端已清除；本机审班表仍保留");
             if (opts.onChange) opts.onChange(A);
@@ -1379,7 +1288,6 @@
       if (btn) { btn.disabled = true; btn.textContent = "解析中…"; }
       try {
         const d = await S.parseFile(file, root.DATA);
-        clearAcks();
         S.save(d);
         paint();
         toast("已导入本机：" + (dateRange(d) || file.name) + " · 共 " + daysTotal(d) + " 班" + (((d.days || []).length > 1) ? "（" + d.days.length + " 天，可在顶部按天切换）" : "") + "；如需全员可见，点「推送」");

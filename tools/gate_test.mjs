@@ -447,8 +447,9 @@ async function login(password) {
   ok(userAudit.status === 200 && (await userAudit.text()).includes("\"ok\":true"), "普通用户也能上传审班提示 → 200");
   const badDel = await worker.fetch(req("/api/audit", { method: "DELETE", headers: { Cookie: "szx_gate=" + user.cookie[1] } }), e);
   ok(badDel.status === 403, "普通用户清除云端审班提示 → 403");
-  const badAckDel = await worker.fetch(req("/api/audit/acks", { method: "DELETE", headers: { Cookie: "szx_gate=" + user.cookie[1] } }), e);
-  ok(badAckDel.status === 403, "普通用户清除已阅记录 → 403");
+  const ackGone = await worker.fetch(req("/api/audit/acks", { method: "DELETE", headers: { Cookie: "szx_gate=" + admin.cookie[1] } }), e);
+  const ackBody = await ackGone.text();
+  ok(!(ackGone.status === 200 && ackBody.indexOf("\"ok\":true") >= 0), "已阅接口已下线（不再返回成功 JSON）");
 
   const goodAudit = await post("/api/audit", audit, "szx_gate=" + admin.cookie[1]);
   ok(goodAudit.status === 200, "管理员上传审班提示 → 200");

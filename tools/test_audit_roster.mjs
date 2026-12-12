@@ -395,5 +395,10 @@ ok(d.flights[0].ret === true && d.flights[0].layover === false, "KUL→SZX 标�
 d = A.parseSheets(sheet("[50001] 本队乙(329:FOD)", 1, "SZX-KUL"), D5, "x.xlsx");
 ok(d.flights[0].layover === true && d.flights[0].ret === false, "SZX→KUL 标为出港过夜，不算回程");
 
+/* 已阅功能已取消：视图里不应再有「已阅」筛选芯片、行内按钮或抽屉按钮 */
+const view = fs.readFileSync(path.join(ROOT, "web/assets/views/audit.js"), "utf8");
+ok(view.indexOf('data-f="ack"') < 0 && view.indexOf("[data-ack]") < 0 && view.indexOf("标记已阅") < 0, "已阅功能已移除：无已阅筛选芯片 / 行内按钮 / 抽屉按钮");
+ok(view.indexOf("pullAcks") < 0 && view.indexOf("pushAck") < 0, "已阅功能已移除：不再调用已阅接口");
+
 console.log(fail ? "RESULT: FAIL " + fail + " 项" : "RESULT: PASS");
 process.exit(fail ? 1 : 0);
