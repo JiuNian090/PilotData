@@ -483,7 +483,7 @@ function loginPage(message, status) {
   .pl{fill:#EAF2FF}
 
   /* 登录卡 */
-  .box{position:relative;z-index:1;width:min(94vw,372px);padding:30px 28px 24px;border-radius:18px;
+  .box{position:relative;z-index:1;width:min(100%,372px);padding:30px 28px 24px;border-radius:18px;
     background:linear-gradient(180deg,rgba(15,30,54,.78),rgba(8,20,40,.9));
     border:1px solid var(--edge);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
     box-shadow:0 30px 80px -40px rgba(0,0,0,.9),0 0 60px -24px rgba(64,132,214,.22)}
