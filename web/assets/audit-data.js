@@ -667,7 +667,7 @@
 
   /* 发群提醒 @ 名单（只 @ 本分部的人，按类别收窄）：
        180 天 / 驻外过夜：只 @ 本分部机长；副驾驶即使有同类问题也不 @（视为其所在分部提醒机长）。
-       国际：机长是本分部 → 只 @ 本分部机长（全机组都是本分部也只 @ 机长）；
+       国际：机长是本分部 → 只 @ 排在前面的本分部机长（两名机长都本分部也只 @ 一人）；
              机长不是本分部、本分部的人只在副驾驶位 → @ 本分部副驾驶。
      没有人员台账（只导了审班表）时无法判断分部，退回“全算本分部”。 */
   function reminderNames(flights, scope, opts) {
@@ -688,10 +688,11 @@
       });
       if (f.layover) crew.forEach(function (c) { if (isCap(c) && own(c)) push(layover, c.name); });
       if (f.intl) {
-        const capOwn = crew.some(function (c) { return isCap(c) && own(c); });
+        /* 两名机长都是本分部时只 @ 排在前面的那位（当班机长），另一名不重复 @。 */
+        const capOwn = crew.filter(function (c) { return isCap(c) && own(c); })[0];
         crew.forEach(function (c) {
           if (!own(c)) return;
-          if (capOwn ? isCap(c) : isFo(c)) push(intl, c.name);
+          if (capOwn ? c === capOwn : isFo(c)) push(intl, c.name);
         });
       }
     });
